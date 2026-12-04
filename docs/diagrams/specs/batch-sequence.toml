@@ -1,0 +1,1144 @@
+# Planning diagram: Optional re-run for batch C22A016.
+# Written by gen_specs.py; each element's `step` is where it first appears.
+# Style follows jbphh-dw-archive-pipeline/docs/diagrams/README.md.
+
+name = "batch-sequence"
+title = "Optional re-run for batch C22A016"
+width = 1840
+height = 1300
+
+[[steps]]
+caption = "From the automatically prepared queue, the assistant chooses the optional Re-run on C22A016 for the demo."
+
+[[steps]]
+caption = "Rules read the PHILIS result tables. The app saves the draft numbers with their source pages."
+
+[[steps]]
+caption = "The LLM reads the lab narrative and the validation and review prose. It returns structured facts with page references."
+
+[[steps]]
+caption = "The app checks the facts and shows flagged items next to the source. Review recommendations are kept as recommendations."
+
+[[steps]]
+caption = "The assistant confirms or corrects flags and requests approval. After the database confirms the save, researchers can use the approved rows."
+
+[[steps]]
+caption = "If the model times out, the app keeps the draft numbers and source pages, shows the error, and holds the batch for review before publication."
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 0
+y = 0
+width = 1840
+height = 1300
+backgroundColor = "#fbf8f3"
+fillStyle = "solid"
+strokeColor = "transparent"
+strokeWidth = 0
+
+[[elements]]
+step = 1
+type = "text"
+x = 623
+y = 20
+text = "Optional re-run for batch C22A016"
+fontSize = 36
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 1
+type = "text"
+x = 442
+y = 72
+text = "Batches prepare automatically. Solid arrows are requests and dashed arrows are replies."
+fontSize = 22
+strokeColor = "#443f38"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 34
+y = 125
+width = 212
+height = 58
+fillStyle = "solid"
+backgroundColor = "#f8efe7"
+strokeColor = "#8c4a35"
+strokeWidth = 4
+roundness = { type = 3 }
+label = { text = "Research assistant", fontSize = 20, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 1
+type = "line"
+x = 140
+y = 183
+points = [[0, 0], [0, 376]]
+strokeColor = "#aaa39a"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 4
+type = "line"
+x = 140
+y = 559
+points = [[0, 0], [0, 501]]
+strokeColor = "#aaa39a"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 6
+type = "line"
+x = 140
+y = 1060
+points = [[0, 0], [0, 216]]
+strokeColor = "#aaa39a"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 280
+y = 125
+width = 212
+height = 58
+fillStyle = "solid"
+backgroundColor = "#e4ece7"
+strokeColor = "#1f5c4a"
+roundness = { type = 3 }
+label = { text = "Browser", fontSize = 20, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 1
+type = "line"
+x = 386
+y = 183
+points = [[0, 0], [0, 376]]
+strokeColor = "#aaa39a"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 4
+type = "line"
+x = 386
+y = 559
+points = [[0, 0], [0, 501]]
+strokeColor = "#aaa39a"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 6
+type = "line"
+x = 386
+y = 1060
+points = [[0, 0], [0, 216]]
+strokeColor = "#aaa39a"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 526
+y = 125
+width = 212
+height = 58
+fillStyle = "solid"
+backgroundColor = "#e4ece7"
+strokeColor = "#1f5c4a"
+roundness = { type = 3 }
+label = { text = "FastAPI app", fontSize = 20, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 1
+type = "line"
+x = 632
+y = 183
+points = [[0, 0], [0, 376]]
+strokeColor = "#aaa39a"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 4
+type = "line"
+x = 632
+y = 559
+points = [[0, 0], [0, 501]]
+strokeColor = "#aaa39a"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 6
+type = "line"
+x = 632
+y = 1060
+points = [[0, 0], [0, 216]]
+strokeColor = "#aaa39a"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 772
+y = 125
+width = 212
+height = 58
+fillStyle = "solid"
+backgroundColor = "#e6eef6"
+strokeColor = "#2d5b85"
+roundness = { type = 3 }
+label = { text = "Archive sources", fontSize = 20, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 1
+type = "line"
+x = 878
+y = 183
+points = [[0, 0], [0, 376]]
+strokeColor = "#aaa39a"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 4
+type = "line"
+x = 878
+y = 559
+points = [[0, 0], [0, 501]]
+strokeColor = "#aaa39a"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 6
+type = "line"
+x = 878
+y = 1060
+points = [[0, 0], [0, 216]]
+strokeColor = "#aaa39a"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 1018
+y = 125
+width = 212
+height = 58
+fillStyle = "solid"
+backgroundColor = "#e4ece7"
+strokeColor = "#1f5c4a"
+roundness = { type = 3 }
+label = { text = "LLM", fontSize = 20, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 1
+type = "line"
+x = 1124
+y = 183
+points = [[0, 0], [0, 376]]
+strokeColor = "#aaa39a"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 4
+type = "line"
+x = 1124
+y = 559
+points = [[0, 0], [0, 501]]
+strokeColor = "#aaa39a"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 6
+type = "line"
+x = 1124
+y = 1060
+points = [[0, 0], [0, 216]]
+strokeColor = "#aaa39a"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 1264
+y = 125
+width = 212
+height = 58
+fillStyle = "solid"
+backgroundColor = "#dcd6cc"
+strokeColor = "#443f38"
+strokeWidth = 3
+roundness = { type = 3 }
+label = { text = "Neon database", fontSize = 20, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 1
+type = "line"
+x = 1370
+y = 183
+points = [[0, 0], [0, 376]]
+strokeColor = "#aaa39a"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 4
+type = "line"
+x = 1370
+y = 559
+points = [[0, 0], [0, 501]]
+strokeColor = "#aaa39a"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 6
+type = "line"
+x = 1370
+y = 1060
+points = [[0, 0], [0, 216]]
+strokeColor = "#aaa39a"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 1490
+y = 125
+width = 330
+height = 290
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+
+[[elements]]
+step = 1
+type = "text"
+x = 1510
+y = 137
+text = "Legend"
+fontSize = 24
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 1510
+y = 183
+width = 44
+height = 30
+fillStyle = "solid"
+backgroundColor = "#f8efe7"
+strokeColor = "#8c4a35"
+strokeWidth = 4
+
+[[elements]]
+step = 1
+type = "text"
+x = 1568
+y = 185
+text = "A person decides"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 1510
+y = 229
+width = 44
+height = 30
+fillStyle = "solid"
+backgroundColor = "#e4ece7"
+strokeColor = "#1f5c4a"
+
+[[elements]]
+step = 1
+type = "text"
+x = 1568
+y = 231
+text = "Done by the app"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 1510
+y = 275
+width = 44
+height = 30
+fillStyle = "solid"
+backgroundColor = "#e6eef6"
+strokeColor = "#2d5b85"
+
+[[elements]]
+step = 1
+type = "text"
+x = 1568
+y = 277
+text = "Where data comes from"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 1510
+y = 321
+width = 44
+height = 30
+fillStyle = "solid"
+backgroundColor = "#dcd6cc"
+strokeColor = "#443f38"
+strokeWidth = 3
+
+[[elements]]
+step = 1
+type = "text"
+x = 1568
+y = 323
+text = "Where data is stored"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 1510
+y = 367
+width = 44
+height = 30
+fillStyle = "solid"
+backgroundColor = "#eeeae2"
+strokeColor = "#625b53"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 1
+type = "text"
+x = 1568
+y = 369
+text = "Open question (?)"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 1490
+y = 436
+width = 330
+height = 56
+fillStyle = "solid"
+backgroundColor = "#eeeae2"
+strokeColor = "#625b53"
+strokeStyle = "dashed"
+roundness = { type = 3 }
+label = { text = "? Deployed PDF access", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 1490
+y = 507
+width = 330
+height = 56
+fillStyle = "solid"
+backgroundColor = "#eeeae2"
+strokeColor = "#625b53"
+strokeStyle = "dashed"
+roundness = { type = 3 }
+label = { text = "? Source text or page image", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 5
+type = "rectangle"
+x = 1490
+y = 578
+width = 330
+height = 56
+fillStyle = "solid"
+backgroundColor = "#eeeae2"
+strokeColor = "#625b53"
+strokeStyle = "dashed"
+roundness = { type = 3 }
+label = { text = "? Who may approve", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 24
+y = 559
+width = 1458
+height = 501
+strokeColor = "#625b53"
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 38
+y = 568
+width = 350
+height = 35
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+label = { text = "If the LLM returns facts", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 6
+type = "rectangle"
+x = 24
+y = 1060
+width = 1458
+height = 216
+strokeColor = "#625b53"
+
+[[elements]]
+step = 6
+type = "rectangle"
+x = 38
+y = 1070
+width = 390
+height = 35
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+label = { text = "If the validation model times out", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 2
+type = "rectangle"
+x = 506
+y = 371
+width = 252
+height = 52
+fillStyle = "solid"
+backgroundColor = "#e4ece7"
+strokeColor = "#1f5c4a"
+roundness = { type = 3 }
+label = { text = "Rules read DOC-0041", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 6
+type = "rectangle"
+x = 515
+y = 1109
+width = 234
+height = 38
+fillStyle = "solid"
+backgroundColor = "#e4ece7"
+strokeColor = "#1f5c4a"
+roundness = { type = 3 }
+label = { text = "Validation times out", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 200
+y = 196
+width = 133
+height = 24
+backgroundColor = "#fbf8f3"
+fillStyle = "solid"
+strokeColor = "transparent"
+strokeWidth = 0
+
+[[elements]]
+step = 1
+type = "text"
+x = 204
+y = 197
+text = "Choose Re-run"
+fontSize = 18
+strokeColor = "#443f38"
+
+[[elements]]
+step = 1
+type = "arrow"
+x = 140
+y = 222
+points = [[0, 0], [246, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 442
+y = 237
+width = 142
+height = 24
+backgroundColor = "#fbf8f3"
+fillStyle = "solid"
+strokeColor = "transparent"
+strokeWidth = 0
+
+[[elements]]
+step = 1
+type = "text"
+x = 446
+y = 238
+text = "Re-run C22A016"
+fontSize = 18
+strokeColor = "#443f38"
+
+[[elements]]
+step = 1
+type = "arrow"
+x = 386
+y = 263
+points = [[0, 0], [246, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 674
+y = 278
+width = 169
+height = 24
+backgroundColor = "#fbf8f3"
+fillStyle = "solid"
+strokeColor = "transparent"
+strokeWidth = 0
+
+[[elements]]
+step = 1
+type = "text"
+x = 678
+y = 279
+text = "Get batch sources"
+fontSize = 18
+strokeColor = "#443f38"
+
+[[elements]]
+step = 1
+type = "arrow"
+x = 632
+y = 304
+points = [[0, 0], [246, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 674
+y = 319
+width = 169
+height = 24
+backgroundColor = "#fbf8f3"
+fillStyle = "solid"
+strokeColor = "transparent"
+strokeWidth = 0
+
+[[elements]]
+step = 1
+type = "text"
+x = 678
+y = 320
+text = "Catalog and pages"
+fontSize = 18
+strokeColor = "#443f38"
+
+[[elements]]
+step = 1
+type = "arrow"
+x = 878
+y = 345
+points = [[0, 0], [-246, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 2
+type = "rectangle"
+x = 840
+y = 428
+width = 331
+height = 24
+backgroundColor = "#fbf8f3"
+fillStyle = "solid"
+strokeColor = "transparent"
+strokeWidth = 0
+
+[[elements]]
+step = 2
+type = "text"
+x = 844
+y = 429
+text = "Save draft numbers and source links"
+fontSize = 18
+strokeColor = "#443f38"
+
+[[elements]]
+step = 2
+type = "arrow"
+x = 632
+y = 454
+points = [[0, 0], [738, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 2
+type = "rectangle"
+x = 948
+y = 464
+width = 115
+height = 24
+backgroundColor = "#fbf8f3"
+fillStyle = "solid"
+strokeColor = "transparent"
+strokeWidth = 0
+
+[[elements]]
+step = 2
+type = "text"
+x = 952
+y = 465
+text = "Draft saved"
+fontSize = 18
+strokeColor = "#443f38"
+
+[[elements]]
+step = 2
+type = "arrow"
+x = 1370
+y = 490
+points = [[0, 0], [-738, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 3
+type = "rectangle"
+x = 662
+y = 513
+width = 439
+height = 24
+backgroundColor = "#fbf8f3"
+fillStyle = "solid"
+strokeColor = "transparent"
+strokeWidth = 0
+
+[[elements]]
+step = 3
+type = "text"
+x = 666
+y = 514
+text = "Read prose from DOC-0041, DOC-0077 and DOC-0111"
+fontSize = 18
+strokeColor = "#443f38"
+
+[[elements]]
+step = 3
+type = "arrow"
+x = 632
+y = 539
+points = [[0, 0], [492, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 676
+y = 602
+width = 412
+height = 24
+backgroundColor = "#fbf8f3"
+fillStyle = "solid"
+strokeColor = "transparent"
+strokeWidth = 0
+
+[[elements]]
+step = 4
+type = "text"
+x = 680
+y = 603
+text = "Qualifiers, method notes and recommendations"
+fontSize = 18
+strokeColor = "#443f38"
+
+[[elements]]
+step = 4
+type = "arrow"
+x = 1124
+y = 628
+points = [[0, 0], [-492, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 826
+y = 649
+width = 358
+height = 24
+backgroundColor = "#fbf8f3"
+fillStyle = "solid"
+strokeColor = "transparent"
+strokeWidth = 0
+
+[[elements]]
+step = 4
+type = "text"
+x = 830
+y = 650
+text = "Save checks, flags and page references"
+fontSize = 18
+strokeColor = "#443f38"
+
+[[elements]]
+step = 4
+type = "arrow"
+x = 632
+y = 675
+points = [[0, 0], [738, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 424
+y = 696
+width = 178
+height = 24
+backgroundColor = "#fbf8f3"
+fillStyle = "solid"
+strokeColor = "transparent"
+strokeWidth = 0
+
+[[elements]]
+step = 4
+type = "text"
+x = 428
+y = 697
+text = "Show flagged items"
+fontSize = 18
+strokeColor = "#443f38"
+
+[[elements]]
+step = 4
+type = "arrow"
+x = 632
+y = 722
+points = [[0, 0], [-246, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 182
+y = 743
+width = 169
+height = 24
+backgroundColor = "#fbf8f3"
+fillStyle = "solid"
+strokeColor = "transparent"
+strokeWidth = 0
+
+[[elements]]
+step = 4
+type = "text"
+x = 186
+y = 744
+text = "Flags and sources"
+fontSize = 18
+strokeColor = "#443f38"
+
+[[elements]]
+step = 4
+type = "arrow"
+x = 386
+y = 769
+points = [[0, 0], [-246, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 5
+type = "rectangle"
+x = 178
+y = 790
+width = 178
+height = 24
+backgroundColor = "#fbf8f3"
+fillStyle = "solid"
+strokeColor = "transparent"
+strokeWidth = 0
+
+[[elements]]
+step = 5
+type = "text"
+x = 182
+y = 791
+text = "Review and approve"
+fontSize = 18
+strokeColor = "#443f38"
+
+[[elements]]
+step = 5
+type = "arrow"
+x = 140
+y = 816
+points = [[0, 0], [246, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 5
+type = "rectangle"
+x = 438
+y = 837
+width = 151
+height = 24
+backgroundColor = "#fbf8f3"
+fillStyle = "solid"
+strokeColor = "transparent"
+strokeWidth = 0
+
+[[elements]]
+step = 5
+type = "text"
+x = 442
+y = 838
+text = "Submit approval"
+fontSize = 18
+strokeColor = "#443f38"
+
+[[elements]]
+step = 5
+type = "arrow"
+x = 386
+y = 863
+points = [[0, 0], [246, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 5
+type = "rectangle"
+x = 817
+y = 884
+width = 376
+height = 24
+backgroundColor = "#fbf8f3"
+fillStyle = "solid"
+strokeColor = "transparent"
+strokeWidth = 0
+
+[[elements]]
+step = 5
+type = "text"
+x = 821
+y = 885
+text = "Save decisions and publish approved rows"
+fontSize = 18
+strokeColor = "#443f38"
+
+[[elements]]
+step = 5
+type = "arrow"
+x = 632
+y = 910
+points = [[0, 0], [738, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 5
+type = "rectangle"
+x = 898
+y = 931
+width = 214
+height = 24
+backgroundColor = "#fbf8f3"
+fillStyle = "solid"
+strokeColor = "transparent"
+strokeWidth = 0
+
+[[elements]]
+step = 5
+type = "text"
+x = 902
+y = 932
+text = "Confirm saved approval"
+fontSize = 18
+strokeColor = "#443f38"
+
+[[elements]]
+step = 5
+type = "arrow"
+x = 1370
+y = 957
+points = [[0, 0], [-738, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 5
+type = "rectangle"
+x = 442
+y = 969
+width = 142
+height = 24
+backgroundColor = "#fbf8f3"
+fillStyle = "solid"
+strokeColor = "transparent"
+strokeWidth = 0
+
+[[elements]]
+step = 5
+type = "text"
+x = 446
+y = 970
+text = "Batch approved"
+fontSize = 18
+strokeColor = "#443f38"
+
+[[elements]]
+step = 5
+type = "arrow"
+x = 632
+y = 995
+points = [[0, 0], [-246, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 5
+type = "rectangle"
+x = 200
+y = 1007
+width = 133
+height = 24
+backgroundColor = "#fbf8f3"
+fillStyle = "solid"
+strokeColor = "transparent"
+strokeWidth = 0
+
+[[elements]]
+step = 5
+type = "text"
+x = 204
+y = 1008
+text = "Show approval"
+fontSize = 18
+strokeColor = "#443f38"
+
+[[elements]]
+step = 5
+type = "arrow"
+x = 386
+y = 1033
+points = [[0, 0], [-246, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 6
+type = "rectangle"
+x = 866
+y = 1145
+width = 277
+height = 24
+backgroundColor = "#fbf8f3"
+fillStyle = "solid"
+strokeColor = "transparent"
+strokeWidth = 0
+
+[[elements]]
+step = 6
+type = "text"
+x = 870
+y = 1146
+text = "Mark draft as awaiting review"
+fontSize = 18
+strokeColor = "#443f38"
+
+[[elements]]
+step = 6
+type = "arrow"
+x = 632
+y = 1171
+points = [[0, 0], [738, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 6
+type = "rectangle"
+x = 424
+y = 1189
+width = 178
+height = 24
+backgroundColor = "#fbf8f3"
+fillStyle = "solid"
+strokeColor = "transparent"
+strokeWidth = 0
+
+[[elements]]
+step = 6
+type = "text"
+x = 428
+y = 1190
+text = "Timeout and status"
+fontSize = 18
+strokeColor = "#443f38"
+
+[[elements]]
+step = 6
+type = "arrow"
+x = 632
+y = 1215
+points = [[0, 0], [-246, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+strokeStyle = "dashed"
+
+[[elements]]
+step = 6
+type = "rectangle"
+x = 160
+y = 1233
+width = 214
+height = 24
+backgroundColor = "#fbf8f3"
+fillStyle = "solid"
+strokeColor = "transparent"
+strokeWidth = 0
+
+[[elements]]
+step = 6
+type = "text"
+x = 164
+y = 1234
+text = "Draft ready for review"
+fontSize = 18
+strokeColor = "#443f38"
+
+[[elements]]
+step = 6
+type = "arrow"
+x = 386
+y = 1259
+points = [[0, 0], [-246, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+strokeStyle = "dashed"

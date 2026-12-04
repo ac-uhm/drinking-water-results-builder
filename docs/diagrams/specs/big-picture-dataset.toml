@@ -1,0 +1,828 @@
+# Planning diagram: Big picture: use the dataset.
+# Written by gen_specs.py; each element's `step` is where it first appears.
+# Style follows jbphh-dw-archive-pipeline/docs/diagrams/README.md.
+
+name = "big-picture-dataset"
+title = "Big picture: use the dataset"
+width = 1640
+height = 1010
+
+[[steps]]
+caption = "8. Search by meaning. Typing organic carbon suggests the analyte Total Organic Carbon."
+
+[[steps]]
+caption = "9. Filters narrow the results by stage, source, location, date and the four answers."
+
+[[steps]]
+caption = "10. Answer cards count what is shown: results, measured, detected, quantified, exceeded."
+
+[[steps]]
+caption = "11. Each sample, analyte and method has its own row, with one value per column and a link to the source page."
+
+[[steps]]
+caption = "12. Check the included batches and export filtered rows or all approved rows in the 25-document scope. Both options use the same long CSV."
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 0
+y = 0
+width = 1640
+height = 1010
+backgroundColor = "#fbf8f3"
+fillStyle = "solid"
+strokeColor = "transparent"
+strokeWidth = 0
+
+[[elements]]
+step = 1
+type = "text"
+x = 568
+y = 20
+text = "Big picture: use the dataset"
+fontSize = 36
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 1
+type = "text"
+x = 320
+y = 72
+text = "What a researcher sees after batches are approved. Numbers continue from the review screen."
+fontSize = 22
+strokeColor = "#443f38"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 1290
+y = 104
+width = 330
+height = 152
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+
+[[elements]]
+step = 1
+type = "text"
+x = 1310
+y = 116
+text = "Legend"
+fontSize = 24
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 1310
+y = 162
+width = 44
+height = 30
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+
+[[elements]]
+step = 1
+type = "text"
+x = 1368
+y = 164
+text = "Screen area"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 1310
+y = 208
+width = 44
+height = 30
+fillStyle = "solid"
+backgroundColor = "#e4ece7"
+strokeColor = "#1f5c4a"
+
+[[elements]]
+step = 1
+type = "text"
+x = 1368
+y = 210
+text = "Done by the app"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 40
+y = 130
+width = 1220
+height = 150
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+
+[[elements]]
+step = 1
+type = "ellipse"
+x = 20
+y = 110
+width = 44
+height = 44
+fillStyle = "solid"
+backgroundColor = "#443f38"
+strokeColor = "#443f38"
+label = { text = "8", fontSize = 22, strokeColor = "#ffffff" }
+
+[[elements]]
+step = 1
+type = "text"
+x = 70
+y = 146
+text = "Search analytes by meaning"
+fontSize = 24
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 70
+y = 190
+width = 260
+height = 50
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+label = { text = "organic carbon", fontSize = 20, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 1
+type = "arrow"
+x = 340
+y = 215
+points = [[0, 0], [60, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 410
+y = 182
+width = 830
+height = 70
+fillStyle = "solid"
+backgroundColor = "#e4ece7"
+strokeColor = "#1f5c4a"
+roundness = { type = 3 }
+label = { text = "Suggested analyte: Total Organic Carbon", fontSize = 20, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 2
+type = "rectangle"
+x = 40
+y = 320
+width = 300
+height = 650
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+
+[[elements]]
+step = 2
+type = "ellipse"
+x = 20
+y = 300
+width = 44
+height = 44
+fillStyle = "solid"
+backgroundColor = "#443f38"
+strokeColor = "#443f38"
+label = { text = "9", fontSize = 22, strokeColor = "#ffffff" }
+
+[[elements]]
+step = 2
+type = "text"
+x = 70
+y = 336
+text = "Filters"
+fontSize = 24
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 2
+type = "rectangle"
+x = 60
+y = 386
+width = 260
+height = 52
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+label = { text = "Stage: 2, 4", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 2
+type = "rectangle"
+x = 60
+y = 458
+width = 260
+height = 52
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+label = { text = "Source: Navy, DOH", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 2
+type = "rectangle"
+x = 60
+y = 530
+width = 260
+height = 52
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+label = { text = "Location", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 2
+type = "rectangle"
+x = 60
+y = 602
+width = 260
+height = 52
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+label = { text = "Collected date", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 2
+type = "rectangle"
+x = 60
+y = 674
+width = 260
+height = 52
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+label = { text = "Detected", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 2
+type = "rectangle"
+x = 60
+y = 746
+width = 260
+height = 52
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+label = { text = "Quantified", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 2
+type = "rectangle"
+x = 60
+y = 818
+width = 260
+height = 52
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+label = { text = "Exceeded", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 3
+type = "rectangle"
+x = 360
+y = 320
+width = 1240
+height = 130
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+
+[[elements]]
+step = 3
+type = "ellipse"
+x = 322
+y = 300
+width = 60
+height = 44
+fillStyle = "solid"
+backgroundColor = "#443f38"
+strokeColor = "#443f38"
+label = { text = "10", fontSize = 22, strokeColor = "#ffffff" }
+
+[[elements]]
+step = 3
+type = "text"
+x = 385
+y = 336
+text = "Answers for the current filters"
+fontSize = 24
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 3
+type = "rectangle"
+x = 385
+y = 376
+width = 220
+height = 56
+fillStyle = "solid"
+backgroundColor = "#e4ece7"
+strokeColor = "#1f5c4a"
+roundness = { type = 3 }
+label = { text = "Results", fontSize = 20, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 3
+type = "rectangle"
+x = 625
+y = 376
+width = 220
+height = 56
+fillStyle = "solid"
+backgroundColor = "#e4ece7"
+strokeColor = "#1f5c4a"
+roundness = { type = 3 }
+label = { text = "Measured", fontSize = 20, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 3
+type = "rectangle"
+x = 865
+y = 376
+width = 220
+height = 56
+fillStyle = "solid"
+backgroundColor = "#e4ece7"
+strokeColor = "#1f5c4a"
+roundness = { type = 3 }
+label = { text = "Detected", fontSize = 20, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 3
+type = "rectangle"
+x = 1105
+y = 376
+width = 220
+height = 56
+fillStyle = "solid"
+backgroundColor = "#e4ece7"
+strokeColor = "#1f5c4a"
+roundness = { type = 3 }
+label = { text = "Quantified", fontSize = 20, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 3
+type = "rectangle"
+x = 1345
+y = 376
+width = 220
+height = 56
+fillStyle = "solid"
+backgroundColor = "#e4ece7"
+strokeColor = "#1f5c4a"
+roundness = { type = 3 }
+label = { text = "Exceeded", fontSize = 20, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 360
+y = 470
+width = 1240
+height = 300
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+
+[[elements]]
+step = 4
+type = "ellipse"
+x = 322
+y = 450
+width = 60
+height = 44
+fillStyle = "solid"
+backgroundColor = "#443f38"
+strokeColor = "#443f38"
+label = { text = "11", fontSize = 22, strokeColor = "#ffffff" }
+
+[[elements]]
+step = 4
+type = "text"
+x = 385
+y = 486
+text = "Approved results (one value per column)"
+fontSize = 24
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 380
+y = 530
+width = 165
+height = 56
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+label = { text = "sample_id", fontSize = 16, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 380
+y = 586
+width = 165
+height = 76
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+label = { text = "220113-I1-IT02", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 545
+y = 530
+width = 60
+height = 56
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+label = { text = "stage", fontSize = 16, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 545
+y = 586
+width = 60
+height = 76
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+label = { text = "4", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 605
+y = 530
+width = 75
+height = 56
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+label = { text = "source", fontSize = 16, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 605
+y = 586
+width = 75
+height = 76
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+label = { text = "Navy", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 680
+y = 530
+width = 165
+height = 56
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+label = { text = "analyte_standard", fontSize = 16, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 680
+y = 586
+width = 165
+height = 76
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+label = { text = "Total Organic\nCarbon", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 845
+y = 530
+width = 140
+height = 56
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+label = { text = "method_actual", fontSize = 16, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 845
+y = 586
+width = 140
+height = 76
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+label = { text = "HACH 10267", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 985
+y = 530
+width = 62
+height = 56
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+label = { text = "value", fontSize = 16, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 985
+y = 586
+width = 62
+height = 76
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+label = { text = "2.28", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 1047
+y = 530
+width = 60
+height = 56
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+label = { text = "unit", fontSize = 16, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 1047
+y = 586
+width = 60
+height = 76
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+label = { text = "mg/L", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 1107
+y = 530
+width = 130
+height = 56
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+label = { text = "final_qualifier", fontSize = 16, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 1107
+y = 586
+width = 130
+height = 76
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+label = { text = "J", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 1237
+y = 530
+width = 86
+height = 56
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+label = { text = "detected", fontSize = 16, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 1237
+y = 586
+width = 86
+height = 76
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+label = { text = "yes", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 1323
+y = 530
+width = 94
+height = 56
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+label = { text = "quantified", fontSize = 16, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 1323
+y = 586
+width = 94
+height = 76
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+label = { text = "no", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 1417
+y = 530
+width = 95
+height = 56
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+label = { text = "exceeded", fontSize = 16, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 1417
+y = 586
+width = 95
+height = 76
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+label = { text = "unknown", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 1512
+y = 530
+width = 70
+height = 56
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+label = { text = "page", fontSize = 16, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 1512
+y = 586
+width = 70
+height = 76
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+label = { text = "39", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "text"
+x = 385
+y = 680
+text = "Click a row to check its public PDF page and validation evidence."
+fontSize = 18
+strokeColor = "#443f38"
+
+[[elements]]
+step = 4
+type = "text"
+x = 385
+y = 715
+text = "Unknown means the evidence needed to answer is missing."
+fontSize = 18
+strokeColor = "#443f38"
+
+[[elements]]
+step = 5
+type = "rectangle"
+x = 360
+y = 790
+width = 1240
+height = 180
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+
+[[elements]]
+step = 5
+type = "ellipse"
+x = 322
+y = 770
+width = 60
+height = 44
+fillStyle = "solid"
+backgroundColor = "#443f38"
+strokeColor = "#443f38"
+label = { text = "12", fontSize = 22, strokeColor = "#ffffff" }
+
+[[elements]]
+step = 5
+type = "text"
+x = 385
+y = 806
+text = "Export approved results"
+fontSize = 24
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 5
+type = "text"
+x = 385
+y = 842
+text = "Zone I1 · Stages 2 and 4 · 25 documents in scope"
+fontSize = 18
+strokeColor = "#443f38"
+
+[[elements]]
+step = 5
+type = "rectangle"
+x = 385
+y = 878
+width = 280
+height = 54
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+label = { text = "Export filtered CSV", fontSize = 20, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 5
+type = "rectangle"
+x = 683
+y = 878
+width = 300
+height = 54
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+label = { text = "Export all approved CSV", fontSize = 20, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 5
+type = "text"
+x = 1010
+y = 882
+text = "One row per sample × analyte × method"
+fontSize = 18
+strokeColor = "#443f38"
+
+[[elements]]
+step = 5
+type = "text"
+x = 1010
+y = 909
+text = "View included batches"
+fontSize = 18
+strokeColor = "#1f5c4a"

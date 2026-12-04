@@ -1,0 +1,753 @@
+# Planning diagram: Building order through December 18.
+# Written by gen_specs.py; each element's `step` is where it first appears.
+# Style follows jbphh-dw-archive-pipeline/docs/diagrams/README.md.
+
+name = "building-order"
+title = "Building order through December 18"
+width = 1470
+height = 1180
+
+[[steps]]
+caption = "Dec 3–4. Finish the plan, then get the placeholder running locally and the skeleton tests passing in CI."
+
+[[steps]]
+caption = "Dec 5–6. Verify the Cloud Run URL and continuous deployment. Check that the deployed app connects to Neon as the limited role."
+
+[[steps]]
+caption = "Dec 7–8. Save the parsed C22A016 draft with sources. Check that a validation timeout keeps the draft available for review."
+
+[[steps]]
+caption = "Dec 9–10. Approve and reopen C22A016 after a redeploy. Test semantic analyte search and export on approved data."
+
+[[steps]]
+caption = "Dec 11–12. Check coverage of the scoped Navy, Stage 2 and DOH inputs. Run at least 15 evaluation cases with a deterministic check and an LLM judge, then change one factor and rerun. Compare with human judgments."
+
+[[steps]]
+caption = "Dec 13–14. Finish the README and slides, record the three-minute demo, and check that the README's video link plays."
+
+[[steps]]
+caption = "Dec 15–16. Rehearse, prepare the reflection, and put the Cloud Run URL on the sign-up sheet. Confirm the TAs can open the files, use the app and play the video."
+
+[[steps]]
+caption = "Dec 17–18. Present on Dec 17. Submit the final files and links by 11:59 p.m. HST on Dec 18."
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 0
+y = 0
+width = 1470
+height = 1180
+backgroundColor = "#fbf8f3"
+fillStyle = "solid"
+strokeColor = "transparent"
+strokeWidth = 0
+
+[[elements]]
+step = 1
+type = "text"
+x = 429
+y = 20
+text = "Building order through December 18"
+fontSize = 36
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 1
+type = "text"
+x = 256
+y = 72
+text = "Read each row left to right, then follow the arrow. Each stage builds on the one above."
+fontSize = 22
+strokeColor = "#443f38"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 32
+y = 126
+width = 228
+height = 96
+fillStyle = "solid"
+backgroundColor = "#eeeae2"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+label = { text = "Plan and skeleton", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 285
+y = 126
+width = 568
+height = 96
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+
+[[elements]]
+step = 1
+type = "text"
+x = 301
+y = 137
+text = "Dec 3"
+fontSize = 24
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 1
+type = "text"
+x = 409
+y = 145
+text = "Finish diagrams and proposal\nWrite three acceptance criteria"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 868
+y = 126
+width = 568
+height = 96
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+
+[[elements]]
+step = 1
+type = "text"
+x = 884
+y = 137
+text = "Dec 4"
+fontSize = 24
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 1
+type = "text"
+x = 992
+y = 145
+text = "Add repo rules, skeleton and tests\nGet CI green on main"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 2
+type = "arrow"
+x = 146
+y = 222
+points = [[0, 0], [0, 25]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 2
+type = "rectangle"
+x = 32
+y = 247
+width = 228
+height = 96
+fillStyle = "solid"
+backgroundColor = "#eeeae2"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+label = { text = "Live foundation", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 2
+type = "rectangle"
+x = 285
+y = 247
+width = 568
+height = 96
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+
+[[elements]]
+step = 2
+type = "text"
+x = 301
+y = 258
+text = "Dec 5"
+fontSize = 24
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 2
+type = "text"
+x = 409
+y = 266
+text = "Deploy the placeholder to Cloud Run\nVerify a merge creates a new revision"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 2
+type = "rectangle"
+x = 868
+y = 247
+width = 568
+height = 96
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+
+[[elements]]
+step = 2
+type = "text"
+x = 884
+y = 258
+text = "Dec 6"
+fontSize = 24
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 2
+type = "text"
+x = 992
+y = 266
+text = "Migrate and seed Neon with pgvector\nTest the limited app role"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 3
+type = "arrow"
+x = 146
+y = 343
+points = [[0, 0], [0, 25]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 3
+type = "rectangle"
+x = 32
+y = 368
+width = 228
+height = 96
+fillStyle = "solid"
+backgroundColor = "#eeeae2"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+label = { text = "First draft", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 3
+type = "rectangle"
+x = 285
+y = 368
+width = 568
+height = 96
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+
+[[elements]]
+step = 3
+type = "text"
+x = 301
+y = 379
+text = "Dec 7"
+fontSize = 24
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 3
+type = "text"
+x = 409
+y = 387
+text = "Read C22A016 with rule-based readers\nSave draft results and source pages"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 3
+type = "rectangle"
+x = 868
+y = 368
+width = 568
+height = 96
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+
+[[elements]]
+step = 3
+type = "text"
+x = 884
+y = 379
+text = "Dec 8"
+fontSize = 24
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 3
+type = "text"
+x = 992
+y = 387
+text = "Read report prose with the LLM\nShow flags and test the model timeout"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 4
+type = "arrow"
+x = 146
+y = 464
+points = [[0, 0], [0, 25]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 32
+y = 489
+width = 228
+height = 96
+fillStyle = "solid"
+backgroundColor = "#eeeae2"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+label = { text = "Approval and search", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 285
+y = 489
+width = 568
+height = 96
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+
+[[elements]]
+step = 4
+type = "text"
+x = 301
+y = 500
+text = "Dec 9"
+fontSize = 24
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 4
+type = "text"
+x = 409
+y = 508
+text = "Reopen approved C22A016 after redeploy\nExpand readers across the scoped sources"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 868
+y = 489
+width = 568
+height = 96
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+
+[[elements]]
+step = 4
+type = "text"
+x = 884
+y = 500
+text = "Dec 10"
+fontSize = 24
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 4
+type = "text"
+x = 992
+y = 508
+text = "Add semantic search and CSV export\nCheck filters and PDF page links"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 5
+type = "arrow"
+x = 146
+y = 585
+points = [[0, 0], [0, 25]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 5
+type = "rectangle"
+x = 32
+y = 610
+width = 228
+height = 96
+fillStyle = "solid"
+backgroundColor = "#eeeae2"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+label = { text = "Scope and evaluation", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 5
+type = "rectangle"
+x = 285
+y = 610
+width = 568
+height = 96
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+
+[[elements]]
+step = 5
+type = "text"
+x = 301
+y = 621
+text = "Dec 11"
+fontSize = 24
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 5
+type = "text"
+x = 409
+y = 629
+text = "Check Stage 2, Navy and DOH coverage\nRun the evaluation baseline"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 5
+type = "rectangle"
+x = 868
+y = 610
+width = 568
+height = 96
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+
+[[elements]]
+step = 5
+type = "text"
+x = 884
+y = 621
+text = "Dec 12"
+fontSize = 24
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 5
+type = "text"
+x = 992
+y = 629
+text = "Change one factor, rerun and compare\nWrite docs/EVALUATIONS.md with images"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 6
+type = "arrow"
+x = 146
+y = 706
+points = [[0, 0], [0, 25]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 6
+type = "rectangle"
+x = 32
+y = 731
+width = 228
+height = 96
+fillStyle = "solid"
+backgroundColor = "#eeeae2"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+label = { text = "README, slides, demo", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 6
+type = "rectangle"
+x = 285
+y = 731
+width = 568
+height = 96
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+
+[[elements]]
+step = 6
+type = "text"
+x = 301
+y = 742
+text = "Dec 13"
+fontSize = 24
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 6
+type = "text"
+x = 409
+y = 750
+text = "Add the live app link and architecture\ndiagram to the README"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 6
+type = "rectangle"
+x = 868
+y = 731
+width = 568
+height = 96
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+
+[[elements]]
+step = 6
+type = "text"
+x = 884
+y = 742
+text = "Dec 14"
+fontSize = 24
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 6
+type = "text"
+x = 992
+y = 750
+text = "Save slides as docs/presentation.pdf\nRecord the demo and link it in README"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 7
+type = "arrow"
+x = 146
+y = 827
+points = [[0, 0], [0, 25]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 7
+type = "rectangle"
+x = 32
+y = 852
+width = 228
+height = 96
+fillStyle = "solid"
+backgroundColor = "#eeeae2"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+label = { text = "Rehearsal and access", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 7
+type = "rectangle"
+x = 285
+y = 852
+width = 568
+height = 96
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+
+[[elements]]
+step = 7
+type = "text"
+x = 301
+y = 863
+text = "Dec 15"
+fontSize = 24
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 7
+type = "text"
+x = 409
+y = 871
+text = "Rehearse the presentation\nPrepare docs/reflection.pdf"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 7
+type = "rectangle"
+x = 868
+y = 852
+width = 568
+height = 96
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+
+[[elements]]
+step = 7
+type = "text"
+x = 884
+y = 863
+text = "Dec 16"
+fontSize = 24
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 7
+type = "text"
+x = 992
+y = 871
+text = "Add Cloud Run URL to the sign-up sheet\nConfirm TA access to files, app and video"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 8
+type = "arrow"
+x = 146
+y = 948
+points = [[0, 0], [0, 25]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 8
+type = "rectangle"
+x = 32
+y = 973
+width = 228
+height = 96
+fillStyle = "solid"
+backgroundColor = "#eeeae2"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+label = { text = "Present and submit", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 8
+type = "rectangle"
+x = 285
+y = 973
+width = 568
+height = 96
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+
+[[elements]]
+step = 8
+type = "text"
+x = 301
+y = 984
+text = "Dec 17"
+fontSize = 24
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 8
+type = "text"
+x = 409
+y = 992
+text = "Present the live workflow and evaluation\nHave the recorded demo ready"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 8
+type = "rectangle"
+x = 868
+y = 973
+width = 568
+height = 96
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+
+[[elements]]
+step = 8
+type = "text"
+x = 884
+y = 984
+text = "Dec 18"
+fontSize = 24
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 8
+type = "text"
+x = 992
+y = 992
+text = "Submit final files and links\nDeadline 11:59 p.m. HST"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 5
+type = "rectangle"
+x = 285
+y = 1104
+width = 797
+height = 50
+fillStyle = "solid"
+backgroundColor = "#eeeae2"
+strokeColor = "#625b53"
+strokeStyle = "dashed"
+roundness = { type = 3 }
+label = { text = "? Dec 11 monitoring view depends on the deployed core working", fontSize = 18, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 1103
+y = 1104
+width = 333
+height = 50
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+
+[[elements]]
+step = 1
+type = "arrow"
+x = 1120
+y = 1129
+points = [[0, 0], [33, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 1
+type = "text"
+x = 1165
+y = 1117
+text = "Build the next stage"
+fontSize = 18
+strokeColor = "#1c1a17"

@@ -1,0 +1,455 @@
+# Planning diagram: Main blocks, in the order the work happens.
+# Written by gen_specs.py; each element's `step` is where it first appears.
+# Style follows jbphh-dw-archive-pipeline/docs/diagrams/README.md.
+
+name = "main-blocks"
+title = "Main blocks, in the order the work happens"
+width = 1780
+height = 800
+
+[[steps]]
+caption = "The app starts from the archive: its catalog says which reports make up each batch and which version is current."
+
+[[steps]]
+caption = "Prepare each batch in the 25-document scope automatically. Rule-based readers handle the lab and DOH results tables."
+
+[[steps]]
+caption = "The LLM reads the validation report and lab narrative, which are prose, into structured facts."
+
+[[steps]]
+caption = "Standardize and check: map each lab's terms, check CAS numbers, compute the four answers, link locations, flag what disagrees."
+
+[[steps]]
+caption = "A person reviews only the flags and approves the batch; everything is saved in the database."
+
+[[steps]]
+caption = "Researchers can search approved results and export filtered rows or all approved rows as one long CSV."
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 0
+y = 0
+width = 1780
+height = 800
+backgroundColor = "#fbf8f3"
+fillStyle = "solid"
+strokeColor = "transparent"
+strokeWidth = 0
+
+[[elements]]
+step = 1
+type = "text"
+x = 512
+y = 20
+text = "Main blocks, in the order the work happens"
+fontSize = 36
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 1
+type = "text"
+x = 390
+y = 72
+text = "Each block is a complete piece of work. Blue boxes supply information from outside the app."
+fontSize = 22
+strokeColor = "#443f38"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 1430
+y = 130
+width = 330
+height = 336
+fillStyle = "solid"
+backgroundColor = "#ffffff"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+
+[[elements]]
+step = 1
+type = "text"
+x = 1450
+y = 142
+text = "Legend"
+fontSize = 24
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 1450
+y = 188
+width = 44
+height = 30
+fillStyle = "solid"
+backgroundColor = "#e6eef6"
+strokeColor = "#2d5b85"
+
+[[elements]]
+step = 1
+type = "text"
+x = 1508
+y = 190
+text = "Where data comes from"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 1450
+y = 234
+width = 44
+height = 30
+fillStyle = "solid"
+backgroundColor = "#e4ece7"
+strokeColor = "#1f5c4a"
+
+[[elements]]
+step = 1
+type = "text"
+x = 1508
+y = 236
+text = "Done by the app"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 1450
+y = 280
+width = 44
+height = 30
+fillStyle = "solid"
+backgroundColor = "#f8efe7"
+strokeColor = "#8c4a35"
+strokeWidth = 4
+
+[[elements]]
+step = 1
+type = "text"
+x = 1508
+y = 282
+text = "A person decides"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 1450
+y = 326
+width = 44
+height = 30
+fillStyle = "solid"
+backgroundColor = "#dcd6cc"
+strokeColor = "#443f38"
+strokeWidth = 3
+
+[[elements]]
+step = 1
+type = "text"
+x = 1508
+y = 328
+text = "Where data is stored"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 1450
+y = 372
+width = 44
+height = 30
+fillStyle = "solid"
+backgroundColor = "#eeeae2"
+strokeColor = "#625b53"
+
+[[elements]]
+step = 1
+type = "text"
+x = 1508
+y = 374
+text = "Note"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 1
+type = "arrow"
+x = 1450
+y = 433
+points = [[0, 0], [44, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 1
+type = "text"
+x = 1508
+y = 420
+text = "Data moves this way"
+fontSize = 20
+strokeColor = "#1c1a17"
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 40
+y = 140
+width = 290
+height = 110
+fillStyle = "solid"
+backgroundColor = "#e6eef6"
+strokeColor = "#2d5b85"
+roundness = { type = 3 }
+label = { text = "Archive catalog\n(reports, versions,\nwhich batch is which)", fontSize = 20, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 1
+type = "rectangle"
+x = 360
+y = 140
+width = 290
+height = 110
+fillStyle = "solid"
+backgroundColor = "#e6eef6"
+strokeColor = "#2d5b85"
+roundness = { type = 3 }
+label = { text = "Lab, validation and\nreview report PDFs", fontSize = 20, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 680
+y = 140
+width = 290
+height = 110
+fillStyle = "solid"
+backgroundColor = "#e6eef6"
+strokeColor = "#2d5b85"
+roundness = { type = 3 }
+label = { text = "Navy results table\n(sample ID to\nlocation ID)", fontSize = 20, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 1000
+y = 140
+width = 290
+height = 110
+fillStyle = "solid"
+backgroundColor = "#e6eef6"
+strokeColor = "#2d5b85"
+roundness = { type = 3 }
+label = { text = "Navy dashboard\n(coordinates by\nlocation ID)", fontSize = 20, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 2
+type = "rectangle"
+x = 40
+y = 360
+width = 250
+height = 130
+fillStyle = "solid"
+backgroundColor = "#e4ece7"
+strokeColor = "#1f5c4a"
+roundness = { type = 3 }
+label = { text = "1. Prepare scoped\nbatches automatically", fontSize = 20, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 2
+type = "rectangle"
+x = 320
+y = 360
+width = 250
+height = 130
+fillStyle = "solid"
+backgroundColor = "#e4ece7"
+strokeColor = "#1f5c4a"
+roundness = { type = 3 }
+label = { text = "2. Read results\n(rule-based reader\nfor each lab)", fontSize = 20, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 3
+type = "rectangle"
+x = 600
+y = 360
+width = 250
+height = 130
+fillStyle = "solid"
+backgroundColor = "#e4ece7"
+strokeColor = "#1f5c4a"
+roundness = { type = 3 }
+label = { text = "3. Read validation\nreport and narrative\n(LLM)", fontSize = 20, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 880
+y = 360
+width = 250
+height = 130
+fillStyle = "solid"
+backgroundColor = "#e4ece7"
+strokeColor = "#1f5c4a"
+roundness = { type = 3 }
+label = { text = "4. Standardize\nand check", fontSize = 20, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 5
+type = "rectangle"
+x = 1160
+y = 360
+width = 250
+height = 130
+fillStyle = "solid"
+backgroundColor = "#f8efe7"
+strokeColor = "#8c4a35"
+strokeWidth = 4
+roundness = { type = 3 }
+label = { text = "5. Review flags and\napprove the batch", fontSize = 20, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 2
+type = "arrow"
+x = 290
+y = 425
+points = [[0, 0], [30, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 3
+type = "arrow"
+x = 570
+y = 425
+points = [[0, 0], [30, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 4
+type = "arrow"
+x = 850
+y = 425
+points = [[0, 0], [30, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 5
+type = "arrow"
+x = 1130
+y = 425
+points = [[0, 0], [30, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 2
+type = "arrow"
+x = 185
+y = 250
+points = [[0, 0], [0, 110]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 2
+type = "arrow"
+x = 505
+y = 250
+points = [[0, 0], [-60, 110]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 3
+type = "arrow"
+x = 505
+y = 250
+points = [[0, 0], [220, 110]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 4
+type = "arrow"
+x = 825
+y = 250
+points = [[0, 0], [150, 110]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 4
+type = "arrow"
+x = 1145
+y = 250
+points = [[0, 0], [-140, 110]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 5
+type = "rectangle"
+x = 600
+y = 600
+width = 620
+height = 110
+fillStyle = "solid"
+backgroundColor = "#dcd6cc"
+strokeColor = "#443f38"
+strokeWidth = 3
+roundness = { type = 3 }
+label = { text = "Neon database: batches, samples, results,\nreview decisions, term mappings, embeddings", fontSize = 20, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 5
+type = "arrow"
+x = 1285
+y = 490
+points = [[0, 0], [-160, 110]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 6
+type = "rectangle"
+x = 1300
+y = 600
+width = 360
+height = 110
+fillStyle = "solid"
+backgroundColor = "#f8efe7"
+strokeColor = "#8c4a35"
+strokeWidth = 4
+roundness = { type = 3 }
+label = { text = "6. Search, filter and\nexport approved CSV", fontSize = 20, strokeColor = "#1c1a17" }
+
+[[elements]]
+step = 6
+type = "arrow"
+x = 1220
+y = 655
+points = [[0, 0], [80, 0]]
+endArrowhead = "arrow"
+strokeColor = "#443f38"
+
+[[elements]]
+step = 4
+type = "rectangle"
+x = 40
+y = 600
+width = 520
+height = 150
+fillStyle = "solid"
+backgroundColor = "#eeeae2"
+strokeColor = "#625b53"
+roundness = { type = 3 }
+label = { text = "Standardize and check: map each lab's terms\n(citing the page), check CAS numbers, compute\ndetected, quantified and exceeded, link the\nlocation, flag disagreements", fontSize = 18, strokeColor = "#1c1a17" }

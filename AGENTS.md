@@ -1,0 +1,36 @@
+# Instructions for coding agents
+
+A results builder that helps Red Hill Water Registry research assistants turn Zone I1 flushing reports into a reviewed dataset that researchers can check against the original reports and export for analysis.
+
+The full proposal is in `docs/proposal.md`.
+
+## Layout
+
+- `app/main.py`: FastAPI routes and the page. No business rules here.
+- `app/agent.py`: the Pydantic AI agent and its output model.
+- `app/rules.py`: business rules in plain Python. No FastAPI, no LLM client.
+
+## Commands
+
+```bash
+uv run fastapi dev app/main.py   # run the app
+uv run ruff check                # lint, including the complexity limit
+uv run mypy                      # check types
+uv run pytest                    # run the tests
+```
+
+## Rules
+
+- Tests never call a real model. Use `TestModel` with
+  `override_allow_model_requests(False)`.
+- Read `LLM_API_KEY` and `LLM_BASE_URL` from the environment. Never
+  write a key into a file other than `.env`.
+- Every value shown to the user links to the source page it came from.
+- Run `uv run ruff check`, `uv run mypy`, and `uv run pytest` after every
+  change, and include their output in your report. Do not report a change as
+  done while any of them fails.
+- Never weaken a check: do not raise `max-complexity`, add a
+  `# noqa` or `# type: ignore` comment, or skip a test.
+- Write every commit message and pull request title as a Conventional
+  Commit: `type(optional scope): description`, using `feat`, `fix`, `test`,
+  `docs`, `ci`, `build`, `refactor`, or `chore`.
