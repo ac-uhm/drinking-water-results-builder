@@ -9,6 +9,8 @@ The full proposal is in `docs/proposal.md`.
 - `app/main.py`: FastAPI routes and the page. No business rules here.
 - `app/agent.py`: the Pydantic AI agent and its output model.
 - `app/rules.py`: business rules in plain Python. No FastAPI, no LLM client.
+- `docs/rulebook.md`: each rule's current wording, status and decision IDs.
+  `app/rules.py` implements them.
 
 ## Commands
 
@@ -34,3 +36,12 @@ uv run pytest                    # run the tests
 - Write every commit message and pull request title as a Conventional
   Commit: `type(optional scope): description`, using `feat`, `fix`, `test`,
   `docs`, `ci`, `build`, `refactor`, or `chore`.
+
+## Changes
+
+- Never commit to `main`. Make each change on its own branch and open a pull
+  request with `gh pr create`. The description has a `## Summary` section
+  (what changed and why, citing docs/proposal.md) and a `## Test plan`
+  checklist (checked items were run; unchecked items are left for the reviewer).
+- After pushing, run `gh pr checks --watch` and report the result.
+- Never merge a pull request. The person merges after reviewing it.
