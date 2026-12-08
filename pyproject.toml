@@ -1,7 +1,7 @@
 [project]
 name = "red-hill-drinking-water-results-builder"
 version = "0.1.0"
-description = "Add your description here"
+description = "Turns Zone I1 flushing reports into a reviewed, source-linked dataset for Red Hill Water Registry researchers"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [

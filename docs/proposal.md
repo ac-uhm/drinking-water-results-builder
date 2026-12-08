@@ -1,110 +1,151 @@
-# Red Hill Drinking Water Results Builder
+# Red Hill Drinking Water Results Builder Project Proposal
 
 Alemarie Ceria <br>
 Final Project Proposal <br>
 ICS 603 <br>
 
-## Project goal
+**Project goal:** A results builder that helps Red Hill Water Registry researchers turn scoped Zone I1 flushing reports into a reviewed dataset that they can check against the original reports and export for analysis.
 
-A results builder that helps Red Hill Water Registry research assistants turn Zone I1 flushing reports into a reviewed dataset that researchers can check against the original reports and export for analysis.
+**Intended user and problem:** The Registry team needs to know what was measured, detected and quantified during flushing, and what was above the screening level in force at the time. Today a researcher does this by hand: finds the results pages in each lab report, copies values and limits, and reads the validation and review reports to see whether they change how a result should be read.
 
-## Intended users and problem
+Three things make this hard to do from any single document:
 
-The Registry team needs to know what was measured, detected, quantified, and above a screening level during flushing. A research assistant currently finds the results pages, copies values and limits, and checks whether a validation report changed how a result should be interpreted. The Navy summaries are useful for comparison, but they can omit details. For example, the Navy results table shows a lead result of `0.270` where the lab report records `0.27 J`. The missing `J` matters because it marks the result as estimated.
+- **Summaries drop details.** A summary table can leave out a qualifier the lab printed, which changes how the value should be read. For example, the Navy results table prints a lead result as `0.270` where the lab report prints `0.27 J`; the missing `J` marks the value as estimated.
+- **Screening levels changed over time.** The level a result is judged against depends on the date, and different documents print different levels. For example, naphthalene was 12 µg/L (ISP) in the sampling plan addendum of 2022-01-04 (DOC-0134 p. 26) and 17 µg/L (EAL) in DOH's guidance of 2022-02-12 (DOC-0146 p. 5).
+- **Sources disagree.** Two documents can describe the same result differently, and neither can be picked without checking. For example, for DOH sample 011822-48-04 the DOH validated table prints validator `U` on C8–C44 = 38 (DOC-0126 p. 2), while the validation checklist says no results were qualified (DOC-0128 p. 1).
 
-The research assistant reviews flagged items and approves batches. Researchers search and export the approved results and can open the page behind a value.
+The application has three kinds of users:
 
-## Example input
+- **Researchers** use two pages:
+  - **Dataset**, the landing page, is for getting the results. Researchers search analytes by name or printed alias, filter by stage, agency, location and date, open any value with its source page and the screening level in force, and export the approved rows for analysis.
+  - **Explore** is for understanding where the results came from. Researchers search the report text by meaning (for example, what the validators said about holding times), and see each batch's documents, timeline, other copies and sample locations. Every user can open Explore.
+- **Reviewers** use **Review**: they decide each item the app raises about a batch, beside its source page, and approve the batch. Everyone else can read Review but not decide.
+- **The maintainer** prepares batches, keeps the rulebook, and resolves items a reviewer marks "can't tell".
 
-The demo starts with **C22A016**, a Stage 4 Navy batch that is already in the queue. Its sources are the [PHILIS lab report](https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=2956) (DOC-0041), the [validation report](https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=2992) (DOC-0077), and the [data review report](https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=3026) (DOC-0111). I’ll choose **Re-run** to show the agent reading report prose live.
+**Example input:** Batch **C22A016**, a Stage 4 Navy batch analysed by EPA's PHILIS mobile lab on samples collected January 13, 2022. Its three public reports are the [lab report](https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=2956) (DOC-0041), the [validation report](https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=2992) (DOC-0077) and the [data review report](https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=3026) (DOC-0111). In the demo the maintainer chooses **Re-run** so the agent reads the report prose live, the reviewer decides and approves, and a researcher then searches "naphthalene" on Dataset and opens a value with its sources.
 
-## Sample input set
+**Sample input set:** Eleven inputs, each with its expected result and the check that holds the app to it. The 18 agent evaluation cases (from validation reports, review reports and DOH checklists) are kept with the evaluation set.
+| # | Input | Expected result | Checked by |
+| --- | --- | --- | --- |
+| 1 | PHILIS VOC results, DOC-0041, pp. 4–18 and 35 | 330 VOC rows with qualifier `U`; reported limits kept; each row linked to its page | pytest (reader) |
+| 2 | C22A016 validation report, DOC-0077, p. 3 | HT01, IT05 and JT02 labelled trip blanks; never counted as homes (R4) | eval E01; acceptance 1 |
+| 3 | C22A016 TOC: DOC-0041 p. 2; DOC-0077 pp. 1–2 | Printed method `415.3` kept; method used HACH 10267, from the package's own statement (R14); final qualifier `J`, reason `L`, on IT01 (1.88 mg/L) and IT02 (2.28 mg/L) | eval E01, E02; acceptance 1 |
+| 4 | Batch 810-12264-1, DOC-0032, pp. 7–13, compared with DOC-0005 | The six `J` flags that the Navy results table omits are kept | pytest (reader) |
+| 5 | Mixed-zone Stage 2 lab bundle, DOC-0003 | Zone I1 taken from sample IDs (R1); A1 and D1 samples left out; QC rows such as matrix spikes skipped (R3) | pytest (rules) |
+| 6 | DOH validated TPH table, DOC-0126, p. 1 | TPH-g of 83 for 011522-16-01: lab flags `B,J` kept in the lab column; validator `U` is the final qualifier (R6) | pytest (reader) |
+| 7 | 810-12264-1 review report, DOC-0101, p. 2 | Hexachlorobenzene MDLs (0.0096–0.0099 µg/L) above the 0.0003 µg/L screening level, stated as a limit note; nothing added that the page doesn't say | eval E09 |
+| 8 | DA40915 validation report, DOC-0081, pp. 1–2 | Copper above the printed Incident Specific Screening Criteria (2.9 µg/L) in all eight samples; no qualifier invented | eval E06 |
+| 9 | Naphthalene levels, DOC-0134 p. 26 and DOC-0146 p. 5 | Two dated rows in the screening-level table (12 µg/L ISP; 17 µg/L EAL); each result compared with the level in force (R11) | pytest (rules) |
+| 10 | 011822-48-04 C8–C44: DOC-0126 p. 2 vs DOC-0128 pp. 1 and 5 | A review item showing both pages; neither source is picked silently (R16) | pytest (rules) |
+| 11 | A simulated model timeout while C22A016 is prepared | Timeout shown; draft rows and links kept; draft rows left out of the export | acceptance 3 |
 
-| Input | Expected result |
-| --- | --- |
-| PHILIS VOC results, DOC-0041, pp. 4–18 and 35 | Read 330 VOC rows with qualifier `U`. Keep the reported limits and link each row to its results page. |
-| C22A016 validation report, DOC-0077, p. 3 | Label HT01, IT05, and JT02 as trip blanks and exclude them from counts of sampled homes. |
-| C22A016 TOC results, DOC-0041, pp. 2 and 38–39, and DOC-0077, p. 2 | Keep the printed method `415.3`, record HACH 10267 as the actual method, and record final qualifier `J` with reason `L` for both TOC results. |
-| Eurofins South Bend batch 810-12264-1, DOC-0032, pp. 7–13, compared with DOC-0005 | Preserve the six `J` flags from the lab report that the Navy results table omitted. |
-| Mixed-zone Stage 2 lab bundle, DOC-0003 | Identify Zone I1 from sample IDs. Leave out A1 and D1 samples and skip quality-control rows such as matrix spikes. |
-| DOH validated TPH table, DOC-0126 | For the TPH-g result reported as `83`, keep the lab flags and record the validator’s `U` as the final qualifier. |
-| Simulated model timeout during C22A016 preparation | Show the timeout, retain the parsed draft for review, and keep the draft out of the approved export. |
+Inputs 1–10 come from public documents. Input 11 is synthetic: a test model that waits longer than the app's time limit.
 
-The report examples come from public documents. The timeout is a synthetic test using the same batch.
+**Expected result and value:** The main output is one long CSV, `results.csv`, with one row per sample × analyte × method, one value per column and no combined cells such as "0.50 J". It comes with `data_dictionary.csv` and `manifest.csv` (which batches the export covers, who approved them, and the rulebook version). Each row holds:
 
-## Expected result and value
+- sample and batch IDs, `sample_type` (normal, field duplicate, trip blank) and `sampling_condition` (24-hour post-flush or 72-hour stagnation);
+- location ID, `location_status`, latitude and longitude where available;
+- collection and analysis dates, `flushing_stage`, `validation_stage` and `lab_package_level` (three different meanings of "stage", R12), and the agency (Navy or DOH);
+- the lab, the analyte as printed, the standard name and CAS number, the printed method and the method used;
+- value, unit, detection and reporting limits, lab qualifier, validator qualifier, final qualifier and `bias` for J+ or J−;
+- `exceeds_level`, `level_value`, `level_unit`, `level_basis` and `level_source`: the level in force, its basis and the page it comes from;
+- a link to the public PDF page the value came from.
 
-The main output is **one long CSV with one row per sample × analyte × method, one value per column, and no combined cells**. Researchers can export the filtered rows or all approved rows from the 25-document scope across Stages 2 and 4. The app shows which batches the export covers. The remaining Zone I1 reports are outside the class release.
+Researchers can export the rows they have filtered or every approved row. Draft rows are never exported. To check that the app helps, a researcher will extract one batch by hand and compare it with the app's approved rows, counting missing rows, wrong flags, links to the wrong page, and the time each approach takes.
 
-The table includes sample and batch IDs, sample type, location ID where available, collection and analysis dates, stage, Navy or DOH source, lab, analyte name as printed, standard name, CAS number where applicable, method, value, unit, detection and reporting limits, and qualifiers. A corrected method has its own column. Each result links to the public PDF page where it was reported.
+**Big-picture sketch:** Three pages. Numbered areas become the main blocks; dashed boxes mark an open question.
 
-The export supports the team’s comparisons across labs, dates, and methods. A wide table, analyte lists by stage and source, and the flushing columns of the phase matrix can all be derived from the CSV later. To check whether the app helps, I’ll have a research assistant compare one prepared batch with a manual extraction and count missing rows, incorrect flags, and source links that need correction.
+![Dataset page: analyte search, filters and export, the approved results table with source chips, and one value opened as a full page with its sources.](diagrams/pngs/big-picture-dataset.png)
 
-## Big-picture sketches
+*Dataset, the landing page. A researcher searches, filters, opens a value with its sources, and exports approved rows.*
 
-![Batch review screen with an automatically prepared queue, optional Re-run, flagged items, and source pages.](diagrams/pngs/big-picture-review.png)
+![Review page for reviewers: batch header with its three reports, how the agent read the batch, review items with Confirm, Correct or Can't tell, and approval.](diagrams/pngs/big-picture-review.png)
 
-*The reviewer opens a prepared batch and checks the items the app flagged.*
+*Review. Each item sits beside its source page; approval moves the batch's rows into the export.*
 
-![Researcher results screen with analyte search, filters, source links, and filtered or full approved CSV export.](diagrams/pngs/big-picture-dataset.png)
+![Explore page: report passage search by meaning, batch timelines with their documents and copies, and a small map of the batch's sample locations.](diagrams/pngs/big-picture-explore.png)
 
-*Researchers can export the filtered view or all approved rows in the class scope.*
+*Explore. Passage search returns report passages with their pages, never a generated answer.*
 
-## Workflow sketch
+**Workflow or component sketch:**
 
-![Review flow from automatic batch preparation through source checks, a model failure branch, and approval.](diagrams/pngs/review-flow.png)
+![Flowchart from a batch in scope through rule-based reading, copy comparison, the agent's reading, timeout and evidence checks, rules, the reviewer's decisions and approval.](diagrams/pngs/review-flow.png)
 
-[Optional C22A016 re-run sequence](diagrams/embeds/batch-sequence.embed.html) · [Application components](diagrams/pngs/components.png)
+*One batch from the catalog to approved rows. Each diamond is a decision; the right column holds the other branch.*
 
-## Data source and access
+![Component diagram: users and the browser, FastAPI on Cloud Run, Neon Postgres with pgvector, the model gateway, Logfire, Secret Manager, the one-time load script and GitHub Actions.](diagrams/pngs/components.png)
 
-The class version uses 25 public reports and tables. The archive catalog identifies the public Stage 2 Navy lab bundle, the selected Stage 4 Navy lab, validation, and review reports, and the DOH validated tables and supporting lab reports. The public Navy summaries and results table support cross-checks. Each source reference includes the public PDF URL and page number.
+*Which part owns the work. Each arrow is labelled with what it carries.*
 
-## Three core features
+![Sequence diagram of a re-run of C22A016, with a frame for the normal path and a frame for a model timeout.](diagrams/pngs/batch-sequence.png)
 
-1. **Prepare a batch.** The app prepares every batch in scope automatically and shows its status in the queue. The catalog supplies the reports for each batch. A reviewer can choose **Prepare** or **Re-run** on demand for any scoped batch.
-2. **Review, approve, and reopen.** The reviewer checks flagged items beside the supporting source, confirms or corrects them, and approves the batch. The app saves the results and decisions for later access.
-3. **Find and export approved results.** Researchers search by analyte meaning, filter by stage, source, location, or date, check source pages, and download the approved rows as CSV.
+*One re-run of C22A016, top to bottom. Solid arrows are requests; dashed arrows are replies. The lower frame is the failure case.*
 
-## LLM role
+**Data source and access:** The class version uses **32 public documents** for Zone I1, Stages 2 and 4: the Stage 2 Navy lab bundle; five Stage 4 Navy batches (810-12264-1, C22A016, 580-109324-1, 2A14029 and DA40915), each with its lab report, validation report and data review report, plus the Stage 4 validation report for DA40915 (DOC-0093); and the DOH validated tables with the lab reports and the six validation checklists behind them (DOC-0127 to DOC-0132). The checklists are the only documents that explain the DOH validator's `J+` and `U`. All are posted on the Navy's JBPHH Safe Waters library or DOH's website, and the Registry's archive catalog records each document's batch, public URL and SHA-256 fingerprint.
 
-Rule-based readers extract values and limits from the lab and DOH tables. The Pydantic AI agent reads selected pages of lab narratives, validation reports, and review reports. Its structured output identifies the affected sample, the analyte or method where applicable, the proposed sample type or qualifier, the reason, any method correction, and an evidence ID. The app resolves that ID to the document and page and flags a reference that cannot be matched to the batch.
+The deployed app doesn't download PDFs at run time. A one-time script loads each document's page text, word positions and passage embeddings into Neon; every value links to the public PDF at its page. Sample locations come from the Navy results table (DOC-0005) and the coordinates on the Safe Waters JBPHH Drinking Water Monitoring Dashboard, which marks most of them as estimated. DOH gives a street and cross street only, so its three intersections are placed by hand and marked approximate. The app shows the street addresses printed in the Navy's public results table; no data in the app is private.
 
-## Data use and rules
+**Up to three core features:**
 
-The app matches lab and validation records by batch, sample, analyte, and method as applicable. It uses the lab’s printed definitions for detected and quantified. If the lab gives no definitions, it uses the validation report’s definitions, then the guideline the validator names. The app cites the page used. It keeps the lab and validation qualifiers separately. `final_qualifier` is the validator’s qualifier when present and the lab’s otherwise. Review recommendations remain labeled as recommendations.
+1. **Review a batch.** Rule-based readers turn results tables into draft rows linked to their pages. The agent reads validation reports, review reports and lab narratives into facts with evidence. The app compares copies of a batch, applies the rules, and raises review items; a reviewer decides each one beside its source page and approves the batch.
+2. **Find and export approved results (Dataset).** Search analytes by standard name or reviewed alias; filter by stage, agency, location and date; open any value as a full page with its sources and the level in force; export approved rows with the data dictionary and manifest.
+3. **Explore the sources.** Search the report text by meaning; see each batch's documents, timeline and copies; see where the batch sampled on a map.
 
-The app standardizes analytes using its own reviewed, source-backed mappings. It uses checked CAS numbers where applicable and internal identifiers for group parameters. It records whether a result was measured, detected, quantified, or exceeded the applicable screening level. An answer is unknown when it depends on a missing limit, threshold, or coverage record.
+![Feature tree of version one: Dataset, Review, Explore, keeping records and checks, each with its jobs, and later work.](diagrams/pngs/feature-tree.png)
 
-## Saved records and searchable text
+*Version one grouped into pages and jobs. Dashed boxes are checks or later work.*
 
-Neon Postgres stores batches, linked result rows, source references, and review decisions. A reviewer can reopen a batch after a restart with its status, results, sources, and saved decisions. Researchers use pgvector to search the stored standard analyte names and aliases by meaning.
+**LLM role:** A Pydantic AI agent reads report prose. It has two tools, `list_batch_documents` and `read_page`, which return stored page text; the model never touches the database. Its output is a validated `BatchFacts` object. Each `Fact` has a kind (sample type, qualifier, method used, limit note, above screening, coverage or recommendation), the sample, analyte and method it applies to, the value and qualifier as printed, the reason, and an evidence ID such as `DOC-0077:p2`. The app resolves each evidence ID to a document and page and flags any that point outside the batch. The instructions require the agent to state only what the page says: in round 1 every case the reviewer marked wrong had stated more than its page. The model only proposes; nothing it says reaches the export until a reviewer approves the batch.
 
-## Human review
+**Data use:** The rules live in plain Python (`app/rules.py`), each with its tests, and are listed with their status and decisions in [`docs/rulebook.md`](rulebook.md). In brief:
 
-The reviewer confirms or corrects flagged items such as a trip blank label, a proposed term mapping, or a method correction. For the C22A016 TOC example, the source panel shows the lab value, the method correction, and the validator’s qualifier with separate page references. Reviewers can open the original public PDF at each cited page.
+- **Matching.** Lab and validation records are matched by batch, sample, analyte and method. When a batch has more than one copy, the copies are compared row by row; a difference is a review item, and no copy is preferred silently (R2).
+- **Qualifiers.** Lab and validator qualifiers are kept side by side; `final_qualifier` is the validator's when there is one (R6). Review reports' statements stay recommendations (R7). Detected and quantified follow the printed definitions, with the page cited (R8).
+- **Screening levels.** Exceedance is checked against a dated screening-level table with cited sources; levels printed in reports are compared with it, and a mismatch is a review item (R11).
+- **Counting homes.** Homes are counted by distinct location, so field duplicates, 72-hour samples and repeat visits never add a home (R4). Samples without a location stay in the data and exports, off the map (R13).
+- **Disagreements.** When two sources disagree about the same result, the app opens a review item showing both pages (R16).
 
-## Failure case
+**Saved records:** Neon Postgres keeps:
 
-If the model times out while reading the report prose, the app shows the error and keeps the parsed numbers and their source links available in the draft. The batch awaits review before its draft rows can enter the approved export.
+- **documents**, their **pages** (text, word positions) and **passages** (text with its embedding);
+- **batches**, with their **samples** and **results**; each result links to its batch and its source page;
+- **screening levels**: analyte, value, unit, basis, effective dates, document and page;
+- **agent runs** per batch (`draft`, `timed_out` or `approved`) and the **facts** each run returned, each linked to its evidence page;
+- **review items** and **decisions** (confirm, correct or can't tell, with a note, who and when), and each batch's **approval**.
 
-## Three acceptance criteria
+Everything is read from the database, so a batch reopens after a restart with its status, rows, sources and decisions. Re-run always creates a new draft; the approved run stays in the export until the new one is approved.
 
-1. Given the three public C22A016 reports, when the batch is prepared, then the draft shows source-linked results and validation flags, including the three trip blanks and the validator’s `J` on both TOC results.
-2. Given an approved C22A016 batch, when the app restarts and the user reopens and exports it, then the saved results and review decisions are available and the CSV contains the approved rows with their source links.
-3. Given a C22A016 draft with parsed numbers, when the validation model times out, then the app shows the timeout, the draft and source links can be reopened, and its draft rows are excluded from the approved export.
+**Searchable text:** Report passages. Each page of text is split into passages, embedded, and stored in pgvector. A user who searches "holding time" gets the passages that discuss holding times across validation reports and checklists, closest first, each with its document and page. The app returns passages only, never a generated answer. Analyte search on Dataset is by names and reviewed aliases, not by meaning, so a researcher never gets a chemical that only sounds similar.
 
-## Outside version one
+**Human review:** A reviewer decides every item before approving:
 
-The remaining Zone I1 reports, other zones, other monitoring phases, separate export formats, maps, and exposure calculations are later work.
+- each fact the agent proposes;
+- each disagreement between sources, including copies that differ;
+- transcription checks: randomly chosen rule-read values checked against their pages (how many per batch is still to be confirmed with the reviewer).
 
-## Open questions
+Each item opens its source page with the relevant fields boxed in colour, and the PDF opens at the cited page. **Confirm** accepts the item, **Correct** records the right value with a note, and **Can't tell** sends the item to the maintainer. When every item is decided, the app asks the reviewer to approve the batch. Repeated corrections become rule proposals for the next review round.
 
-- Who may approve a batch?
-- Which screening-level source governs each exceedance?
-- Who signs off on new term mappings?
-- How does the deployed app get the PDF text? I propose a one-time load of page text into Neon, with public PDF links for viewing.
+**One failure case:** While C22A016 is being prepared, the model doesn't answer within the app's time limit. The app shows "The model timed out while reading DOC-0077", marks the run `timed_out`, and keeps the rule-read draft rows and their page links, which can be reopened. No row from this run enters the export, an earlier approved version (if any) stays in the export, and the maintainer can choose Re-run.
 
-## Next investigation
+**Three acceptance criteria (include at least one failure case):**
 
-I’ll run the agent on the C22A016 lab narrative and validation pages and compare the extracted trip blanks, TOC qualifiers, and method correction with a manual reading. I’ll record missed facts, incorrect facts, and incorrect page links. Any field the agent handles unreliably will need explicit review before it can be used in an approved batch.
+1. Given the three public C22A016 reports, when the batch is prepared, then the draft shows source-linked results and the agent's facts, including the three trip blanks and the validator's `J` on both TOC results. *Test (to be written):* `tests/test_acceptance.py::test_c22a016_draft_shows_trip_blanks_and_toc_j`
+2. Given an approved C22A016 batch, when the app restarts and a user reopens and exports it, then the saved results and decisions are there and the CSV contains the approved rows with their source links. *Test (to be written):* `tests/test_acceptance.py::test_approved_batch_survives_restart_and_exports`
+3. **(Failure.)** Given a C22A016 draft with rule-read rows, when the model times out, then the app shows the timeout, the draft and its source links can be reopened, and its rows are left out of the export. *Test (to be written):* `tests/test_acceptance.py::test_timeout_keeps_draft_out_of_export`
+
+**Outside version one:**
+
+- the remaining Zone I1 reports, the other flushing zones and the other monitoring phases;
+- a Summary view, pages for each place, and milestones across batches;
+- OCR of scanned reports;
+- linking results to the lab's QC batches, grouping review recommendations, and checking calculated totals;
+- a screen for promoting repeated corrections to rules;
+- exposure calculations.
+
+Scope, zone and phase are data, not code, so adding batches is a data change.
+
+**Open questions:**
+
+- *Decision to make:* Which date decides the level in force: the sample's collection date or the zone's decision date? The reviewer answers in review round 2. The table stores effective dates either way, so the answer changes one rule, not the data.- *Learned later:* How many transcription checks a batch needs, and whether the validator's hand-written `U` beside a non-detect's reporting limit counts as a validator qualifier. Both are with the reviewer for round 2.
+
+**Next investigation:** The biggest uncertainty is whether the agent reads validation prose without inventing qualifiers or stating more than the page says; a wrong `J` or `U` changes how a result is read. I'll run the 18 evaluation cases on the chosen model and record required facts found, invented qualifiers, and facts that cite the wrong page. If at least 16 of 18 cases pass and no qualifier is invented, the design stays. If qualifiers are invented, the agent will propose only sample types, methods used, coverage and limit notes, and recommendations, and validator qualifiers will be read by rules from the validators' qualified-results tables, which exist for most batches.
