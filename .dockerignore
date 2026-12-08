@@ -1,0 +1,17 @@
+# Secrets: supplied at run time, never copied into the image.
+.env
+
+# Built inside the image by uv sync.
+.venv
+
+# History and local tool files the app does not need.
+.git
+.github
+.claude
+__pycache__/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Private working notes; gitignored, so never part of a clean clone either.
+docs/_internal/
