@@ -9,7 +9,13 @@ from pydantic import BaseModel
 load_dotenv()  # local runs read .env; Cloud Run sets the variables itself
 
 # Traces go to Logfire only when LOGFIRE_TOKEN is set; without it the app runs and sends nothing.
-logfire.configure(service_name="results-builder", send_to_logfire="if-token-present")
+# The app is public, so each request starts its own trace: trace headers sent in with a request,
+# such as the one Cloud Run adds, are ignored.
+logfire.configure(
+    service_name="results-builder",
+    send_to_logfire="if-token-present",
+    distributed_tracing=False,
+)
 logfire.instrument_pydantic_ai()  # every agent run: model requests, tool calls, tokens, cache use
 logfire.instrument_psycopg()  # every database query
 
