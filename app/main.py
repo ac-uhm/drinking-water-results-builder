@@ -1,10 +1,20 @@
 """FastAPI routes and the page. No business rules here."""
 
+import logfire
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
+load_dotenv()  # local runs read .env; Cloud Run sets the variables itself
+
+# Traces go to Logfire only when LOGFIRE_TOKEN is set; without it the app runs and sends nothing.
+logfire.configure(service_name="results-builder", send_to_logfire="if-token-present")
+logfire.instrument_pydantic_ai()  # every agent run: model requests, tool calls, tokens, cache use
+logfire.instrument_psycopg()  # every database query
+
 app = FastAPI(title="Red Hill Drinking Water Results Builder")
+logfire.instrument_fastapi(app)  # every request to the app
 
 
 class PrepareRequest(BaseModel):
