@@ -105,13 +105,25 @@ The deployed app doesn't download PDFs at run time. A one-time script loads each
 - **Counting homes.** Homes are counted by distinct location, so field duplicates, 72-hour samples and repeat visits never add a home (R4). Samples without a location stay in the data and exports, off the map (R13).
 - **Disagreements.** When two sources disagree about the same result, the app opens a review item showing both pages (R16).
 
-**Saved records:** Neon Postgres keeps:
+**Saved records:** Neon Postgres keeps two groups of records. Every table has a numeric ID, and every link is a foreign key.
 
-- **documents**, their **pages** (text, word positions) and **passages** (text with its embedding);
-- **batches**, with their **samples** and **results**; each result links to its batch and its source page;
-- **screening levels**: analyte, value, unit, basis, effective dates, document and page;
-- **agent runs** per batch (`draft`, `timed_out` or `approved`) and the **facts** each run returned, each linked to its evidence page;
-- **review items** and **decisions** (confirm, correct or can't tell, with a note, who and when), and each batch's **approval**.
+*Loaded once from the archive:*
+
+- A **document** (one public report) has many **pages** (page text), and each page has many **passages** (a piece of page text with its embedding and a hash, for passage search). Deleting a document deletes its pages and passages.
+- **Batches** and **documents** are linked many-to-many through **batch documents**, which record each document's role: lab report, validation report, review report, or other copy.
+- A **location** has many **samples**. A sample's location is optional, because a trip blank has none.
+- An **analyte** has many **aliases**, one per printed name, each unique.
+- **Qualifier definitions** hold each qualifier's printed meaning and its page (R8). **Screening levels** hold each analyte's dated levels, with basis and source page (R11).
+
+*Saved as people use the app:*
+
+- A **user** has a name and a role: reviewer or maintainer.
+- A **batch** has many **runs**, one per Prepare or Re-run. Each run records its status (`draft`, `timed_out` or `approved`), who approved it and when, the model, its requests, input, output and cached tokens, its cost, and its Logfire trace ID.
+- A **run** has many **results** (sample × analyte × method, each linked to its sample, analyte and source page), many **steps** (one per tool call, in order, with the page it read), many **facts** (the agent's statements, each linked to its evidence page) and many **review items**.
+- Each **review item** has at most one **decision** (one-to-one): confirm, correct or can't tell, with a note, the user who decided, and when.
+- Samples link to batches only through their results, because one sample can be tested in several batches.
+- Deleting a run deletes its results, steps, facts, review items and decisions. A batch, sample, location, analyte, user or page can't be deleted while anything refers to it.
+- Word positions for the evidence boxes, QC linking and rule proposals come later, each as its own migration.
 
 Everything is read from the database, so a batch reopens after a restart with its status, rows, sources and decisions. Re-run always creates a new draft; the approved run stays in the export until the new one is approved.
 
