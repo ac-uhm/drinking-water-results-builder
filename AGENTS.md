@@ -45,3 +45,12 @@ uv run pytest                    # run the tests
   checklist (checked items were run; unchecked items are left for the reviewer).
 - After pushing, run `gh pr checks --watch` and report the result.
 - Never merge a pull request. The person merges after reviewing it.
+
+## Deployment
+
+- Project: `pelagic-quanta-517115-n8`
+- Region: `us-central1`
+- Service: `drinking-water-results-builder`
+
+Read the [deployment guide](docs/deployment.md) when investigating the service.
+Ask before changing cloud resources. Never print or save secret values.

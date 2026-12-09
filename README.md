@@ -11,6 +11,7 @@ The app is an early skeleton: the page shows its main areas, and the endpoint re
 - [Proposal](docs/proposal.md): users, workflow, data sources, and acceptance criteria
 - [Rulebook](docs/rulebook.md): the rules the app applies, with their status and decisions
 - [Diagrams](docs/diagrams/README.md): screen sketches, the review flow, and the components
+- [Deployment](docs/deployment.md): Cloud Run settings, secrets by name, and read-only checks
 
 ## Run it locally
 
