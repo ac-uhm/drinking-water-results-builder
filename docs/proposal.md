@@ -41,7 +41,7 @@ The application has three kinds of users:
 
 Inputs 1–10 come from public documents. Input 11 is synthetic: a test model that waits longer than the app's time limit.
 
-**Expected result and value:** The main output is one long CSV, `results.csv`, with one row per sample × analyte × method, one value per column and no combined cells such as "0.50 J". It comes with `level_comparisons.csv` (below), `data_dictionary.csv` and `manifest.csv` (which batches the export covers, who approved them, and the rulebook version). Each row holds:
+**Expected result and value:** The main output is one long CSV, `results.csv`, with one row per sample × analyte × method, one value per column and no combined cells such as "0.50 J". It comes with `level_comparisons.csv` (below), `data_dictionary.csv` (each field's definition and the rule that sets it), `manifest.csv` (which batches the export covers, who approved them, and the rulebook version) and `processing_methods.pdf` (below). Each row holds:
 
 - sample and batch IDs, `sample_type` (normal, field duplicate, trip blank) and `sampling_condition` (24-hour post-flush or 72-hour stagnation);
 - location ID, `location_status`, latitude and longitude where available;
@@ -49,9 +49,20 @@ Inputs 1–10 come from public documents. Input 11 is synthetic: a test model th
 - the lab, the analyte as printed, the standard name and CAS number, the printed method and the method used;
 - value, unit, detection and reporting limits, lab qualifier, validator qualifier, final qualifier and `bias` for J+ or J−;
 - `exceeds_any_level`: yes when the result is above any screening level it is compared with (R11), and `limit_above_any_level`: yes when its MDL, or a non-detect's reported limit, is above any of them (R15);
-- a link to the public PDF page the value came from.
+- a link to the public PDF page the value came from;
+- `export_id`, the same on every row of one export, so rows from different exports can still be told apart after they are combined.
 
-`level_comparisons.csv` has one row per result × screening level: every level printed for the result in the source documents and every row of the dated screening-level table for its analyte. Each row holds the level's value, unit, basis, effective dates and source page, whether the result is above it, and whether the limit is above it. Researchers pick the level their question needs; the simple flags on the result row err on the cautious side.
+`level_comparisons.csv` has one row per result × screening level: every level printed for the result in the source documents and every row of the dated screening-level table for its analyte. Each row holds the level's value, unit, basis, effective dates and source page, whether the result is above it, and whether the limit is above it. It also carries `export_id`. Researchers pick the level their question needs; the simple flags on the result row err on the cautious side.
+
+`processing_methods.pdf` ("Data processing methods") is generated from the rulebook when the export is made and never changed afterward, so a later rule change can't alter what an earlier export says. It is written in plain documentation style and covers:
+
+- what the export holds and which file does what;
+- each rule as its own section (R1–R16 as sections 4.1–4.16), with its status (approved or provisional), the fields it sets, and its source pages linked;
+- what was not done, such as checking calculated totals against their parts;
+- the changes from the previous rulebook version;
+- every source document cited.
+
+It does not cover how samples were collected or analyzed; the source reports describe that.
 
 Researchers can export the rows they have filtered or every approved row. Draft rows are never exported. To check that the app helps, a researcher will extract one batch by hand and compare it with the app's approved rows, counting missing rows, wrong flags, links to the wrong page, and the time each approach takes.
 
@@ -90,7 +101,7 @@ The deployed app doesn't download PDFs at run time. A one-time script loads each
 **Up to three core features:**
 
 1. **Review a batch.** Rule-based readers turn results tables into draft rows linked to their pages. The agent reads validation reports, review reports and lab narratives into facts with evidence. The app compares copies of a batch, applies the rules, and raises review items; a reviewer decides each one beside its source page and approves the batch.
-2. **Find and export approved results (Dataset).** Search analytes by standard name or reviewed alias; filter by stage, agency, location and date; open any value as a full page with its sources and its screening-level comparisons; export approved rows with the data dictionary and manifest.
+2. **Find and export approved results (Dataset).** Search analytes by standard name or reviewed alias; filter by stage, agency, location and date; open any value as a full page with its sources and its screening-level comparisons; export approved rows with the data dictionary, manifest and data processing methods.
 3. **Explore the sources.** Search the report text by meaning; see each batch's documents, timeline and copies; see where the batch sampled on a map.
 
 ![Feature tree of version one: Dataset, Review, Explore, keeping records and checks, each with its jobs, and later work.](diagrams/pngs/feature-tree.png)
