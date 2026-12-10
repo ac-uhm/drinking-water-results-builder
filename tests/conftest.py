@@ -6,3 +6,7 @@ import os
 # never overwrites a variable that already exists, so blanking it here keeps the token in .env
 # out of every test run, locally and in CI.
 os.environ["LOGFIRE_TOKEN"] = ""
+
+# Tests check the app as it runs on Cloud Run, with the API docs off, even when a local .env
+# turns them on.
+os.environ["SHOW_API_DOCS"] = ""

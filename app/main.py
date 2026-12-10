@@ -1,5 +1,7 @@
 """FastAPI routes and the page. No business rules here."""
 
+import os
+
 import logfire
 from dotenv import load_dotenv
 from fastapi import FastAPI
@@ -19,7 +21,14 @@ logfire.configure(
 logfire.instrument_pydantic_ai()  # every agent run: model requests, tool calls, tokens, cache use
 logfire.instrument_psycopg()  # every database query
 
-app = FastAPI(title="Red Hill Drinking Water Results Builder")
+# The API docs (/docs, /redoc, /openapi.json) are off unless SHOW_API_DOCS=true. Set it only in a
+# local .env: the live app is public and must not publish its API.
+SHOW_API_DOCS = os.getenv("SHOW_API_DOCS", "").lower() == "true"
+
+app = FastAPI(
+    title="Red Hill Drinking Water Results Builder",
+    openapi_url="/openapi.json" if SHOW_API_DOCS else None,
+)
 logfire.instrument_fastapi(app)  # every request to the app
 
 

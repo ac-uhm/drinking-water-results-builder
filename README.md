@@ -2,7 +2,7 @@
 
 Turns Zone I1 flushing reports into a reviewed dataset for Red Hill Water Registry researchers. Every value links to the public report page it came from, so researchers can check it against the original and export the reviewed rows for analysis.
 
-**Live app:** <https://drinking-water-results-builder-155392235576.us-central1.run.app/> (API docs at [`/docs`](https://drinking-water-results-builder-155392235576.us-central1.run.app/docs))
+**Live app:** <https://drinking-water-results-builder-155392235576.us-central1.run.app/>
 
 The app is an early skeleton: the page shows its main areas, and the endpoint returns a placeholder.
 
