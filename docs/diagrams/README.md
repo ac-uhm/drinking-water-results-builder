@@ -13,9 +13,6 @@ Redrawn 2026-12-08 for the reviewed design; update them when a decision changes.
 | `batch-sequence` | What happens during a re-run of C22A016, including a model timeout |
 | `feature-tree` | What belongs in version one, and what is later work |
 
-`main-blocks.png` and `building-order.png` are older stills from 2026-12-03. They were not redrawn and the
-proposal doesn't use them.
-
 **Rebuild:** the helper scripts are in `docs/_internal/diagram-tools/`:
 - `proposal_gen_specs.py` writes one single-step spec per diagram to `proposal-specs/`
 - `build_pngs.py` draws each spec as a PNG with the archive pipeline's Excalidraw builder
