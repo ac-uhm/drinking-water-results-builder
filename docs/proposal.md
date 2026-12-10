@@ -17,7 +17,7 @@ Three things make this hard to do from any single document:
 The application has three kinds of users:
 
 - **Researchers** use two pages:
-  - **Dataset**, the landing page, is for getting the results. Researchers search analytes by name or printed alias, filter by stage, agency, location and date, open any value with its source page and the screening level in force, and export the approved rows for analysis.
+  - **Dataset**, the landing page, is for getting the results. Researchers search analytes by name or printed alias, filter by stage, agency, location and date, open any value with its source page and every screening level it is compared with, and export the approved rows for analysis.
   - **Explore** is for understanding where the results came from. Researchers search the report text by meaning (for example, what the validators said about holding times), and see each batch's documents, timeline, other copies and sample locations. Every user can open Explore.
 - **Reviewers** use **Review**: they decide each item the app raises about a batch, beside its source page, and approve the batch. Everyone else can read Review but not decide.
 - **The maintainer** prepares batches, keeps the rulebook, and resolves items a reviewer marks "can't tell".
@@ -35,21 +35,23 @@ The application has three kinds of users:
 | 6 | DOH validated TPH table, DOC-0126, p. 1 | TPH-g of 83 for 011522-16-01: lab flags `B,J` kept in the lab column; validator `U` is the final qualifier (R6) | pytest (reader) |
 | 7 | 810-12264-1 review report, DOC-0101, p. 2 | Hexachlorobenzene MDLs (0.0096–0.0099 µg/L) above the 0.0003 µg/L screening level, stated as a limit note; nothing added that the page doesn't say | eval E09 |
 | 8 | DA40915 validation report, DOC-0081, pp. 1–2 | Copper above the printed Incident Specific Screening Criteria (2.9 µg/L) in all eight samples; no qualifier invented | eval E06 |
-| 9 | Naphthalene levels, DOC-0134 p. 26 and DOC-0146 p. 5 | Two dated rows in the screening-level table (12 µg/L ISP; 17 µg/L EAL); each result compared with the level in force (R11) | pytest (rules) |
+| 9 | Naphthalene levels, DOC-0134 p. 26 and DOC-0146 p. 5 | Two dated rows in the screening-level table (12 µg/L ISP; 17 µg/L EAL); each result compared with both, and `exceeds_any_level` set above 12 µg/L (R11) | pytest (rules) |
 | 10 | 011822-48-04 C8–C44: DOC-0126 p. 2 vs DOC-0128 pp. 1 and 5 | A review item showing both pages; neither source is picked silently (R16) | pytest (rules) |
 | 11 | A simulated model timeout while C22A016 is prepared | Timeout shown; draft rows and links kept; draft rows left out of the export | acceptance 3 |
 
 Inputs 1–10 come from public documents. Input 11 is synthetic: a test model that waits longer than the app's time limit.
 
-**Expected result and value:** The main output is one long CSV, `results.csv`, with one row per sample × analyte × method, one value per column and no combined cells such as "0.50 J". It comes with `data_dictionary.csv` and `manifest.csv` (which batches the export covers, who approved them, and the rulebook version). Each row holds:
+**Expected result and value:** The main output is one long CSV, `results.csv`, with one row per sample × analyte × method, one value per column and no combined cells such as "0.50 J". It comes with `level_comparisons.csv` (below), `data_dictionary.csv` and `manifest.csv` (which batches the export covers, who approved them, and the rulebook version). Each row holds:
 
 - sample and batch IDs, `sample_type` (normal, field duplicate, trip blank) and `sampling_condition` (24-hour post-flush or 72-hour stagnation);
 - location ID, `location_status`, latitude and longitude where available;
 - collection and analysis dates, `flushing_stage`, `validation_stage` and `lab_package_level` (three different meanings of "stage", R12), and the agency (Navy or DOH);
 - the lab, the analyte as printed, the standard name and CAS number, the printed method and the method used;
 - value, unit, detection and reporting limits, lab qualifier, validator qualifier, final qualifier and `bias` for J+ or J−;
-- `exceeds_level`, `level_value`, `level_unit`, `level_basis` and `level_source`: the level in force, its basis and the page it comes from;
+- `exceeds_any_level`: yes when the result is above any screening level it is compared with (R11), and `limit_above_any_level`: yes when its MDL, or a non-detect's reported limit, is above any of them (R15);
 - a link to the public PDF page the value came from.
+
+`level_comparisons.csv` has one row per result × screening level: every level printed for the result in the source documents and every row of the dated screening-level table for its analyte. Each row holds the level's value, unit, basis, effective dates and source page, whether the result is above it, and whether the limit is above it. Researchers pick the level their question needs; the simple flags on the result row err on the cautious side.
 
 Researchers can export the rows they have filtered or every approved row. Draft rows are never exported. To check that the app helps, a researcher will extract one batch by hand and compare it with the app's approved rows, counting missing rows, wrong flags, links to the wrong page, and the time each approach takes.
 
@@ -88,7 +90,7 @@ The deployed app doesn't download PDFs at run time. A one-time script loads each
 **Up to three core features:**
 
 1. **Review a batch.** Rule-based readers turn results tables into draft rows linked to their pages. The agent reads validation reports, review reports and lab narratives into facts with evidence. The app compares copies of a batch, applies the rules, and raises review items; a reviewer decides each one beside its source page and approves the batch.
-2. **Find and export approved results (Dataset).** Search analytes by standard name or reviewed alias; filter by stage, agency, location and date; open any value as a full page with its sources and the level in force; export approved rows with the data dictionary and manifest.
+2. **Find and export approved results (Dataset).** Search analytes by standard name or reviewed alias; filter by stage, agency, location and date; open any value as a full page with its sources and its screening-level comparisons; export approved rows with the data dictionary and manifest.
 3. **Explore the sources.** Search the report text by meaning; see each batch's documents, timeline and copies; see where the batch sampled on a map.
 
 ![Feature tree of version one: Dataset, Review, Explore, keeping records and checks, each with its jobs, and later work.](diagrams/pngs/feature-tree.png)
@@ -101,7 +103,7 @@ The deployed app doesn't download PDFs at run time. A one-time script loads each
 
 - **Matching.** Lab and validation records are matched by batch, sample, analyte and method. When a batch has more than one copy, the copies are compared row by row; a difference is a review item, and no copy is preferred silently (R2).
 - **Qualifiers.** Lab and validator qualifiers are kept side by side; `final_qualifier` is the validator's when there is one (R6). Review reports' statements stay recommendations (R7). Detected and quantified follow the printed definitions, with the page cited (R8).
-- **Screening levels.** Exceedance is checked against a dated screening-level table with cited sources; levels printed in reports are compared with it, and a mismatch is a review item (R11).
+- **Screening levels.** Each result is compared with every level printed for it and every row of a dated screening-level table with cited sources; `exceeds_any_level` is set when any is exceeded, a non-detect is never an exceedance, and a printed level that matches no table row is a review item (R11, provisional).
 - **Counting homes.** Homes are counted by distinct location, so field duplicates, 72-hour samples and repeat visits never add a home (R4). Samples without a location stay in the data and exports, off the map (R13).
 - **Disagreements.** When two sources disagree about the same result, the app opens a review item showing both pages (R16).
 
@@ -158,6 +160,7 @@ Scope, zone and phase are data, not code, so adding batches is a data change.
 
 **Open questions:**
 
-- *Decision to make:* Which date decides the level in force: the sample's collection date or the zone's decision date? The reviewer answers in review round 2. The table stores effective dates either way, so the answer changes one rule, not the data.- *Learned later:* How many transcription checks a batch needs, and whether the validator's hand-written `U` beside a non-detect's reporting limit counts as a validator qualifier. Both are with the reviewer for round 2.
+- *Decision to make:* How many transcription checks a batch needs, and whether they follow the step-up approach in EPA Region 1's draft validation guidance (check a sample, check more after an error, then everything). With the reviewer in review round 3; until then the number is a setting.
+- *Learned later:* Which qualifier the dataset shows by default where DOH's validated table and the marked lab page disagree. Each such case is a review item meanwhile (R16); the reviewer answers in round 3.
 
 **Next investigation:** The biggest uncertainty is whether the agent reads validation prose without inventing qualifiers or stating more than the page says; a wrong `J` or `U` changes how a result is read. I'll run the 18 evaluation cases on the chosen model and record required facts found, invented qualifiers, and facts that cite the wrong page. If at least 16 of 18 cases pass and no qualifier is invented, the design stays. If qualifiers are invented, the agent will propose only sample types, methods used, coverage and limit notes, and recommendations, and validator qualifiers will be read by rules from the validators' qualified-results tables, which exist for most batches.
