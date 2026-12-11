@@ -22,6 +22,7 @@ from pydantic_ai import Agent, ModelRetry, RunContext, ToolCallPart, ToolDefinit
 from pydantic_ai.capabilities import Hooks
 from pydantic_ai.messages import ModelResponse
 
+from app.batch_rows import READ_COPY, read_batch_rows
 from app.run_usage import save_totals, totals
 
 FactKind = Literal[
@@ -68,9 +69,12 @@ time.
 
 How to work:
 1. Call list_batch_documents first. Then read pages with read_page(doc_id, page).
-2. Read the whole validation report and the whole review report, and the lab report's narrative \
-(usually page 2). The app reads the lab's results tables itself, so don't copy result rows.
-3. Return the facts with the final_result tool.
+2. Read the whole validation report, the whole review report, and the lab report's narrative \
+(usually page 2). The app reads the lab's results tables itself, so it won't serve those pages.
+3. Read another page only to check a statement you have already read, such as a sample named in \
+the validation report.
+4. When you have read the validation report, the review report and the narrative, stop reading and \
+return the facts with the final_result tool.
 
 The kinds of fact:
 - sample_type: a page names a sample as a trip blank, field duplicate or another kind of sample.
@@ -111,6 +115,10 @@ class RunDeps:
     batch_code: str
     model_name: str
     documents: dict[str, AllowedDocument]
+    # Documents of the batch the agent may not read, with the reason it is told, and pages the app's reader
+    # reads itself, as "DOC-0041:p4".
+    not_read: dict[str, str] = field(default_factory=dict)
+    results_pages: set[str] = field(default_factory=set)
     pages_read: dict[str, tuple[int, str]] = field(default_factory=dict)  # "DOC-0077:p3" -> (page id, text)
     steps: int = 0
     last_read: str = ""
@@ -135,6 +143,21 @@ def allowed_documents(conn: psycopg.Connection, batch_code: str) -> dict[str, Al
     return {code: AllowedDocument(code, title, role, int(count)) for code, title, role, count in rows}
 
 
+def run_deps(conn: psycopg.Connection, run_id: int, batch_code: str, model_name: str) -> RunDeps:
+    """What one run may read. The app reads one copy of a batch's lab report (READ_COPY); another copy of it is
+    left to the copy comparison (R2), and the copy's results pages are left to the reader, so the agent spends
+    its requests on the prose (run 71 used all 40 browsing them)."""
+    documents = allowed_documents(conn, batch_code)
+    read_copy = READ_COPY.get(batch_code)
+    not_read = {code: f"{code} is another copy of the lab report; the app reads {read_copy}. Read {read_copy} "
+                      "for the lab narrative."
+                for code, document in documents.items()
+                if read_copy and document.role == "lab_report" and code != read_copy}
+    results_pages = {f"{read_copy}:p{number}" for number in sorted({r.page_number for r in read_batch_rows(conn, batch_code)})}
+    return RunDeps(conn, run_id, batch_code, model_name,
+                   {code: d for code, d in documents.items() if code not in not_read}, not_read, results_pages)
+
+
 def list_batch_documents(ctx: RunContext[RunDeps]) -> str:
     """List the documents you may read for this batch: ID, role, page count and title."""
     return "\n".join(f"{d.doc_code} | {d.role} | {d.page_count} pages | {d.title}"
@@ -143,6 +166,11 @@ def list_batch_documents(ctx: RunContext[RunDeps]) -> str:
 
 def read_page(ctx: RunContext[RunDeps], doc_id: str, page: int) -> str:
     """Read the text of one page of one of this batch's documents. Pages are numbered from 1."""
+    if doc_id in ctx.deps.not_read:
+        raise ModelRetry(ctx.deps.not_read[doc_id])
+    if f"{doc_id}:p{page}" in ctx.deps.results_pages:
+        raise ModelRetry(f"{doc_id} p. {page} is a results table; the app reads its rows itself. Read the "
+                         "validation report, the review report and the lab narrative instead.")
     document = ctx.deps.documents.get(doc_id)
     if document is None:
         raise ModelRetry(f"{doc_id} is not one of this batch's documents. You can read: "

@@ -20,7 +20,7 @@ from pydantic_ai import UsageLimits
 from pydantic_ai.exceptions import AgentRunError
 from pydantic_ai.models import Model
 
-from app.agent import EVIDENCE, BatchFacts, RunDeps, allowed_documents, build_agent
+from app.agent import EVIDENCE, BatchFacts, RunDeps, build_agent, run_deps
 from app.batch_rows import read_batch_rows
 from app.gateway import MODELS, gateway_model, model_settings
 from app.rules import stored_value
@@ -104,7 +104,7 @@ def prepare(conn: psycopg.Connection, batch_code: str, model_name: str, model: M
     with logfire.span("prepare {batch_code}", batch_code=batch_code, model=model_name):
         run_id = create_run(conn, batch_code, model_name, current_trace_id())
         results = store_results(conn, run_id, batch_code)
-        deps = RunDeps(conn, run_id, batch_code, model_name, allowed_documents(conn, batch_code))
+        deps = run_deps(conn, run_id, batch_code, model_name)
         try:
             result = build_agent().run_sync(
                 BATCH_MESSAGE.format(batch_code=batch_code), model=model or gateway_model(model_name), deps=deps,

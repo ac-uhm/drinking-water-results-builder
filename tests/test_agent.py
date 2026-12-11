@@ -7,14 +7,14 @@ import psycopg
 from pydantic_ai.messages import ModelMessage, ModelResponse
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from app.agent import RunDeps, allowed_documents, build_agent
+from app.agent import RunDeps, build_agent, run_deps
 from app.prepare import BATCH_MESSAGE, create_run, prepare
 from tests.agent_scripts import TOC_J, call, final, retry_messages, scripted
 
 
 def new_deps(conn: psycopg.Connection, batch: str) -> RunDeps:
     """A run of its own for a test that drives the agent directly, so its steps have a run to belong to."""
-    return RunDeps(conn, create_run(conn, batch, "test", None), batch, "test", allowed_documents(conn, batch))
+    return run_deps(conn, create_run(conn, batch, "test", None), batch, "test")
 
 
 def test_the_prompt_starts_the_same_for_every_batch(loaded_db: psycopg.Connection) -> None:
@@ -51,6 +51,25 @@ def test_read_page_serves_only_the_batch_and_doc_0005_and_explains_a_bad_page(lo
     assert any("DOC-0013 is not one of this batch's documents" in text for text in retries)
     assert any("DOC-0041 has 48 pages" in text for text in retries)
     assert list(deps.pages_read) == ["DOC-0005:p1"]  # the shared results table may be read (D-095)
+
+
+def test_results_pages_and_the_other_lab_copy_are_left_to_the_app(loaded_db: psycopg.Connection) -> None:
+    """Run 71 spent its 40 requests browsing DOC-0041's results pages and DOC-0042. The reader reads the results
+    pages, and DOC-0042 is the other copy of the lab report (R2), so both are refused and DOC-0042 isn't listed."""
+    model = scripted(
+        lambda info: [call("list_batch_documents"), call("read_page", doc_id="DOC-0041", page=4),
+                      call("read_page", doc_id="DOC-0042", page=2), call("read_page", doc_id="DOC-0041", page=2)],
+        lambda info: [final(info, [])],
+    )
+    deps = new_deps(loaded_db, "C22A016")
+    result = build_agent().run_sync("Read C22A016.", model=model, deps=deps)
+
+    replies = retry_messages(result.all_messages())
+    assert "DOC-0042" not in replies[0]  # the document list
+    assert any("DOC-0041 p. 4 is a results table; the app reads its rows itself" in text for text in replies)
+    assert any("DOC-0042 is another copy of the lab report; the app reads DOC-0041" in text for text in replies)
+    assert list(deps.pages_read) == ["DOC-0041:p2"]  # the narrative is still served
+    assert len(deps.results_pages) == 17  # pp. 4-18 and 38-39
 
 
 def test_each_tool_call_writes_a_step_with_its_page(loaded_db: psycopg.Connection) -> None:
