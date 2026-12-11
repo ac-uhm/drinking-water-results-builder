@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{# The canvas board V1Document: one document read for a batch, its page, and the rows read from that page. #}
+{% block title %}{{ batch_code }} {{ tab_label }}, p. {{ page }}{% endblock %}
+{% block body %}
+<main class="doc tnum">
+<a href="/" class="back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>{{ batch_code }}</a>
+
+<nav class="doc-tabs" aria-label="Documents read for {{ batch_code }}">
+{% for tab in tabs %}<a href="{{ tab.href }}" class="doc-tab{% if tab.selected %} on{% endif %}"{% if tab.selected %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}
+</nav>
+
+<div class="doc-head">
+<h1>{{ tab_label }}</h1>
+<p class="doc-title">{{ title }}</p>
+<p class="doc-facts"><a class="c-docid" href="{{ page_href }}" data-tip="Document ID" data-tip-at="start"><span class="sr">Document </span>{{ doc_code }}</a><span><strong>{{ pages }}</strong> pages</span></p>
+</div>
+
+<div class="nav">
+<div>
+<div class="pbar">
+{% if prev_href %}<a class="pbtn" href="{{ prev_href }}">Previous page</a>{% else %}<span class="pbtn" aria-disabled="true">Previous page</span>{% endif %}
+<form method="get" action="{{ page_href }}" class="pform">
+<label><span class="sr">Go to page</span><input type="number" name="page" min="1" max="{{ pages }}" value="{{ page }}"></label>
+<span class="pof">of {{ pages }}</span>
+</form>
+{% if next_href %}<a class="pbtn" href="{{ next_href }}">Next page</a>{% else %}<span class="pbtn" aria-disabled="true">Next page</span>{% endif %}
+<a href="{{ pdf_url }}" target="_blank" rel="noopener" class="pdfgo" data-tip="Open the PDF at this page" data-tip-at="end"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg><span class="sr">Open the PDF at p. {{ page }}</span></a>
+</div>
+{% if img_url %}
+<div class="pimg" role="img" aria-label="{{ alt }}">
+<img src="{{ img_url }}" alt="">
+{% for row in rows %}<span class="ann band" style="left: {{ row.x }}%; top: {{ row.y }}%; width: {{ row.w }}%; height: {{ row.h }}%"></span>{% endfor %}
+{% for row in rows %}<span class="ann box" data-n="{{ row.n }}" style="left: {{ row.x }}%; top: {{ row.y }}%; width: {{ row.w }}%; height: {{ row.h }}%"><span class="nb {{ row.side }}">{{ row.n }}</span></span>{% endfor %}
+</div>
+{% else %}
+<div class="pnone"><p>This page has no picture in the app.</p><a class="go" href="{{ pdf_url }}" target="_blank" rel="noopener">Open the PDF at p. {{ page }}</a></div>
+{% endif %}
+</div>
+
+<aside aria-labelledby="from-h" class="from">
+{% if section %}<p class="from-section">{{ section }}</p>{% endif %}
+<h2 id="from-h">{{ heading }}</h2>
+{% if rows %}
+<p class="from-count">{{ row_count }}</p>
+<table class="nm">
+<thead><tr><th scope="col"><span class="sr">Line</span></th><th scope="col">Chemical</th><th scope="col">Read as</th></tr></thead>
+<tbody>{% for row in rows %}<tr data-n="{{ row.n }}" tabindex="0"><td><span class="nb">{{ row.n }}</span></td><td>{{ row.analyte }}</td><td>{{ row.read_as }}</td></tr>{% endfor %}</tbody>
+</table>
+{% endif %}
+{% if is_scanned %}<p><span class="snote" data-tip="Find can't search the words on this page">Scanned image</span></p>{% endif %}
+{% if is_empty %}<p class="from-empty">No rows are read from this page.</p>{% endif %}
+</aside>
+</div>
+</main>
+{% endblock %}
+{% block scripts %}
+<script>
+// Hovering or focusing a row shows its numbered box on the page.
+document.querySelectorAll("tr[data-n]").forEach((row) => {
+  const box = document.querySelector(`.ann.box[data-n="${row.dataset.n}"]`);
+  const on = () => { row.classList.add("on"); if (box) box.classList.add("show"); };
+  const off = () => { row.classList.remove("on"); if (box) box.classList.remove("show"); };
+  row.addEventListener("mouseenter", on); row.addEventListener("mouseleave", off);
+  row.addEventListener("focus", on); row.addEventListener("blur", off);
+});
+// Typing a page number opens that page.
+document.querySelectorAll(".pform input").forEach((input) => input.addEventListener("change", () => input.form.submit()));
+</script>
+{% endblock %}

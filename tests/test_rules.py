@@ -1,9 +1,22 @@
-"""R16: when two sources give different validator qualifiers for the same result,
+"""R9: a non-detect reads as not detected at its printed limit.
+
+R16: when two sources give different validator qualifiers for the same result,
 the result gets a review item and neither qualifier is chosen. A source that
 applies no qualifier counts as "none". See docs/rulebook.md and docs/proposal.md.
 """
 
-from app.rules import QualifierComparison, compare_validator_qualifiers
+from app.rules import QualifierComparison, compare_validator_qualifiers, read_as
+
+
+def test_r09_a_u_result_reads_as_not_detected_at_its_printed_limit() -> None:
+    # 220113-I1-HT01, vinyl chloride: 1.00 U ug/L (DOC-0041 p. 4).
+    assert read_as("1.00", "ug/L", "U") == "Not detected (U) at 1.00 µg/L"
+
+
+def test_r09_a_value_with_no_lab_qualifier_reads_as_printed() -> None:
+    # 220113-I1-IT01, TOC: 1.88 mg/L with no lab qualifier (DOC-0041 p. 38).
+    assert read_as("1.88", "mg/L", "") == "1.88 mg/L"
+    assert read_as("2.28", "mg/L", "J") == "2.28 mg/L (J)"
 
 
 def test_sources_that_agree_keep_the_shared_qualifier() -> None:
