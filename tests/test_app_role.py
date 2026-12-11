@@ -18,7 +18,7 @@ pytestmark = pytest.mark.skipif(not os.getenv("APP_DATABASE_URL"), reason="APP_D
 TABLES = [
     "users", "documents", "pages", "passages", "batches", "batch_documents", "locations", "samples",
     "analytes", "analyte_aliases", "qualifier_definitions", "screening_levels",
-    "runs", "results", "run_steps", "facts", "review_items", "decisions",
+    "runs", "results", "run_steps", "facts", "review_items", "decisions", "page_images",
 ]
 
 
@@ -76,10 +76,16 @@ def test_the_role_can_start_a_run_record_a_step_and_its_usage(conn: psycopg.Conn
     "INSERT INTO samples (sample_code, sample_type, location_status) VALUES ('TEST', 'trip_blank', 'other')",
     "UPDATE runs SET model = 'changed'",
     "UPDATE decisions SET choice = 'confirm'",
+    "UPDATE pages SET words = '[]'",
+    "UPDATE documents SET sha256 = NULL",
+    ("INSERT INTO page_images (page_id, kind, media_type, width, height, data) "
+     "SELECT min(id), 'page', 'image/jpeg', 1, 1, '\\x00' FROM pages"),
+    "DELETE FROM page_images",
     "DELETE FROM runs",
     "DROP TABLE runs",
     "CREATE TABLE test_table (id integer)",
 ], ids=["add a document", "add a sample", "change a run's model", "change a decision",
+        "change a page's words", "change a document's hash", "add a page image", "delete a page image",
         "delete a run", "drop a table", "create a table"])
 def test_the_role_is_refused(conn: psycopg.Connection, statement: str) -> None:
     assert refused(conn, statement)
