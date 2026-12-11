@@ -11,6 +11,7 @@ from pathlib import Path
 import psycopg
 
 from loader import store
+from loader.batch_entities import load_batch_entities
 from loader.catalog import (
     PAGE_IMAGE_DOCUMENTS,
     THUMBNAIL_PAGES,
@@ -93,4 +94,5 @@ def load_all(conn: psycopg.Connection, root: Path) -> list[Loaded]:
         store.link_copies(conn, rows)
         store.upsert_batch_links(conn, batch_links(rows))
     print(load_places(conn), flush=True)
+    print(load_batch_entities(conn), flush=True)
     return loaded

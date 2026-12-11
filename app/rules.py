@@ -1,6 +1,8 @@
 """Business rules in plain Python, as listed in docs/rulebook.md. No FastAPI, no LLM client."""
 
+import re
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 
 
 @dataclass(frozen=True)
@@ -12,6 +14,28 @@ class QualifierComparison:
 
 
 UNIT_SYMBOLS = {"ug/L": "µg/L"}
+CAS_PATTERN = re.compile(r"(\d{2,7})-(\d{2})-(\d)")
+
+
+def cas_is_valid(cas: str) -> bool:
+    """A CAS registry number's own check digit: the other digits, read from the right, times 1, 2, 3 ...,
+    summed, modulo 10 (data design rule: CAS numbers are validated, starting with the check digit)."""
+    match = CAS_PATTERN.fullmatch(cas.strip())
+    if match is None:
+        return False
+    digits = (match.group(1) + match.group(2))[::-1]
+    return sum(int(d) * position for position, d in enumerate(digits, start=1)) % 10 == int(match.group(3))
+
+
+def stored_value(value_printed: str, qualifier_printed: str) -> Decimal | None:
+    """R9: a non-detect (U) is stored with no value; its printed number is the limit it was reported at.
+    Any other printed number is stored as printed."""
+    if qualifier_printed.strip() == "U":
+        return None
+    try:
+        return Decimal(value_printed.strip())
+    except InvalidOperation:
+        return None
 
 
 def read_as(value_printed: str, unit: str, qualifier_printed: str) -> str:
