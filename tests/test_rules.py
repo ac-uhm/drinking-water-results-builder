@@ -5,7 +5,30 @@ the result gets a review item and neither qualifier is chosen. A source that
 applies no qualifier counts as "none". See docs/rulebook.md and docs/proposal.md.
 """
 
-from app.rules import QualifierComparison, compare_validator_qualifiers, read_as
+from decimal import Decimal
+
+from app.rules import (
+    QualifierComparison,
+    cas_is_valid,
+    compare_validator_qualifiers,
+    read_as,
+    stored_value,
+)
+
+
+def test_cas_numbers_printed_on_doc_0041_p4_pass_their_check_digit() -> None:
+    for cas in ("75-01-4", "71-43-2", "179601-23-1", "120-82-1", "91-20-3"):
+        assert cas_is_valid(cas), cas
+
+
+def test_a_cas_number_with_a_wrong_check_digit_or_no_number_fails() -> None:
+    assert not cas_is_valid("75-01-5")
+    assert not cas_is_valid("NA")
+
+
+def test_r09_a_non_detect_is_stored_with_no_value_and_a_result_as_printed() -> None:
+    assert stored_value("1.00", "U") is None
+    assert stored_value("1.88", "") == Decimal("1.88")
 
 
 def test_r09_a_u_result_reads_as_not_detected_at_its_printed_limit() -> None:

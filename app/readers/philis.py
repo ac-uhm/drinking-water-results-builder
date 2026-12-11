@@ -18,6 +18,7 @@ from app.readers import LayoutError, Word
 SAMPLE_ID = re.compile(r"\d{6}-I1-[A-Z]+\d+")
 LAB_SAMPLE_ID = re.compile(r"[A-Z0-9]+-\d{2}")
 UNIT = re.compile(r"\((ug/L|mg/L)\)")
+SAMPLED_DATE = re.compile(r"\d{2}/\d{2}/\d{2}")
 LINE_GAP = 4.0  # words whose tops are this close are on one printed line
 
 # Each layout's header words, left to right, and the column each one starts.
@@ -42,6 +43,7 @@ class ResultRow:
     dilution_printed: str
     qualifier_printed: str  # empty when the lab printed none
     box: Box  # the row on the page, in PDF points from the top left
+    sampled_printed: str = ""  # the page header's "Sampled:" date, such as 01/13/22
 
 
 @dataclass(frozen=True)
@@ -144,6 +146,7 @@ def read_results(words: list[Word]) -> list[ResultRow]:
     if sample is None or unit is None:
         raise LayoutError("no sample ID or unit in the page header")
     lab_id = _after_label(words, "ID:", LAB_SAMPLE_ID)
+    sampled = _after_label(words, "Sampled:", SAMPLED_DATE)
     method = _method(all_lines)
     header_index, starts = _header(all_lines, ORGANIC_HEADERS if kind == "organic" else INORGANIC_HEADERS)
     rows = []
@@ -156,7 +159,8 @@ def read_results(words: list[Word]) -> list[ResultRow]:
         rows.append(ResultRow(
             sample_code=sample, lab_sample_id=lab_id, method_printed=cells.get("method") or method,
             cas_printed=cells["cas"], analyte_printed=cells["analyte"], value_printed=cells["value"], unit=unit,
-            dilution_printed=cells["dilution"], qualifier_printed=cells["qualifier"], box=_box(line)))
+            dilution_printed=cells["dilution"], qualifier_printed=cells["qualifier"], box=_box(line),
+            sampled_printed=sampled))
     return rows
 
 

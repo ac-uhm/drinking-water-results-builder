@@ -30,7 +30,7 @@ def test_p4_is_one_samples_22_vocs_all_non_detect() -> None:
     assert (first.sample_code, first.lab_sample_id, first.method_printed) == ("220113-I1-HT01", "C22A016-01", "EPA 524.2")
     assert (first.cas_printed, first.analyte_printed, first.value_printed, first.unit) == (
         "75-01-4", "Vinyl chloride", "1.00", "ug/L")
-    assert (first.dilution_printed, first.qualifier_printed) == ("1", "U")
+    assert (first.dilution_printed, first.qualifier_printed, first.sampled_printed) == ("1", "U", "01/13/22")
     assert (last.cas_printed, last.analyte_printed, last.value_printed) == ("120-82-1", "1,2,4-Trichlorobenzene", "0.500")
     assert all(row.qualifier_printed == "U" for row in rows)
     assert next(row for row in rows if row.analyte_printed == "m,p-Xylenes").cas_printed == "179601-23-1"
