@@ -41,6 +41,14 @@ CREATE TABLE page_images (
     PRIMARY KEY (page_id, kind)
 );
 
+-- The page that places a sample at its location, such as DOC-0005 p. 1 (D-047). A located
+-- sample always cites one; samples placed some other way may not.
+ALTER TABLE samples
+    ADD COLUMN location_page_id integer REFERENCES pages (id) ON DELETE RESTRICT,
+    ADD CONSTRAINT samples_located_cites_a_page_check
+        CHECK (location_status <> 'located' OR location_page_id IS NOT NULL);
+CREATE INDEX samples_location_page_id_idx ON samples (location_page_id);
+
 -- A batch's lab name comes only from a page that can be cited; until then it is empty and the
 -- app shows "Lab not yet confirmed" (D-086).
 ALTER TABLE batches ALTER COLUMN lab DROP NOT NULL;

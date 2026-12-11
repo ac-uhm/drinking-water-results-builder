@@ -26,6 +26,7 @@ from loader.pdf import (
     read_layouts,
     render,
 )
+from loader.places import load_places
 
 CATALOG = Path("registry/documents.csv")
 
@@ -84,4 +85,5 @@ def load_all(conn: psycopg.Connection, root: Path) -> list[Loaded]:
     with conn.transaction():
         store.link_copies(conn, rows)
         store.upsert_batch_links(conn, batch_links(rows))
+    print(load_places(conn), flush=True)
     return loaded
