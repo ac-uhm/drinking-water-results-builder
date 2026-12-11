@@ -41,15 +41,20 @@ class Loaded:
 
 
 def checked_hash(root: Path, row: CatalogRow) -> tuple[str | None, str]:
-    """The catalog's hash once the archived file is shown to match it, with a note when it can't be checked."""
-    if len(row.paths) != 1:
-        return None, f"hash not checked: {len(row.paths)} files"
-    if row.sha256 is None:
+    """Every archived file checked against its own catalog hash. Returns the hash to store (a single-file
+    document's; a document of several files stores none) and a note. Any mismatch stops the load."""
+    hashes = row.hashes
+    if not hashes:
         return None, "hash not checked: none in the catalog"
-    actual = hashlib.sha256((root / row.paths[0]).read_bytes()).hexdigest()
-    if actual != row.sha256:
-        raise SystemExit(f"{row.doc_id}: the archived file does not match the catalog's hash. Nothing more was loaded.")
-    return row.sha256, ""
+    if len(hashes) != len(row.paths):
+        raise SystemExit(f"{row.doc_id}: the catalog lists {len(row.paths)} files but {len(hashes)} hashes. "
+                         "Nothing more was loaded.")
+    for path, expected in zip(row.paths, hashes, strict=True):
+        if hashlib.sha256((root / path).read_bytes()).hexdigest() != expected:
+            raise SystemExit(f"{row.doc_id}: {path} does not match the catalog's hash. Nothing more was loaded.")
+    if len(hashes) == 1:
+        return hashes[0], ""
+    return None, f"{len(hashes)} files checked"
 
 
 def load_document(conn: psycopg.Connection, root: Path, row: CatalogRow) -> Loaded:
@@ -64,6 +69,8 @@ def load_document(conn: psycopg.Connection, root: Path, row: CatalogRow) -> Load
             layouts = read_layouts(pdf_pages)
             page_ids = store.upsert_pages(conn, document_id, layouts)
             images = 0
+            if row.doc_id not in PAGE_IMAGE_DOCUMENTS:  # a document taken off the list loses its full pages
+                store.delete_page_images(conn, document_id)
             for number, page in enumerate(pdf_pages, start=1):
                 if row.doc_id in PAGE_IMAGE_DOCUMENTS:
                     store.upsert_image(conn, page_ids[number], "page", render(page, PAGE_IMAGE_WIDTH))
