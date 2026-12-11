@@ -3,6 +3,10 @@
 A sample printed under one location is located, citing the first page that shows it. A sample
 printed under two locations is conflicting_sources: no location is picked, and the note names both
 (R16). Columns whose sample ID couldn't be read are counted, not guessed.
+
+DOC-0005 is a summary made in March 2022, so it places samples but doesn't date them (D-105): a
+sample's collection date comes from its lab report. DOC-0005 p. 3 prints 2021-01-28 for
+I1-DWS-I1-1324-122821-A, where its lab report prints 12/28/21 (DOC-0003 p. 71).
 """
 
 import csv
@@ -27,7 +31,6 @@ class Placement:
     note: str | None
     sample_type: str
     sampling_condition: str | None
-    date_printed: str
 
 
 def sample_type(printed: str) -> str:
@@ -61,8 +64,7 @@ def placements(pages: list[tuple[int, int, list[SampleColumn]]]) -> tuple[list[P
             note=(f"{RESULTS_TABLE} prints it under {' and '.join(locations)} "
                   f"(p. {', '.join(map(str, pages_named))})") if conflict else None,
             sample_type=sample_type(first.type_printed),
-            sampling_condition="72_hour_stagnation" if "72 Hour Stagnation" in first.type_printed else None,
-            date_printed=first.date_printed))
+            sampling_condition="72_hour_stagnation" if "72 Hour Stagnation" in first.type_printed else None))
     return result, unread
 
 
@@ -92,20 +94,21 @@ def read_results_table(conn: psycopg.Connection) -> list[tuple[int, int, list[Sa
 
 
 def upsert_samples(conn: psycopg.Connection, found: list[Placement]) -> None:
-    """A sample already there keeps its type and date; its location, status, note and page are set from DOC-0005."""
+    """A sample already there keeps its type and date; its location, status, note and page are set from DOC-0005.
+    A new sample has no collection date until its lab report is read (D-105)."""
     for placement in found:
         conn.execute(
             """
-            INSERT INTO samples (sample_code, location_id, sample_type, sampling_condition, collected_on,
+            INSERT INTO samples (sample_code, location_id, sample_type, sampling_condition,
                                  location_status, location_note, location_page_id)
-            VALUES (%s, (SELECT id FROM locations WHERE location_code = %s), %s, %s, %s, %s, %s, %s)
+            VALUES (%s, (SELECT id FROM locations WHERE location_code = %s), %s, %s, %s, %s, %s)
             ON CONFLICT (sample_code) DO UPDATE SET
                 location_id = EXCLUDED.location_id, location_status = EXCLUDED.location_status,
                 location_note = EXCLUDED.location_note, location_page_id = EXCLUDED.location_page_id,
                 sampling_condition = COALESCE(EXCLUDED.sampling_condition, samples.sampling_condition)
             """,
             (placement.sample_code, placement.location_code, placement.sample_type, placement.sampling_condition,
-             placement.date_printed, placement.status, placement.note, placement.page_id),
+             placement.status, placement.note, placement.page_id),
         )
 
 

@@ -42,7 +42,7 @@ def test_a_sample_on_two_pages_under_one_location_is_located_on_the_first() -> N
         (102, 2, [column(1, "220113-I1-IT02", "I1-BUTT1502")]),
     ])
     assert unread == 0
-    assert found[0] == Placement("220113-I1-IT02", "I1-BUTT1502", 101, "located", None, "normal", None, "2022-01-13")
+    assert found[0] == Placement("220113-I1-IT02", "I1-BUTT1502", 101, "located", None, "normal", None)
     assert found[1].sampling_condition == "72_hour_stagnation"
 
 
@@ -92,10 +92,13 @@ def test_a_sample_already_there_keeps_its_type_and_gets_its_location_and_page(co
     conn.execute("INSERT INTO samples (sample_code, sample_type, location_status, location_note) "
                  "VALUES ('TEST-SAMPLE', 'trip_blank', 'other', 'pending')")
 
-    upsert_samples(conn, [Placement("TEST-SAMPLE", "TEST-PLACE", int(page[0]), "located", None, "normal", None,
-                                    "2022-01-13")])
+    upsert_samples(conn, [Placement("TEST-SAMPLE", "TEST-PLACE", int(page[0]), "located", None, "normal", None),
+                          Placement("TEST-NEW", "TEST-PLACE", int(page[0]), "located", None, "normal", None)])
 
     row = conn.execute("SELECT s.sample_type, l.location_code, s.location_status, s.location_note, s.location_page_id "
                        "FROM samples s JOIN locations l ON l.id = s.location_id WHERE s.sample_code = 'TEST-SAMPLE'"
                        ).fetchone()
     assert row == ("trip_blank", "TEST-PLACE", "located", None, int(page[0]))
+    # DOC-0005 places a new sample but doesn't date it: the date comes from its lab report (D-105).
+    new = conn.execute("SELECT collected_on FROM samples WHERE sample_code = 'TEST-NEW'").fetchone()
+    assert new == (None,)
