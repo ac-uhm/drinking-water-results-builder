@@ -1,0 +1,21 @@
+/* Shared looks for the v1 pages and the Components page.
+   Pages and components link this file at the top of their <helmet>, so a page that imports a component gets it too:
+   <link rel="stylesheet" href="./shared.css"> */
+
+/* Hover label. Add data-tip="text" to an element that has position: relative (or absolute). */
+[data-tip]::after{content:attr(data-tip);display:none;position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);z-index:30;padding:5px 9px;border-radius:6px;background:#1f1f1f;color:#ffffff;font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:500;line-height:1.35;white-space:nowrap;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+[data-tip]:hover::after,[data-tip]:focus-visible::after{display:block}
+[data-tip]:hover,[data-tip]:focus-visible{z-index:30}
+[data-tip=""]::after{display:none !important}
+
+/* Where a box edge would cut the label off, data-tip-at moves it: start, end, below, left or right. */
+[data-tip-at="start"]::after{left:0;transform:none}
+[data-tip-at="end"]::after{left:auto;right:0;transform:none}
+[data-tip-at="below"]::after{bottom:auto;top:calc(100% + 8px)}
+[data-tip-at="left"]::after{bottom:auto;top:50%;left:auto;right:calc(100% + 8px);transform:translateY(-50%)}
+[data-tip-at="right"]::after{bottom:auto;top:50%;left:calc(100% + 8px);right:auto;transform:translateY(-50%)}
+
+/* Doc ID pill: the DocId component, and the source column of long tables that use the class directly. */
+.c-docid{position:relative;display:inline-flex;align-items:center;min-height:26px;padding:0 7px;box-sizing:border-box;border:1px solid #bdbdbd;border-radius:4px;background:#ffffff;color:#1f1f1f;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;white-space:nowrap;text-decoration:none}
+.c-docid.compact{min-height:0;padding:0 5px;font-size:11px}
+a.c-docid:hover,a.c-docid:focus-visible,a:hover .c-docid,a:focus-visible .c-docid{border-color:#1f1f1f}

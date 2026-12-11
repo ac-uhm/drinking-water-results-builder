@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Drinking Water Results Builder{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/shared.css">
+<link rel="stylesheet" href="/static/app.css">
+{% block head %}{% endblock %}
+</head>
+<body>
+{# The canvas's AppHeader. Review and Dataset arrive in later slices, so they are shown but not linked yet. #}
+<header class="app-header">
+<div class="app-header-in">
+<a href="/" class="app-title"><span class="app-name">Drinking Water Results Builder</span><span class="app-pilot">Pilot</span></a>
+<div class="scope">
+<span class="scope-menu" aria-disabled="true" data-tip="Not used in v1" data-tip-at="below"><span class="scope-key">Phase</span><strong>Flushing</strong></span>
+<span class="scope-menu" aria-disabled="true" data-tip="Not used in v1" data-tip-at="below"><span class="scope-key">Zone</span><strong>I1</strong><span>Red Hill Housing</span></span>
+</div>
+<nav aria-label="Main" class="steps">
+<ol>
+<li><a href="/" class="step{% if step == 'explore' %} on{% endif %}"{% if step == 'explore' %} aria-current="page"{% endif %}><span class="step-n">1</span>Explore</a></li>
+<li><span class="step off"><span class="step-n">2</span>Review</span></li>
+<li><span class="step off"><span class="step-n">3</span>Dataset</span></li>
+</ol>
+</nav>
+</div>
+</header>
+{% block body %}{% endblock %}
+{% block scripts %}{% endblock %}
+</body>
+</html>
