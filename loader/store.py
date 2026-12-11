@@ -105,6 +105,14 @@ def upsert_image(conn: psycopg.Connection, page_id: int, kind: str, image: PageI
     )
 
 
+def delete_page_images(conn: psycopg.Connection, document_id: int) -> None:
+    """Remove a document's full page images, keeping its thumbnails."""
+    conn.execute(
+        "DELETE FROM page_images WHERE kind = 'page' AND page_id IN (SELECT id FROM pages WHERE document_id = %s)",
+        (document_id,),
+    )
+
+
 def loaded_hash(conn: psycopg.Connection, doc_code: str) -> tuple[str | None, int | None] | None:
     """The hash and page count stored for a document, or None if it has no row yet."""
     row = conn.execute("SELECT sha256, page_count FROM documents WHERE doc_code = %s", (doc_code,)).fetchone()

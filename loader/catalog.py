@@ -28,11 +28,11 @@ STAGES = {"stage_2": 2, "stage_4": 4}
 
 # Documents whose every page gets a full image, because v1 opens them in the document view:
 # C22A016's four documents, the Navy data summaries and results table, and the context documents
-# (one DOH amendment memo, one DOH announcement and three news releases) (D-087, D-088).
+# (one DOH amendment memo and four news releases) (D-087, D-088, D-107).
 PAGE_IMAGE_DOCUMENTS = frozenset({
     "DOC-0041", "DOC-0042", "DOC-0077", "DOC-0111",
     "DOC-0002", "DOC-0004", "DOC-0005",
-    "DOC-0149", "DOC-0009", "DOC-0151", "DOC-0164", "DOC-0165",
+    "DOC-0149", "DOC-0151", "DOC-0161", "DOC-0164", "DOC-0165",
 })
 # Every loaded document gets a thumbnail of its first pages, for its document stack (D-089).
 THUMBNAIL_PAGES = 3
@@ -54,6 +54,11 @@ class CatalogRow:
     duplicate_of: str | None
     status: str
     sha256: str | None
+
+    @property
+    def hashes(self) -> tuple[str, ...]:
+        """One SHA-256 per file in paths, in the same order; the catalog separates them with "; "."""
+        return _split(self.sha256 or "")
 
     @property
     def pdf_paths(self) -> tuple[str, ...]:

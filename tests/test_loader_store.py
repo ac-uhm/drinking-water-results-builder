@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 from loader.catalog import BatchLink, CatalogRow
 from loader.pdf import PageImage, PageLayout
 from loader.store import (
+    delete_page_images,
     link_copies,
     loaded_hash,
     upsert_batch_links,
@@ -81,3 +82,9 @@ def test_a_copy_points_to_its_original_and_images_replace_in_place(conn: psycopg
     upsert_image(conn, page, "thumbnail", PageImage(182, 236, b"\xff\xd8second"))
     images = conn.execute("SELECT kind, data FROM page_images WHERE page_id = %s", (page,)).fetchall()
     assert images == [("thumbnail", b"\xff\xd8second")]
+
+    # A document taken off the page-image list loses its full pages but keeps its thumbnails.
+    upsert_image(conn, page, "page", PageImage(1100, 1424, b"\xff\xd8full"))
+    delete_page_images(conn, original)
+    kinds = conn.execute("SELECT kind FROM page_images WHERE page_id = %s", (page,)).fetchall()
+    assert kinds == [("thumbnail",)]
