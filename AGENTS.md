@@ -23,7 +23,8 @@ uv run pytest                    # run the tests
 
 ## Rules
 
-- Tests never call a real model. Use `TestModel` with
+- Tests never call a real model. Use `TestModel`, or `FunctionModel` when a
+  test needs a reply it controls (such as a timeout), with
   `override_allow_model_requests(False)`.
 - Read `LLM_API_KEY` and `LLM_BASE_URL` from the environment. Never
   write a key into a file other than `.env`.

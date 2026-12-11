@@ -14,15 +14,18 @@ Three things make this hard to do from any single document:
 - **Screening levels changed over time.** The level a result is judged against depends on the date, and different documents print different levels. For example, naphthalene was 12 µg/L (ISP) in the sampling plan addendum of 2022-01-04 (DOC-0134 p. 26) and 17 µg/L (EAL) in DOH's guidance of 2022-02-12 (DOC-0146 p. 5).
 - **Sources disagree.** Two documents can describe the same result differently, and neither can be picked without checking. For example, for DOH sample 011822-48-04 the DOH validated table prints validator `U` on C8–C44 = 38 (DOC-0126 p. 2), while the validation checklist says no results were qualified (DOC-0128 p. 1).
 
-The application has three kinds of users:
+The application has four kinds of users:
 
 - **Researchers** use two pages:
-  - **Dataset**, the landing page, is for getting the results. Researchers search analytes by name or printed alias, filter by stage, agency, location and date, open any value with its source page and every screening level it is compared with, and export the approved rows for analysis.
-  - **Explore** is for understanding where the results came from. Researchers search the report text by meaning (for example, what the validators said about holding times), and see each batch's documents, timeline, other copies and sample locations. Every user can open Explore.
+  - **Explore**, the landing page, is for understanding where the results came from. It opens on an overview of every Zone I1 batch, with its dates, documents, review status and sample locations on a map. Researchers search the report text by meaning (for example, what the validators said about holding times), and see each batch's documents, timeline, other copies and sample locations.
+  - **Dataset** is for getting the results. Researchers search analytes by name or printed alias, filter by stage, agency, location and date, open any value with its source page and every screening level it is compared with, and export the approved rows for analysis.
+
+  Every user can open Explore and Dataset, and export, without signing in.
 - **Reviewers** use **Review**: they decide each item the app raises about a batch, beside its source page, and approve the batch. Everyone else can read Review but not decide.
+- **Practice reviewers** try Review on a practice copy of a batch's review items. Their answers are saved, but a practice copy never reaches the Dataset or the export, and it never calls the model.
 - **The maintainer** prepares batches, keeps the rulebook, and resolves items a reviewer marks "can't tell".
 
-**Example input:** Batch **C22A016**, a Stage 4 Navy batch analysed by EPA's PHILIS mobile lab on samples collected January 13, 2022. Its three public reports are the [lab report](https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=2956) (DOC-0041), the [validation report](https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=2992) (DOC-0077) and the [data review report](https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=3026) (DOC-0111). In the demo the maintainer chooses **Re-run** so the agent reads the report prose live, the reviewer decides and approves, and a researcher then searches "naphthalene" on Dataset and opens a value with its sources.
+**Example input:** Batch **C22A016**, a Stage 4 Navy batch analysed by EPA's PHILIS mobile lab on samples collected January 13, 2022. Its three public reports are the [lab report](https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=2956) (DOC-0041), the [validation report](https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=2992) (DOC-0077) and the [data review report](https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=3026) (DOC-0111). In the demo the maintainer chooses **Re-run** so the agent reads the report prose live, Review shows the reviewer's decisions and approval, and a researcher then opens total organic carbon in sample 220113-I1-IT02 on Dataset: 2.28 mg/L with the validator's `J`, above the 2,000 µg/L screening level printed in the Navy results table (DOC-0005 p. 1). If a second batch (810-12264-1) is ready, the demo also shows a naphthalene result compared with its two dated screening levels.
 
 **Sample input set:** Eleven inputs, each with its expected result and the check that holds the app to it. The 18 agent evaluation cases (from validation reports, review reports and DOH checklists) are kept with the evaluation set.
 | # | Input | Expected result | Checked by |
@@ -83,7 +86,7 @@ Researchers can export the rows they have filtered or every approved row. Draft 
 
 *One re-run of C22A016, top to bottom. Solid arrows are requests; dashed arrows are replies. The lower frame is the failure case.*
 
-**Data source and access:** The class version uses **32 public documents** for Zone I1, Stages 2 and 4: the Stage 2 Navy lab bundle; five Stage 4 Navy batches (810-12264-1, C22A016, 580-109324-1, 2A14029 and DA40915), each with its lab report, validation report and data review report, plus the Stage 4 validation report for DA40915 (DOC-0093); and the DOH validated tables with the lab reports and the six validation checklists behind them (DOC-0127 to DOC-0132). The checklists are the only documents that explain the DOH validator's `J+` and `U`. All are posted on the Navy's JBPHH Safe Waters library or DOH's website, and the Registry's archive catalog records each document's batch, public URL and SHA-256 fingerprint.
+**Data source and access:** The class version loads the page text of every public Zone I1 flushing report, Stages 2 and 4: the Navy lab, validation and data review reports, the Navy data summaries and results table, and the DOH lab reports, validated tables and the six validation checklists behind them (DOC-0127 to DOC-0132), which are the only documents that explain the DOH validator's `J+` and `U`. Report search and the Explore overview cover all of them. Version one builds reviewed rows for batch C22A016, and for 810-12264-1 if time allows; every other batch is listed as not prepared, and adding one needs a reader for its lab's layout and a review. All are posted on the Navy's JBPHH Safe Waters library or DOH's website, and the Registry's archive catalog records each document's batch, public URL and SHA-256 fingerprint.
 
 The deployed app doesn't download PDFs at run time. A one-time script loads each document's page text, word positions and passage embeddings into Neon; every value links to the public PDF at its page. Sample locations come from the Navy results table (DOC-0005) and the coordinates on the Safe Waters JBPHH Drinking Water Monitoring Dashboard, which marks most of them as estimated. DOH gives a street and cross street only, so its three intersections are placed by hand and marked approximate. The app shows the street addresses printed in the Navy's public results table; no data in the app is private.
 
@@ -119,13 +122,13 @@ The deployed app doesn't download PDFs at run time. A one-time script loads each
 
 *Saved as people use the app:*
 
-- A **user** has a name and a role: reviewer or maintainer.
-- A **batch** has many **runs**, one per Prepare or Re-run. Each run records its status (`draft`, `timed_out` or `approved`), who approved it and when, the model, its requests, input, output and cached tokens, its cost, and its Logfire trace ID.
+- A **user** has a name and a role: reviewer, maintainer or practice reviewer.
+- A **batch** has many **runs**, one per Prepare or Re-run, plus practice runs: copies of a run's review items for practice reviewers, marked as practice and never exported. Each run records its status (`draft`, `timed_out` or `approved`), who approved it and when, the model, its requests, input, output and cached tokens, its cost, and its Logfire trace ID.
 - A **run** has many **results** (sample × analyte × method, each linked to its sample, analyte and source page), many **steps** (one per tool call, in order, with the page it read), many **facts** (the agent's statements, each linked to its evidence page) and many **review items**.
-- Each **review item** has at most one **decision** (one-to-one): confirm, correct or can't tell, with a note, the user who decided, and when.
+- Each **review item** has many **decisions**: every answer is kept (confirm, correct or can't tell, with a note, the user who decided, and when), and the latest counts. Answers lock when the batch is approved.
 - Samples link to batches only through their results, because one sample can be tested in several batches.
 - Deleting a run deletes its results, steps, facts, review items and decisions. A batch, sample, location, analyte, user or page can't be deleted while anything refers to it.
-- Word positions for the evidence boxes, QC linking and rule proposals come later, each as its own migration.
+- Word positions are loaded with each page's text, for the evidence boxes and search highlights. QC linking and rule proposals come later, each as its own migration.
 
 Everything is read from the database, so a batch reopens after a restart with its status, rows, sources and decisions. Re-run always creates a new draft; the approved run stays in the export until the new one is approved.
 
@@ -135,7 +138,7 @@ Everything is read from the database, so a batch reopens after a restart with it
 
 - each fact the agent proposes;
 - each disagreement between sources, including copies that differ;
-- transcription checks: randomly chosen rule-read values checked against their pages (how many per batch is still to be confirmed with the reviewer).
+- transcription checks: five randomly chosen rule-read values per batch, at least one from each results layout, checked against their pages (a setting until the reviewer confirms the number).
 
 Each item opens its source page with the relevant fields boxed in colour, and the PDF opens at the cited page. **Confirm** accepts the item, **Correct** records the right value with a note, and **Can't tell** sends the item to the maintainer. When every item is decided, the app asks the reviewer to approve the batch. Repeated corrections become rule proposals for the next review round.
 
@@ -160,7 +163,7 @@ Scope, zone and phase are data, not code, so adding batches is a data change.
 
 **Open questions:**
 
-- *Decision to make:* How many transcription checks a batch needs, and whether they follow the step-up approach in EPA Region 1's draft validation guidance (check a sample, check more after an error, then everything). With the reviewer in review round 3; until then the number is a setting.
+- *Decision to make:* How many transcription checks a batch needs, and whether they follow the step-up approach in EPA Region 1's draft validation guidance (check a sample, check more after an error, then everything). With the reviewer in review round 3; until then it is five, as a setting.
 - *Learned later:* Which qualifier the dataset shows by default where DOH's validated table and the marked lab page disagree. Each such case is a review item meanwhile (R16); the reviewer answers in round 3.
 
 **Next investigation:** The biggest uncertainty is whether the agent reads validation prose without inventing qualifiers or stating more than the page says; a wrong `J` or `U` changes how a result is read. I'll run the 18 evaluation cases on the chosen model and record required facts found, invented qualifiers, and facts that cite the wrong page. If at least 16 of 18 cases pass and no qualifier is invented, the design stays. If qualifiers are invented, the agent will propose only sample types, methods used, coverage and limit notes, and recommendations, and validator qualifiers will be read by rules from the validators' qualified-results tables, which exist for most batches.

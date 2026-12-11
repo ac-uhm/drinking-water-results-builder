@@ -1,7 +1,9 @@
 # Cloud Run deployment
 
-Cloud Run hosts the app at
-<https://drinking-water-results-builder-155392235576.us-central1.run.app/>.
+Cloud Run hosts the app at <https://drinking-water-results-builder.cloud.run/>, a
+custom URL. The service's own URL,
+<https://drinking-water-results-builder-155392235576.us-central1.run.app/>,
+serves the same app.
 Every push to `main` starts a build in Cloud Build from the repository's
 `Dockerfile`. When the build succeeds, Cloud Run serves the new image as a new
 revision at the same URL. Code changes reach `main` through a feature branch and
