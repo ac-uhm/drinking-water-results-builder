@@ -110,7 +110,7 @@ def test_a_review_from_first_answer_to_approval(db: psycopg.Connection) -> None:
     assert "Blocks approval until the maintainer adds context" in blocked
     assert "Approve batch" in blocked and 'class="btn-dark" href="/review/C22A016?tab=items&amp;confirm=1"' not in blocked
     assert "error=" in answer(reviewer, 3, "match")  # waits for the maintainer's context
-    assert "1 Can't tell answer is waiting for your context" in maintainer.get("/review").text
+    assert "1 Can&#39;t tell answer is waiting for your context" in maintainer.get("/review").text
     maintainer.post("/review/C22A016/items/3/context", data={"note": "DOC-0077 p. 2 prints it.", "cited": "DOC-0077:2"})
     with_context = reviewer.get("/review/C22A016?tab=items&item=3").text
     assert "Context from TSM" in with_context and "DOC-0077 p. 2 prints it." in with_context
@@ -161,7 +161,7 @@ def test_the_rulebook_reads_docs_rulebook_md_and_links_back_to_the_item(db: psyc
     assert "Back to C22A016, item 1" in page and "Used in C22A016" in page
     assert "Item 1: Sample type" in page and "Item 4: Sample type not stated" in page
     assert "How the app builds the results dataset" in page  # the file's own intro
-    assert "Approvals that rest on" in page and "Rule last changed in v3" in page  # R4's open question
+    assert "Approvals that rest on" in page and "Approved, last changed in v3, 9 Dec 2026" in page  # R-06
     assert "#page=1" in page and "#page=8" in page  # DOC-0005 p. 1 and DOC-0134 p. 8 open the public PDFs
     r9 = client.get("/rulebook?rule=R9").text
     assert "Applied when the batch was read. No review item." in r9 and 'aria-label="Open question"' not in r9

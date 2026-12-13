@@ -299,49 +299,46 @@ kbd{display:inline-block;min-width:16px;padding:0 4px;border:1px solid #c4c4c4;b
 .summary-dl dt{color:var(--ink2)}
 .summary-dl dd{margin:0;font-weight:600}
 
-/* V1Rulebook */
-.book-facts{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px 24px;font-size:14px}
-.book{display:flex;flex-wrap:wrap;align-items:flex-start;gap:32px;margin-top:24px;padding-top:20px;border-top:1px solid #d4d4d4}
-.book-list{flex:0 1 340px;min-width:260px}
-.book-list h3{margin:18px 0 6px;font-size:12px;font-weight:600;color:#5f5f5f}
-.book-list ol{list-style:none;margin:0;padding:0}
-.ri{display:flex;align-items:flex-start;gap:10px;min-height:34px;padding:6px 10px;border-left:2px solid transparent;border-radius:0 6px 6px 0;font-size:14px;line-height:1.35;text-decoration:none}
+/* The rulebook (R-06): the rule first, in plain words; the open question as the inline alert; the record last */
+.book-facts{margin:8px 0 0;font-size:14px;color:var(--ink2)}
+.book-intro{max-width:90ch;margin:6px 0 0;font-size:15px;line-height:1.5}
+.book{display:flex;flex-wrap:wrap;align-items:flex-start;gap:40px;margin-top:20px}
+.book-list{flex:0 1 330px;min-width:260px;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto}
+.book-list ol{list-style:none;margin:12px 0 0;padding:0}
+.ri{display:flex;align-items:flex-start;gap:10px;min-height:34px;padding:7px 10px;border-left:3px solid transparent;border-radius:0 6px 6px 0;font-size:14px;line-height:1.35;text-decoration:none;color:var(--ink)}
 .ri:hover{background:#f4f4f4}
-.ri[aria-current="true"]{border-left-color:#1f1f1f;background:#efefef;font-weight:600}
-.rid{flex:none;width:30px;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;font-weight:400;line-height:19px;color:#5f5f5f}
-.rn{flex:none;margin-left:auto;font-size:12px;font-weight:400;color:#5f5f5f}
-.used{display:block;margin-top:3px;font-size:12px;font-weight:400;color:#4a4a4a}
-.st{display:inline-flex;align-items:center;min-height:22px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;margin-left:auto}
-.st.approved{background:#1f1f1f;color:#ffffff;border:1px solid #1f1f1f}
-.st.provisional,.st.proposed{background:#ffffff;color:#1f1f1f;border:1px dashed #1f1f1f}
-.rule-meta .st{margin-left:0}
-.book-text{flex:999 1 560px;min-width:0}
-.book-text h2{margin:10px 0 16px;font-family:'Source Serif 4',Georgia,serif;font-size:26px;font-weight:600;line-height:1.25}
-.book-text p{margin:0 0 12px;font-size:16px;line-height:1.6;max-width:72ch}
-.book-text code{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13.5px;padding:1px 4px;border-radius:4px;background:#f1f1f1}
-.rule-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
-.dec{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;color:#737373}
-.lab{margin:20px 0 8px !important;font-size:12px !important;font-weight:600;color:#5f5f5f}
-.assume{margin:4px 0 16px;padding:12px 14px;max-width:72ch;border-radius:10px;background:#f3f3f3}
-.assume .lab{margin:0 0 4px !important}
-.sub{margin:8px 0 16px;padding:14px 16px;max-width:72ch;border:1px solid #d4d4d4;border-radius:10px}
-.sub .lab{margin:0 4px 0 0 !important}
-.book-nav{display:flex;gap:8px;margin-top:32px !important;padding-top:16px;border-top:1px solid #e6e6e6}
+.ri[aria-current="true"]{border-left-color:var(--green);background:var(--green-tint);font-weight:600}
+.ri-t{flex:1;min-width:0}
+.rid{flex:none;width:30px;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;font-weight:400;line-height:19px;color:var(--label)}
+.used{display:block;margin-top:2px;font-size:12px;font-weight:400;color:var(--label)}
+.book-text{flex:999 1 560px;min-width:0;max-width:760px}
+.book-text h2{margin:2px 0 0;font-family:'Source Serif 4',Georgia,serif;font-size:28px;font-weight:600;line-height:1.25}
+.book-text p{margin:0 0 12px;font-size:16px;line-height:1.6}
+.rule-id{margin:0 !important;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13px !important;color:var(--label)}
+.rule-meta{margin:6px 0 20px !important;font-size:14px !important;color:var(--ink2)}
+.col{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;color:var(--label)}
+.val{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:14px}
+.sub{margin:20px 0 0}
+.sub h3{margin:0 0 4px;font-size:16px;font-weight:650}
+.sub-st{margin-left:6px;font-size:13px;font-weight:400;color:var(--label)}
+.book-text .alert{margin:20px 0 6px}
+.book-text .alert p{font-size:15px;margin:0}
+.lab{margin:28px 0 8px;font-size:13px;font-weight:600;color:var(--label)}
+.sources{list-style:none;margin:0;padding:0}
+.sources li{padding:5px 0;font-size:15px;line-height:1.45}
+.sources a{font-weight:500}
+.record{margin:32px 0 0 !important;padding-top:14px;border-top:1px solid var(--line);font-size:13px !important;line-height:1.5;color:var(--label)}
+.book-nav{display:flex;justify-content:space-between;gap:16px;margin-top:20px !important}
+.book-nav a{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--ink2);text-decoration:none}
+.book-nav a:hover{color:var(--ink);text-decoration:underline}
+.book-nav .next{margin-left:auto;text-align:right}
 .plain{list-style:none;margin:0;padding:0;max-width:72ch}
-.plain li{padding:14px 0;border-bottom:1px solid #e6e6e6}
+.plain li{padding:14px 0;border-bottom:1px solid var(--line)}
 .plain h3{margin:0 0 4px;font-size:16px;font-weight:600}
 .plain p{margin:4px 0 0 !important;font-size:15px !important}
-.book-intro{max-width:90ch;margin:6px 0 0;font-size:15px;line-height:1.5}
 .filters{display:flex;flex-wrap:wrap;gap:6px}
 .filter{display:inline-flex;align-items:center;gap:4px;min-height:34px;padding:0 10px;border:1px solid #c4c4c4;border-radius:8px;font-size:13px;text-decoration:none}
-.filter.on{border-color:#1f1f1f;background:#1f1f1f;color:#ffffff}
-.filter.on .muted{color:#e6e6e6}
-.open-box{margin:4px 0 16px;padding:12px 14px;max-width:72ch;border:1.5px solid #1f1f1f;border-radius:10px}
-.open-box .lab{display:flex;align-items:center;gap:6px;margin:0 0 6px !important}
-.open-box p{font-size:15px !important}
-.used svg{vertical-align:-2px}
+.filter.on{border-color:var(--green);background:var(--green-tint);font-weight:600}
 .small{font-size:14px !important}
 .book-text.single{max-width:900px;margin-top:20px}
 .later{margin-top:40px !important}
-.answer-wrap{display:flex;flex-direction:column;gap:2px}
-.what{align-self:flex-end;font-size:13px}

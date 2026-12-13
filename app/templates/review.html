@@ -190,7 +190,7 @@
 <h2 id="facts-h" class="sr">What the model found</h2>
 <ol class="facts-list">
 {% for f in facts %}
-<li><span class="kind">{{ f.kind }}</span><div>{{ f.fact.reason }}{% if f.flag %}{{ alert(f.flag.title, f.flag.text, f.flag.todo) }}{% endif %}</div>
+<li><span class="kind">{{ f.kind }}</span><div>{{ f.fact.reason }}{% if f.flag %}{{ alert(f.flag.title, f.flag.text) }}{% endif %}</div>
 <a class="c-docid" href="/batches/{{ run.batch_code }}/documents/{{ f.fact.doc_code }}?page={{ f.fact.page_number }}" data-tip="Open {{ f.fact.doc_code }} at page {{ f.fact.page_number }}" data-tip-at="end">{{ f.fact.doc_code }} p. {{ f.fact.page_number }}</a></li>
 {% endfor %}
 </ol>

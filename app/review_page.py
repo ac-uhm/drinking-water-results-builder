@@ -7,7 +7,7 @@ in app/rules.py.
 
 import re
 from dataclasses import dataclass
-from datetime import timedelta, timezone
+from datetime import date, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 
@@ -269,6 +269,40 @@ CONTEXT_PDFS = {
 }
 
 
+# Readable names for the documents the rulebook cites (R-06): APC decided bare DOC IDs are hard to decode.
+CONTEXT_NAMES = {"DOC-0133": "Joint drinking water sampling plan", "DOC-0134": "Sampling plan addendum",
+                 "DOC-0146": "DOH guidance on amending the health advisory",
+                 "DOC-0147": "DOH JP-5 screening level memo"}
+TYPE_NAMES = {"lab_report": "Lab report", "lab_report_bundle": "Lab reports", "data_validation_report": "Validation report",
+              "data_review_report": "Data review report", "summary_report": "Data summary",
+              "results_crosstab": "Navy results table", "data_table": "DOH validated table",
+              "data_validation_checklist": "DOH validation checklist"}
+# Column names in the rulebook's text, said in plain words; the column name follows in small grey text.
+PLAIN_TERMS = {"method_actual": "method used"}
+
+
+def document_name(doc: str, kind: str, title: str) -> str:
+    """Such as "Validation report for SDG C22A016": the kind of document, and its batch when the title names one."""
+    if doc in CONTEXT_NAMES:
+        return CONTEXT_NAMES[doc]
+    sdg = re.search(r"SDG (\S+?)(?:,|$)", title)
+    name = TYPE_NAMES.get(kind, "Document")
+    return f"{name} for SDG {sdg.group(1)}" if sdg else name
+
+
+def plain_term(code: str) -> str:
+    """A column name such as sample_type as "sample type"; "" for anything that isn't a column name."""
+    if not re.fullmatch(r"[a-z]+(?:_[a-z]+)+", code):
+        return ""
+    return PLAIN_TERMS.get(code, code.replace("_", " "))
+
+
+def on_date(iso: str) -> str:
+    """2026-12-09 as "9 Dec 2026", as dates are written on screens."""
+    day = date.fromisoformat(iso)
+    return f"{day.day} {day:%b %Y}"
+
+
 def anchor(heading: str) -> str:
     """An id for a heading, such as "cant-tell" for "Can't tell", so Review can link to one answer's meaning."""
     return re.sub(r"[^a-z0-9]+", "-", heading.lower().replace("'", "")).strip("-")
@@ -300,6 +334,8 @@ def rulebook_context(conn: psycopg.Connection, selected: str, batch_code: str, i
                    | {e.doc_code for r in book.rules for s in r.subs for e in s.evidence})
     urls = {**CONTEXT_PDFS, **queries.document_urls(conn, cited)}
     in_batch = {d.doc_code for d in queries.batch_documents(conn, "C22A016")}
+    names = {doc: document_name(doc, kind, title) for doc, (kind, title) in queries.document_names(conn, cited).items()}
+    names.update({doc: name for doc, name in CONTEXT_NAMES.items() if doc not in names})
 
     def link(doc: str, page: int | None) -> str | None:
         if doc in in_batch:
@@ -318,12 +354,13 @@ def rulebook_context(conn: psycopg.Connection, selected: str, batch_code: str, i
         "filters": RULEBOOK_FILTERS, "filter": chosen_filter, "filter_counts": counts, "shown": shown,
         "open_for": lambda rule_id: book.items_for(OPEN, rule_id),
         "planned_for": lambda rule_id: book.items_for(PLANNED, rule_id),
-        "last_changed": book.last_changed,
+        "last_changed": book.last_changed, "on_date": on_date, "plain_term": plain_term,
+        "doc_name": lambda doc: names.get(doc, "Document"),
         "open_items": book.sections.get(OPEN, []), "planned": book.sections.get(PLANNED, []),
         "answer_items": book.sections.get(ANSWERS_SECTION, []), "anchor": anchor,
         "provisional": counts["provisional"],
-        "prev": book.rules[index - 1].rule_id if index > 0 else None,
-        "next": book.rules[index + 1].rule_id if 0 <= index < len(book.rules) - 1 else None,
+        "prev": book.rules[index - 1] if index > 0 else None,
+        "next": book.rules[index + 1] if 0 <= index < len(book.rules) - 1 else None,
         "back": (f"/review/{batch_code}?tab=items&item={item}", f"Back to {batch_code}, item {item}")
         if batch_code and item else ("/review", "Review"),
     }
