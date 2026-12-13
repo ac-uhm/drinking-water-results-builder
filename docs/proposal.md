@@ -146,9 +146,9 @@ Each item opens its source page with the relevant fields boxed in colour, and th
 
 **Three acceptance criteria (include at least one failure case):**
 
-1. Given the three public C22A016 reports, when the batch is prepared, then the draft shows source-linked results and the agent's facts, including the three trip blanks and the validator's `J` on both TOC results. *Test (to be written):* `tests/test_acceptance.py::test_c22a016_draft_shows_trip_blanks_and_toc_j`
-2. Given an approved C22A016 batch, when the app restarts and a user reopens and exports it, then the saved results and decisions are there and the CSV contains the approved rows with their source links. *Test (to be written):* `tests/test_acceptance.py::test_approved_batch_survives_restart_and_exports`
-3. **(Failure.)** Given a C22A016 draft with rule-read rows, when the model times out, then the app shows the timeout, the draft and its source links can be reopened, and its rows are left out of the export. *Test (to be written):* `tests/test_acceptance.py::test_timeout_keeps_draft_out_of_export`
+1. Given the three public C22A016 reports, when the batch is prepared, then the draft shows source-linked results and the agent's facts, including the three trip blanks and the validator's `J` on both TOC results. *Test:* [`tests/test_acceptance.py::test_c22a016_draft_shows_trip_blanks_and_toc_j`](../tests/test_acceptance.py)
+2. Given an approved C22A016 batch, when the app restarts and a user reopens and exports it, then the saved results and decisions are there and the CSV contains the approved rows with their source links. *Test:* [`tests/test_acceptance.py::test_approved_batch_survives_restart_and_exports`](../tests/test_acceptance.py)
+3. **(Failure.)** Given a C22A016 draft with rule-read rows, when the model times out, then the app shows the timeout, the draft and its source links can be reopened, and its rows are left out of the export. *Test:* [`tests/test_acceptance.py::test_timeout_keeps_draft_out_of_export`](../tests/test_acceptance.py)
 
 **Outside version one:**
 

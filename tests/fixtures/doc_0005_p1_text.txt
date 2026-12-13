@@ -1,0 +1,355 @@
+Summary of Chemistry Results
+Zone I1 Post Residential and Non-Residential Flushing Data
+Drinking Water Sampling, Joint Base Pearl Harbor - Hickam, Oahu, Hawaii
+Notes:
+ND = Not Detected
+ISP = Incident Specific Parameter
+EAL = DOH Environmental Action Level
+EPA MCL = EPA Maximum Contaminant Level
+All Results shown in Parts per Billion (ppb)
+§ - Exceeds Screening Level
+-- = No Information Available
+N (Normal) = Full compliance sample
+FD (Field Duplicate) = Extra sample taken for quality control
+N (Grab, Resample) = Additional follow-up sample
+Location ID:
+I1-BUTT1502
+I1-CONI1749
+I1-COWS1614
+I1-COWS1616
+I1-COWS1628
+I1-COWS1632
+Location Type:
+Residence
+Residence
+Residence
+Residence
+Residence
+Residence
+Address:
+1502 Buttonwood 
+Place
+1749 Conifer Place
+1614 Cowslip Lane
+1616 Cowslip Lane
+1628 Cowslip Lane
+1632 Cowslip Lane
+Field Sample ID:
+220113-I1-IT02
+220113-I1-JT07
+220114-I1-HT04
+220113-I1-FT03
+220115-I1-ET03
+220115-I1-ET04
+220113-I1-IT01
+220113-I1-JT03
+Sample Date:
+2022-01-13
+2022-01-13
+2022-01-14
+2022-01-13
+2022-01-15
+2022-01-15
+2022-01-13
+2022-01-13
+Sample Type:
+N (Normal)
+N (Normal)
+N (Normal)
+N (Normal)
+N (72 Hour Stagnation) N (72 Hour Stagnation)
+N (Normal)
+N (Normal)
+Method Group
+Analyte
+DOH Project 
+Screening 
+Level
+Basis of Project 
+Screening 
+Level
+General Chemistry (ppb)
+Total Organic Carbon
+2000
+ISP
+2280 §
+ND 
+2890 §
+ND 
+1530 
+ND 
+1880 
+ND 
+Hydrocarbons (ppb)
+Petroleum Hydrocarbons (as Diesel)
+--
+--
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+Petroleum Hydrocarbons (as Gasoline)
+--
+--
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+Petroleum Hydrocarbons (as Motor Oil)
+--
+--
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+Petroleum Hydrocarbons, Total
+211
+ISP
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+Metals (ppb)
+Antimony
+6
+MCL
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+Arsenic
+10
+MCL
+ND 
+ND 
+0.510 
+ND 
+ND 
+ND 
+ND 
+ND 
+Barium
+2000
+MCL
+2.80 
+2.80 
+3.00 
+2.90 
+3.20 
+3.30 
+2.80 
+2.90 
+Beryllium
+4
+MCL
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+Cadmium
+5
+MCL
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+Chromium
+100
+MCL
+1.80 
+1.80 
+2.10 
+1.70 
+1.90 
+2.20 
+1.80 
+1.70 
+Copper
+1300
+MCL
+5.40 
+5.40 
+8.00 
+4.80 
+6.80 
+7.50 
+6.30 
+3.60 
+Lead
+15
+MCL
+0.580 
+0.210 
+2.50 
+0.180 
+0.430 
+0.260 
+0.370 
+0.230 
+Mercury
+2
+MCL
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+Selenium
+50
+MCL
+ND 
+ND 
+ND 
+1.70 
+0.310 
+ND 
+ND 
+ND 
+Thallium
+2
+MCL
+ND 
+ND 
+0.0710 
+ND 
+ND 
+ND 
+ND 
+ND 
+Synthetic Organic Compounds (ppb)
+1-Methylnaphthalene
+10
+EAL
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+2-Methylnaphthalene
+10
+EAL
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+Benzo(a)pyrene
+0.2
+MCL
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+Bis(2-ethylhexyl)phthalate
+6
+MCL
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+Hexachlorobenzene
+--
+--
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+Hexachlorocyclopentadiene
+--
+--
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+Naphthalene
+17
+EAL
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+Volatile Organic Compounds (ppb)
+1,1,1-Trichloroethane
+--
+--
+ND 
+--
+ND 
+ND 
+ND 
+ND 
+ND 
+--
+1,1,2-Trichloroethane
+5
+MCL
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+JBPHH.ChemCrossTab_ERResultsSummary 
+March 7, 2022
+Page 1 of 11
+Drinking Water Samples Collected During Emergency Response in January to March 2022 from Locations in Zone I1
+
