@@ -8,7 +8,7 @@ import pytest
 from dotenv import load_dotenv
 from psycopg.errors import CheckViolation
 
-from app.accounts import ACCOUNTS, PRACTICE, ask_twice, create_accounts
+from app.accounts import PRACTICE, ask_account, ask_twice, create_accounts
 from app.passwords import verify_password
 
 load_dotenv()
@@ -54,40 +54,43 @@ def test_a_run_cannot_be_a_practice_of_itself_or_be_approved_as_a_practice(conn:
                                   "FROM batches b, runs r, users u LIMIT 1")
 
 
-# ---------- Accounts (D-119, D-120) ----------
+# ---------- Accounts (D-119, D-120, D-127) ----------
 
 def typing(*answers: str) -> Callable[[str], str]:
-    """A stand-in for getpass that types the given answers in order, so no test ever prompts."""
+    """A stand-in for input and getpass that types the given answers in order, so no test ever prompts."""
     remaining = iter(answers)
     return lambda prompt: next(remaining)
 
 
-def test_the_accounts_are_saved_with_hashes_and_the_practice_reviewer_with_none(conn: psycopg.Connection) -> None:
-    names = create_accounts(conn, typing("maintainer password 1", "maintainer password 1",
-                                         "reviewer password 22", "reviewer password 22",
-                                         "reviewer password 333", "reviewer password 333"))
-    assert names == [name for name, _ in ACCOUNTS] + [PRACTICE[0]]
+def test_accounts_are_saved_by_initials_with_hashes_and_the_practice_reviewer_with_none(
+        conn: psycopg.Connection) -> None:
+    names = create_accounts(conn, typing("tsa", "maintainer", "tsb", "reviewer", ""),
+                            typing("maintainer password 1", "maintainer password 1",
+                                   "reviewer password 22", "reviewer password 22"))
+    assert names == ["tsa", "tsb", PRACTICE]
     saved = {name: (role, hash_) for name, role, hash_ in conn.execute(
         "SELECT name, role, password_hash FROM users WHERE name = ANY(%s)", (names,)).fetchall()}
-    assert [saved[name][0] for name in ("A. Ceria", "E. Clarke", "A. Kagawa-Viviani")] == [
-        "maintainer", "reviewer", "reviewer"]
-    assert saved["Practice reviewer"] == ("practice", None)
-    assert verify_password("maintainer password 1", saved["A. Ceria"][1])
-    assert verify_password("reviewer password 22", saved["E. Clarke"][1])
-    assert verify_password("reviewer password 333", saved["A. Kagawa-Viviani"][1])
-    assert not verify_password("reviewer password 22", saved["A. Ceria"][1])
+    assert (saved["tsa"][0], saved["tsb"][0]) == ("maintainer", "reviewer")
+    assert saved[PRACTICE] == ("practice", None)
+    assert verify_password("maintainer password 1", saved["tsa"][1])
+    assert verify_password("reviewer password 22", saved["tsb"][1])
+    assert not verify_password("reviewer password 22", saved["tsa"][1])
     assert "password" not in str(saved)
 
 
 def test_running_it_again_changes_a_password_and_adds_no_second_account(conn: psycopg.Connection) -> None:
-    others = ("second password 2", "second password 2", "third password 33", "third password 33")
-    create_accounts(conn, typing("first password 1", "first password 1", *others))
-    create_accounts(conn, typing("new password 123", "new password 123", *others))
-    rows = conn.execute("SELECT password_hash FROM users WHERE name = 'A. Ceria'").fetchall()
+    create_accounts(conn, typing("tsa", "reviewer", ""), typing("first password 1", "first password 1"))
+    create_accounts(conn, typing("TSA", "reviewer", ""), typing("new password 123", "new password 123"))
+    rows = conn.execute("SELECT password_hash FROM users WHERE name = 'tsa'").fetchall()
     assert len(rows) == 1 and verify_password("new password 123", rows[0][0])
-    assert conn.execute("SELECT count(*) FROM users WHERE name = 'Practice reviewer'").fetchone() == (1,)
+    assert conn.execute("SELECT count(*) FROM users WHERE name = %s", (PRACTICE,)).fetchone() == (1,)
+
+
+def test_a_username_must_be_initials_and_the_role_one_of_two(capsys: pytest.CaptureFixture[str]) -> None:
+    assert ask_account(typing("J. Doe", "a1", "apc", "admin", "Reviewer")) == ("apc", "reviewer")
+    assert ask_account(typing("")) is None
 
 
 def test_a_short_password_or_two_that_differ_are_asked_for_again() -> None:
     answers = typing("short", "a long enough one", "a different one!!", "a long enough one", "a long enough one")
-    assert ask_twice("A. Ceria", answers) == "a long enough one"
+    assert ask_twice("apc", answers) == "a long enough one"

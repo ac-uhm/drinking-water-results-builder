@@ -1,0 +1,305 @@
+"""Assembles the queue, Review and rulebook pages, and saves what a reviewer or the maintainer submits.
+
+No FastAPI here: the routes in app/main.py pass in the connection, the signed-in user and the form, and render or
+redirect with what these return. Whether an answer, a note or an approval may be saved is decided only by the rules
+in app/rules.py.
+"""
+
+import re
+from dataclasses import dataclass
+from datetime import timedelta, timezone
+from functools import lru_cache
+from pathlib import Path
+
+import psycopg
+
+from app import rulebook as rulebook_file
+from app.batch_rows import READ_COPY
+from app.review_view import (
+    ANSWERS,
+    FACT_KINDS,
+    NOTE_LABEL,
+    RULES_APPLIED_BY_CODE,
+    ItemView,
+    build_items,
+    fix_text,
+    step_views,
+)
+from app.rulebook import Rulebook
+from app.rules import (
+    answer_problem,
+    approval_blockers,
+    context_problem,
+    needs_context,
+    read_as,
+)
+from db import queries
+from db.queries import RunInfo, User
+
+ANSWER_KEYS = {key: choice for choice, key, _, _ in ANSWERS}
+HAWAII = timezone(timedelta(hours=-10), "HST")  # dates on screen are Hawaii dates; Hawaii has no daylight time
+REVIEW_TABS = [("run", "How the model read this batch"), ("items", "Review items"), ("facts", "What the model found"),
+               ("rows", "Rows read")]
+
+
+@lru_cache(maxsize=4)
+def _cached_rulebook(path: str, mtime: float) -> Rulebook:
+    return rulebook_file.load(Path(path))
+
+
+def current_rulebook(path: Path = rulebook_file.RULEBOOK) -> Rulebook:
+    """docs/rulebook.md, read again whenever the file changes."""
+    return _cached_rulebook(str(path), path.stat().st_mtime)
+
+
+# ---------- The queue ----------
+
+def batch_summary(rows: list[queries.RunRow]) -> dict[str, object]:
+    samples = sorted({r.sample_code for r in rows})
+    groups = ["VOC"] if any(r.analyte != "Total Organic Carbon" for r in rows) else []
+    groups += ["TOC"] if any(r.analyte == "Total Organic Carbon" for r in rows) else []
+    return {"samples": len(samples), "groups": groups, "rows": len(rows)}
+
+
+def queue_context(conn: psycopg.Connection, user: User, tab: str, practice_run_id: int | None = None
+                  ) -> dict[str, object]:
+    """The practice reviewer sees their own practice copy, from their sign-in cookie, never another tester's."""
+    entries = (queries.practice_queue(conn, practice_run_id) if user.role == "practice"
+               else queries.review_queue(conn))
+    waiting = [e for e in entries if e.status in ("draft", "practice", "practice_finished")]
+    approved = [e for e in entries if e.status == "approved"]
+    shown = approved if tab == "approved" else waiting
+    return {
+        "tab": "approved" if tab == "approved" else "waiting",
+        "waiting_count": len(waiting), "approved_count": len(approved),
+        "entries": [{"entry": e, "summary": batch_summary(queries.run_rows(conn, e.run_id)),
+                     "status": queue_status(e.status, e.items, e.answered, e.cant_tell)} for e in shown],
+        "context_count": queries.waiting_for_context(conn) if user.role == "maintainer" else 0,
+        "rule_count": len(current_rulebook().rules),
+    }
+
+
+def queue_status(status: str, items: int, answered: int, cant_tell: int) -> str:
+    if status == "approved":
+        return "Approved, answers locked"
+    if status == "practice_finished":
+        return "Practice finished"
+    if cant_tell:
+        return f"{cant_tell} Can't tell, waiting for context" if cant_tell > 1 else "1 Can't tell, waiting for context"
+    return "Ready for review" if answered == 0 else f"{answered} of {items} answered"
+
+
+# ---------- One batch's Review ----------
+
+@dataclass(frozen=True)
+class Request:
+    """What the reviewer asked to see: the tab, the item (from 1), the answer being given and the evidence page."""
+
+    tab: str = ""
+    item: int = 0
+    answer: str = ""
+    page: int = 0
+    confirm: bool = False
+    done: bool = False
+    error: str = ""
+
+
+def _items(conn: psycopg.Connection, run: RunInfo) -> tuple[list[ItemView], list[queries.RunFact],
+                                                             list[queries.RunRow]]:
+    items = queries.run_items(conn, run.run_id)
+    facts = queries.run_facts(conn, run.run_id)
+    rows = queries.run_rows(conn, run.run_id)
+    documents = queries.batch_documents(conn, run.batch_code)
+    roles = {d.doc_code: d.role for d in documents}
+    urls = {d.doc_code: d.url for d in documents}
+
+    def load_page(doc: str, number: int) -> queries.StoredPage | None:
+        return queries.document_page(conn, doc, number)
+
+    views = build_items(run.batch_code, items, facts, rows, queries.item_result_ids(conn, run.run_id),
+                        queries.context_notes(conn, run.run_id), current_rulebook(), roles, urls, load_page)
+    return views, facts, rows
+
+
+def _can_answer(user: User, run: RunInfo) -> bool:
+    return run.status == "draft" and ((user.role == "reviewer" and run.practice_of_run_id is None)
+                                      or (user.role == "practice" and run.practice_of_run_id is not None))
+
+
+def review_context(conn: psycopg.Connection, run: RunInfo, user: User, ask: Request) -> dict[str, object]:
+    views, facts, rows = _items(conn, run)
+    answered = sum(1 for v in views if v.state.latest is not None)
+    practice = run.practice_of_run_id is not None
+    blockers = approval_blockers(run.status, practice, [v.state for v in views])
+    finished = bool(views) and answered == len(views)
+    tab = ask.tab if ask.tab in dict(REVIEW_TABS) else "run"
+    current = views[min(max(ask.item, 1), len(views)) - 1] if views else None
+    steps_recorded = [(s.tool_name, s.summary, s.doc_code, s.page_number) for s in queries.run_steps(conn, run.run_id)]
+    used = sorted({v.rule_id for v in views if v.rule_id} | set(RULES_APPLIED_BY_CODE), key=lambda r: int(r[1:]))
+    source = queries.run_info(conn, run.source_run_id)
+    requests = conn.execute("SELECT requests FROM runs WHERE id = %s", (run.source_run_id,)).fetchone()
+    can_answer = _can_answer(user, run)
+    answer_key = ask.answer if ask.answer in NOTE_LABEL and can_answer else ""
+    return {
+        "run": run, "user": user, "practice": practice, "tab": tab, "tabs": REVIEW_TABS,
+        "items": views, "current": current, "answered": answered, "total": len(views),
+        "progress": round(answered / len(views) * 100) if views else 0,
+        "can_answer": can_answer, "answers": ANSWERS, "answer_key": answer_key, "anchor": anchor,
+        "note_label": NOTE_LABEL.get(answer_key, ""),
+        "can_add_context": bool(current) and user.role == "maintainer" and current is not None
+        and context_problem(run.status, user.role, "x", current.state) is None,
+        "can_approve": not blockers and user.role == "reviewer",
+        "practice_finished": practice and finished,
+        "blockers": blockers,
+        "confirm": ask.confirm and ((not blockers and user.role == "reviewer") or (practice and finished)),
+        "done": ask.done,
+        "error": ask.error,
+        "page_index": min(max(ask.page, 0), len(current.evidence) - 1) if current and current.evidence else 0,
+        "facts": [{"kind": FACT_KINDS.get(f.kind, f.kind), "fact": f} for f in facts],
+        "context_facts": [f for f in facts if f.kind == "recommendation"],
+        "rows": [{"row": r, "read_as": read_as(r.value_printed or "", r.unit, r.lab_qualifier or "")} for r in rows],
+        "steps": step_views(rows, steps_recorded, len(facts), len(views), int(requests[0]) if requests else 0, used),
+        "started_at": (source.started_at if source else run.started_at).astimezone(HAWAII),
+        "cost": queries.run_cost_line(conn, run.run_id),
+        "documents": [d for d in queries.batch_documents(conn, run.batch_code)
+                      if d.role != "lab_report" or READ_COPY.get(run.batch_code, d.doc_code) == d.doc_code],
+    }
+
+
+def submit_answer(conn: psycopg.Connection, run: RunInfo, user: User, n: int, key: str, note: str,
+                  submitted_rows: list[str]) -> tuple[str | None, int]:
+    """Save one answer. Returns the problem that stopped it (or None) and the item to show next."""
+    views, _, _ = _items(conn, run)
+    if not 1 <= n <= len(views):
+        return "There is no such item.", 1
+    view = views[n - 1]
+    choice = ANSWER_KEYS.get(key, key)
+    corrected = fix_text(view.rows, submitted_rows) if choice == "correct" else None
+    problem = answer_problem(run.status, run.practice_of_run_id is not None, user.role, choice, corrected,
+                             note, view.state)
+    if problem:
+        return problem, n
+    queries.save_answer(conn, view.item_id, user.user_id, choice, corrected or None, note.strip() or None)
+    later = [v.n for v in views if v.state.latest is None and v.n != n]
+    return None, (min([m for m in later if m > n], default=min(later, default=n)))
+
+
+def page_refs(typed: str) -> list[str]:
+    """Pages typed as "DOC-0077 p. 3; DOC-0041 p. 2", as DOC-0077:3 and DOC-0041:2."""
+    return [f"{doc}:{page}" for doc, page in re.findall(r"(DOC-\d{4})\s*p+\.?\s*(\d+)", typed)]
+
+
+def submit_context(conn: psycopg.Connection, run: RunInfo, user: User, n: int, note: str, cited: list[str],
+                   typed_pages: str) -> str | None:
+    """Save the maintainer's context on a Can't tell item, with the pages it cites (D-055)."""
+    views, _, _ = _items(conn, run)
+    if not 1 <= n <= len(views):
+        return "There is no such item."
+    view = views[n - 1]
+    problem = context_problem(run.status, user.role, note, view.state)
+    if problem:
+        return problem
+    allowed = {d.doc_code for d in queries.batch_documents(conn, run.batch_code)}
+    refs = [ref for ref in cited if ref] + page_refs(typed_pages)
+    page_ids = []
+    for ref in refs:
+        doc, _, page = ref.partition(":")
+        found = queries.page_id(conn, doc, int(page)) if doc in allowed and page.isdigit() else None
+        if found is None:
+            return f"{ref.replace(':', ' p. ')} is not a page of this batch's documents."
+        page_ids.append(found)
+    queries.save_context(conn, view.item_id, user.user_id, note.strip(), page_ids)
+    return None
+
+
+def submit_approval(conn: psycopg.Connection, run: RunInfo, user: User) -> str | None:
+    views, _, _ = _items(conn, run)
+    if user.role != "reviewer":
+        return "Only a reviewer approves a batch."
+    blockers = approval_blockers(run.status, run.practice_of_run_id is not None, [v.state for v in views])
+    if blockers:
+        return " ".join(blockers)
+    queries.approve_run(conn, run.run_id, user.user_id)
+    return None
+
+
+def waiting_items(views: list[ItemView]) -> list[int]:
+    return [v.n for v in views if needs_context(v.state)]
+
+
+# ---------- The rulebook ----------
+
+RULEBOOK_TABS = [("rules", "Rules"), ("open", "Open questions"), ("answers", "How answers work"),
+                 ("changes", "Changes and plans")]
+RULEBOOK_FILTERS = [("all", "All"), ("approved", "Approved"), ("provisional", "Provisional"), ("open", "Open question")]
+OPEN = "Open with the reviewer"
+PLANNED = "Planned, not in the pilot"
+ANSWERS_SECTION = "How answers work"
+# Public PDFs of documents the rulebook cites that aren't in the app's catalog: sampling plans and DOH guidance,
+# not lab batches. The links are the ones the canvas frame uses.
+CONTEXT_PDFS = {
+    "DOC-0133": "https://www.cpf.navy.mil/Portals/52/Joint-Drinking-Water-Sampling-Plan-FINAL.pdf",
+    "DOC-0134": "https://www.cpf.navy.mil/Portals/52/Downloads/JBPHH-Water-Updates/Drinking%20Water%20Sampling%20Plan%20Addendum_V6_010422_Final2.pdf",
+    "DOC-0146": "https://health.hawaii.gov/about/files/2022/02/DOHGuidanceOnApproachToAmendPublicHealthAdvisory.20220212-part-1-signed.pdf",
+    "DOC-0147": "https://health.hawaii.gov/about/files/2022/02/JP-5-DW-Screening-Level-Technical-Memo-02.12.22.pdf",
+}
+
+
+def anchor(heading: str) -> str:
+    """An id for a heading, such as "cant-tell" for "Can't tell", so Review can link to one answer's meaning."""
+    return re.sub(r"[^a-z0-9]+", "-", heading.lower().replace("'", "")).strip("-")
+
+
+def _rule_filter(book: Rulebook, chosen: str) -> list[rulebook_file.Rule]:
+    if chosen == "approved":
+        return [r for r in book.rules if r.status == "approved"]
+    if chosen == "provisional":
+        return [r for r in book.rules if r.status != "approved"]
+    if chosen == "open":
+        return [r for r in book.rules if book.items_for(OPEN, r.rule_id)]
+    return list(book.rules)
+
+
+def rulebook_context(conn: psycopg.Connection, selected: str, batch_code: str, item: int, tab: str = "rules",
+                     rule_filter: str = "all") -> dict[str, object]:
+    """The canvas board V1Rulebook: tabs for the rules, the open questions, how answers work, and changes and plans.
+    Everything on it comes from docs/rulebook.md, including which rules each open question affects."""
+    book = current_rulebook()
+    run = queries.review_run(conn, "C22A016")
+    used: dict[str, list[tuple[int, str]]] = {rule: [] for rule in RULES_APPLIED_BY_CODE}
+    if run:
+        views, _, _ = _items(conn, run)
+        for view in views:
+            if view.rule_id:
+                used.setdefault(view.rule_id, []).append((view.n, view.label))
+    cited = sorted({e.doc_code for r in book.rules for e in r.evidence}
+                   | {e.doc_code for r in book.rules for s in r.subs for e in s.evidence})
+    urls = {**CONTEXT_PDFS, **queries.document_urls(conn, cited)}
+    in_batch = {d.doc_code for d in queries.batch_documents(conn, "C22A016")}
+
+    def link(doc: str, page: int | None) -> str | None:
+        if doc in in_batch:
+            return f"/batches/C22A016/documents/{doc}" + (f"?page={page}" if page else "")
+        return f"{urls[doc]}" + (f"#page={page}" if page else "") if doc in urls else None
+
+    chosen_filter = rule_filter if rule_filter in dict(RULEBOOK_FILTERS) else "all"
+    shown = _rule_filter(book, chosen_filter)
+    rule = book.rule(selected) or (shown[0] if shown else None)
+    index = book.rules.index(rule) if rule else -1
+    counts = {key: len(_rule_filter(book, key)) for key, _ in RULEBOOK_FILTERS}
+    tab_counts = {"rules": len(book.rules), "open": len(book.sections.get(OPEN, [])), "answers": 0, "changes": 0}
+    return {
+        "book": book, "rule": rule, "link": link, "used": used,
+        "tab": tab if tab in dict(RULEBOOK_TABS) else "rules", "tabs": RULEBOOK_TABS, "tab_counts": tab_counts,
+        "filters": RULEBOOK_FILTERS, "filter": chosen_filter, "filter_counts": counts, "shown": shown,
+        "open_for": lambda rule_id: book.items_for(OPEN, rule_id),
+        "planned_for": lambda rule_id: book.items_for(PLANNED, rule_id),
+        "last_changed": book.last_changed,
+        "open_items": book.sections.get(OPEN, []), "planned": book.sections.get(PLANNED, []),
+        "answer_items": book.sections.get(ANSWERS_SECTION, []), "anchor": anchor,
+        "provisional": counts["provisional"],
+        "prev": book.rules[index - 1].rule_id if index > 0 else None,
+        "next": book.rules[index + 1].rule_id if 0 <= index < len(book.rules) - 1 else None,
+        "back": (f"/review/{batch_code}?tab=items&item={item}", f"Back to {batch_code}, item {item}")
+        if batch_code and item else ("/review", "Review"),
+    }

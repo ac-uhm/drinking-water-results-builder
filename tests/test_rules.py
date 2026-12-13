@@ -143,6 +143,11 @@ def test_fix_the_value_needs_the_corrected_value_and_a_note() -> None:
         assert answer_problem("draft", False, "reviewer", "correct", value, note, UNANSWERED) is not None
 
 
+def test_cant_tell_needs_a_note_saying_what_is_missing() -> None:
+    assert answer_problem("draft", False, "reviewer", "cant_tell", None, " ", UNANSWERED) is not None
+    assert answer_problem("draft", False, "reviewer", "cant_tell", None, "Which page lists JT02?", UNANSWERED) is None
+
+
 def test_an_unknown_answer_is_refused() -> None:
     assert answer_problem("draft", False, "reviewer", "approve", None, None, UNANSWERED) is not None
 
@@ -154,6 +159,7 @@ def test_a_cant_tell_item_takes_no_new_answer_until_the_maintainer_adds_context(
     assert not needs_context(answered("confirm"))
     assert answer_problem("draft", False, "reviewer", "confirm", None, None, answered("cant_tell")) is not None
     assert answer_problem("draft", False, "reviewer", "confirm", None, None, answered("cant_tell", 5)) is None
+    assert answer_problem("draft", False, "reviewer", "cant_tell", None, "Still unsure", answered("cant_tell", 5)) is None
 
 
 def test_only_the_reviewer_answers_and_the_practice_reviewer_only_practises() -> None:

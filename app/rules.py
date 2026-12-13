@@ -79,7 +79,7 @@ ITEM_TITLES = {
     "method_used": "The method the reports say was used",
     "qualifier": "Validator qualifiers the reports apply",
 }
-# Five spot checks per batch, at least one per results layout, until E. Clarke answers round 3 (D-076).
+# Five spot checks per batch, at least one per results layout, until the reviewer answers round 3 (D-076).
 SPOT_CHECK_COUNT = 5
 
 
@@ -153,7 +153,8 @@ def needs_context(state: ItemState) -> bool:
 def answer_problem(run_status: str, run_is_practice: bool, user_role: str, choice: str,
                    corrected_value: str | None, note: str | None, state: ItemState) -> str | None:
     """Why an answer can't be saved, or None if it can. Answers lock once the run is approved (D-052); "Fix the
-    value" needs a corrected value and a note (D-050); a Can't tell item takes no new answer until the maintainer
+    value" needs a corrected value and a note (D-050), and "Can't tell" a note saying what is missing, so the maintainer
+    knows what context to add (the canvas V1Review board); a Can't tell item takes no new answer until the maintainer
     has added context (D-055); the practice reviewer answers practice runs only, and only the reviewer or the
     practice reviewer answers at all (D-075, D-120)."""
     if user_role not in ("reviewer", "practice"):
@@ -168,6 +169,8 @@ def answer_problem(run_status: str, run_is_practice: bool, user_role: str, choic
         return f"{choice!r} is not an answer."
     if choice == "correct" and (_blank(corrected_value) or _blank(note)):
         return "Fixing a value needs the corrected value and a note."
+    if choice == "cant_tell" and _blank(note):
+        return "Say what you would need to decide."
     if needs_context(state):
         return "This item is waiting for the maintainer's context before it can be answered again."
     return None

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{# The canvas board V1ReviewQueue. #}
+{% block title %}Review{% endblock %}
+{% block body %}
+<main class="page tnum">
+<div class="page-head">
+<h1>Review</h1>
+<a href="/rulebook" class="rulebook-go"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"></path></svg>Rulebook <span class="muted">{{ rule_count }} rules</span></a>
+</div>
+{% if context_count %}<p class="notice" role="status">{{ context_count }} Can't tell {{ 'answer is' if context_count == 1 else 'answers are' }} waiting for your context.</p>{% endif %}
+<nav class="tabs" aria-label="Queue">
+<a href="/review" class="tab{% if tab == 'waiting' %} on{% endif %}"{% if tab == 'waiting' %} aria-current="page"{% endif %}>Waiting <span class="muted">{{ waiting_count }}</span></a>
+<a href="/review?tab=approved" class="tab{% if tab == 'approved' %} on{% endif %}"{% if tab == 'approved' %} aria-current="page"{% endif %}>Approved <span class="muted">{{ approved_count }}</span></a>
+<span class="tab off" aria-disabled="true" data-tip="Not used in v1">Questions from researchers</span>
+</nav>
+{% if entries %}
+<ul class="queue">
+{% for e in entries %}
+<li><a href="/review/{{ e.entry.batch_code }}" class="queue-item">
+<span><strong class="queue-lab">{{ e.entry.lab or 'Lab not yet confirmed' }}</strong>
+<span class="facts-line"><span class="c-docid">{{ e.entry.batch_code }}</span>{% if user.role == 'practice' %}<span class="chip-practice">Practice copy</span>{% endif %}</span></span>
+<span class="facts-col"><span>{{ e.summary.groups | join(' and ') }}</span><span>{{ e.summary.samples }} samples</span><span>{{ e.summary.rows }} rows</span></span>
+<span class="queue-state"><strong>{{ e.entry.items }} items</strong><span>{{ e.entry.answered }} answered</span><span>{{ e.status }}</span></span>
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+</a></li>
+{% endfor %}
+</ul>
+{% else %}
+<p class="empty">{% if tab == 'approved' %}No batch is approved yet.{% else %}No batch is waiting for review.{% endif %}</p>
+{% endif %}
+<p class="foot-note">A batch is approved by a reviewer, never by the maintainer who prepared it.</p>
+</main>
+{% endblock %}
