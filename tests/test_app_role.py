@@ -19,6 +19,7 @@ TABLES = [
     "users", "documents", "pages", "passages", "batches", "batch_documents", "locations", "samples",
     "analytes", "analyte_aliases", "qualifier_definitions", "screening_levels",
     "runs", "results", "run_steps", "facts", "review_items", "decisions", "page_images",
+    "review_item_facts", "context_notes", "context_note_pages",
 ]
 
 
@@ -71,6 +72,27 @@ def test_the_role_can_start_a_run_record_a_step_and_its_usage(conn: psycopg.Conn
                  (run,))
 
 
+def test_the_role_can_answer_an_item_twice_link_its_facts_and_add_a_context_note(conn: psycopg.Connection) -> None:
+    batch, page, user = first_id(conn, "batches"), first_id(conn, "pages"), first_id(conn, "users")
+    run = conn.execute("INSERT INTO runs (batch_id, model) VALUES (%s, 'test model') RETURNING id", (batch,)).fetchone()
+    assert run is not None
+    conn.execute("INSERT INTO runs (batch_id, model, practice_of_run_id) VALUES (%s, 'test model', %s)",
+                 (batch, run[0]))
+    fact = conn.execute("INSERT INTO facts (run_id, page_id, kind, reason) VALUES (%s, %s, 'coverage', 'Test') "
+                        "RETURNING id", (run[0], page)).fetchone()
+    item = conn.execute("INSERT INTO review_items (run_id, kind, page_id, description) "
+                        "VALUES (%s, 'fact', %s, 'Test') RETURNING id", (run[0], page)).fetchone()
+    assert fact is not None and item is not None
+    conn.execute("INSERT INTO review_item_facts (review_item_id, fact_id) VALUES (%s, %s)", (item[0], fact[0]))
+    for choice in ("cant_tell", "confirm"):
+        conn.execute("INSERT INTO decisions (review_item_id, decided_by, choice) VALUES (%s, %s, %s)",
+                     (item[0], user, choice))
+    note = conn.execute("INSERT INTO context_notes (review_item_id, written_by, note) VALUES (%s, %s, 'Test') "
+                        "RETURNING id", (item[0], user)).fetchone()
+    assert note is not None
+    conn.execute("INSERT INTO context_note_pages (context_note_id, page_id) VALUES (%s, %s)", (note[0], page))
+
+
 @pytest.mark.parametrize("statement", [
     "INSERT INTO documents (doc_code, title, url) VALUES ('DOC-9999', 'Test', 'https://example.org')",
     "INSERT INTO samples (sample_code, sample_type, location_status) VALUES ('TEST', 'trip_blank', 'other')",
@@ -81,11 +103,18 @@ def test_the_role_can_start_a_run_record_a_step_and_its_usage(conn: psycopg.Conn
     ("INSERT INTO page_images (page_id, kind, media_type, width, height, data) "
      "SELECT min(id), 'page', 'image/jpeg', 1, 1, '\\x00' FROM pages"),
     "DELETE FROM page_images",
+    "INSERT INTO users (name, role) VALUES ('Intruder', 'reviewer')",
+    "UPDATE users SET password_hash = 'x'",
+    "DELETE FROM decisions",
+    "UPDATE context_notes SET note = 'changed'",
+    "DELETE FROM context_notes",
+    "DELETE FROM review_item_facts",
     "DELETE FROM runs",
     "DROP TABLE runs",
     "CREATE TABLE test_table (id integer)",
 ], ids=["add a document", "add a sample", "change a run's model", "change a decision",
         "change a page's words", "change a document's hash", "add a page image", "delete a page image",
-        "delete a run", "drop a table", "create a table"])
+        "add an account", "change a password hash", "delete an answer", "change a context note",
+        "delete a context note", "delete a fact link", "delete a run", "drop a table", "create a table"])
 def test_the_role_is_refused(conn: psycopg.Connection, statement: str) -> None:
     assert refused(conn, statement)

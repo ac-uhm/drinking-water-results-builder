@@ -69,3 +69,7 @@ TOC_J = [
      "evidence_id": "DOC-0077:p2"}
     for sample, value in (("220113-I1-IT01", "1.88"), ("220113-I1-IT02", "2.28"))
 ]
+METHOD_USED = [
+    {"kind": "method_used", "analyte": "Total Organic Carbon", "method": "HACH 10267",
+     "reason": "The TOC was run by HACH 10267, with a floor of 1.5 mg/L.", "evidence_id": "DOC-0041:p2"},
+]

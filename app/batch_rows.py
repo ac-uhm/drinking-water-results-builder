@@ -28,6 +28,7 @@ DECIDED_LIMITS: dict[tuple[str, str], tuple[Decimal | None, Decimal | None]] = {
 class BatchRow:
     page_id: int
     page_number: int
+    layout: str  # the results page's layout: "organic" (the VOC pages) or "inorganic" (the TOC pages)
     row: ResultRow
     mdl: Decimal | None
     mrl: Decimal | None
@@ -62,16 +63,17 @@ def read_batch_rows(conn: psycopg.Connection, batch_code: str) -> list[BatchRow]
     stored = conn.execute(
         "SELECT p.id, p.page_number, p.words FROM pages p JOIN documents d ON d.id = p.document_id "
         "WHERE d.doc_code = %s AND p.words IS NOT NULL ORDER BY p.page_number", (doc_code,)).fetchall()
-    found: list[tuple[int, int, ResultRow]] = []
+    found: list[tuple[int, int, str, ResultRow]] = []
     printed: dict[tuple[str, str], LimitRow] = {}
     for page_id, number, words in stored:
         page = as_words(words)
         kind = page_kind(page)
         try:
             if kind in ("organic", "inorganic"):
-                found.extend((int(page_id), int(number), row) for row in read_results(page))
+                found.extend((int(page_id), int(number), kind, row) for row in read_results(page))
             elif kind == "limits":
                 printed.update({(limit.method_printed, limit.analyte_printed): limit for limit in read_limits(page)})
         except LayoutError:
             continue
-    return [BatchRow(page_id, number, row, *limits_for(batch_code, row, printed)) for page_id, number, row in found]
+    return [BatchRow(page_id, number, layout, row, *limits_for(batch_code, row, printed))
+            for page_id, number, layout, row in found]

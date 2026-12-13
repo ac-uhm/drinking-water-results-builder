@@ -152,10 +152,13 @@ def load_run(conn: psycopg.Connection, ids: dict[str, int]) -> None:
          ("A method blank was not prepped and analyzed with the batch for TOC samples, results were flagged J "
          "(reason code L).")))
     confirmed = insert_id(
-        conn, "INSERT INTO review_items (run_id, kind, fact_id, page_id, description) VALUES (%s, %s, %s, %s, %s) RETURNING id",
-        (run, "fact", trip_fact, ids["DOC-0077 p3"], "220113-I1-HT01 is a trip blank"))
-    conn.execute("INSERT INTO review_items (run_id, kind, fact_id, page_id, description) VALUES (%s, %s, %s, %s, %s)",
-                 (run, "fact", toc_fact, ids["DOC-0077 p2"], "Validator's J on Total Organic Carbon in 220113-I1-IT01"))
+        conn, "INSERT INTO review_items (run_id, kind, page_id, description) VALUES (%s, %s, %s, %s) RETURNING id",
+        (run, "fact", ids["DOC-0077 p3"], "220113-I1-HT01 is a trip blank"))
+    toc_item = insert_id(
+        conn, "INSERT INTO review_items (run_id, kind, page_id, description) VALUES (%s, %s, %s, %s) RETURNING id",
+        (run, "fact", ids["DOC-0077 p2"], "Validator's J on Total Organic Carbon in 220113-I1-IT01"))
+    for item, fact in [(confirmed, trip_fact), (toc_item, toc_fact)]:
+        conn.execute("INSERT INTO review_item_facts (review_item_id, fact_id) VALUES (%s, %s)", (item, fact))
     conn.execute("INSERT INTO review_items (run_id, kind, result_id, page_id, description) VALUES (%s, %s, %s, %s, %s)",
                  (run, "transcription_check", result_ids["220113-I1-IT02"], ids["DOC-0077 p2"],
                   "Check that 220113-I1-IT02's Total Organic Carbon was read as 2.28 mg/L"))

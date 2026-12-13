@@ -17,6 +17,8 @@ def test_c22a016_draft_shows_trip_blanks_and_toc_j(loaded_db: psycopg.Connection
     outcome = prepare(loaded_db, "C22A016", "claude-haiku-5.5", model=model)
 
     assert (outcome.status, outcome.results, outcome.facts) == ("draft", 332, 5)
+    # Review gets the sample types, the validator qualifiers, JT01's missing type and 5 spot checks.
+    assert outcome.items == 8
     linked = loaded_db.execute(
         "SELECT count(*), count(DISTINCT r.page_id) FROM results r WHERE r.run_id = %s", (outcome.run_id,)).fetchone()
     assert linked == (332, 17)  # every row links to its page: pp. 4-18 and 38-39

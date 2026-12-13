@@ -28,7 +28,7 @@ def insert_id(conn: psycopg.Connection, sql: str, values: tuple[object, ...]) ->
     return int(row[0])
 
 
-def test_review_progress_counts_items_and_decisions_including_a_run_with_none(conn: psycopg.Connection) -> None:
+def test_review_progress_counts_items_answered_once_however_often_including_a_run_with_none(conn: psycopg.Connection) -> None:
     batch = insert_id(
         conn, "INSERT INTO batches (batch_code, lab, agency, flushing_stage) VALUES (%s, %s, %s, %s) RETURNING id",
         ("TEST-BATCH", "Test lab", "Navy", 4))
@@ -45,11 +45,14 @@ def test_review_progress_counts_items_and_decisions_including_a_run_with_none(co
     items = [
         insert_id(conn, "INSERT INTO review_items (run_id, kind, page_id, description) "
                         "VALUES (%s, %s, %s, %s) RETURNING id",
-                  (run_with_items, "transcription_check", page, f"Check {n}"))
+                  (run_with_items, "fact", page, f"Check {n}"))
         for n in range(3)
     ]
-    conn.execute("INSERT INTO decisions (review_item_id, decided_by, choice) VALUES (%s, %s, %s)",
-                 (items[0], reviewer, "confirm"))
+    for choice in ("confirm", "cant_tell", "confirm"):  # a changed answer is still one answered item
+        conn.execute("INSERT INTO decisions (review_item_id, decided_by, choice) VALUES (%s, %s, %s)",
+                     (items[0], reviewer, choice))
+    conn.execute("INSERT INTO runs (batch_id, model, practice_of_run_id) VALUES (%s, %s, %s)",
+                 (batch, "test model", run_with_items))  # a practice run isn't counted
 
     assert review_progress(conn, batch) == [
         (run_with_items, "draft", 3, 1),

@@ -10,6 +10,7 @@ page links, so the draft can be reopened; nothing from it is exported (acceptanc
 
 import argparse
 import os
+import random
 from dataclasses import dataclass
 
 import logfire
@@ -23,7 +24,8 @@ from pydantic_ai.models import Model
 from app.agent import EVIDENCE, BatchFacts, RunDeps, build_agent, run_deps
 from app.batch_rows import read_batch_rows
 from app.gateway import MODELS, gateway_model, model_settings
-from app.rules import stored_value
+from app.review_items import StoredResult, make_review_items
+from app.rules import read_as, stored_value
 from app.run_usage import save_totals, totals
 
 BATCH_MESSAGE = "Read the reports for batch {batch_code} and return its facts."
@@ -38,6 +40,7 @@ class Prepared:
     status: str  # draft or timed_out
     results: int
     facts: int
+    items: int
     message: str
 
 
@@ -50,28 +53,32 @@ def create_run(conn: psycopg.Connection, batch_code: str, model_name: str, trace
     return int(row[0])
 
 
-def store_results(conn: psycopg.Connection, run_id: int, batch_code: str) -> int:
+def store_results(conn: psycopg.Connection, run_id: int, batch_code: str) -> list[StoredResult]:
     """The reader's rows as the run's results, each linked to its page (R5, R9; R6's final qualifier is the lab's
     until a validator qualifier is confirmed in review)."""
     rows = read_batch_rows(conn, batch_code)
+    stored = []
     with conn.transaction():
         for batch_row in rows:
             row = batch_row.row
             qualifier = row.qualifier_printed.strip() or None
-            conn.execute(
+            saved = conn.execute(
                 """
                 INSERT INTO results (run_id, sample_id, analyte_id, page_id, analyte_printed, method_printed, value,
                                      value_printed, unit, mdl, mrl, lab_qualifier, final_qualifier)
                 SELECT %s, s.id, a.id, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
                 FROM samples s, analytes a WHERE s.sample_code = %s AND a.standard_name = %s
+                RETURNING id
                 """,
                 (run_id, batch_row.page_id, row.analyte_printed, row.method_printed,
                  stored_value(row.value_printed, row.qualifier_printed), row.value_printed, row.unit,
-                 batch_row.mdl, batch_row.mrl, qualifier, qualifier, row.sample_code, row.analyte_printed))
-        stored = conn.execute("SELECT count(*) FROM results WHERE run_id = %s", (run_id,)).fetchone()
-    if stored is None or stored[0] != len(rows):
-        raise SystemExit("Some rows have no sample or analyte in the database; run python -m loader first.")
-    return len(rows)
+                 batch_row.mdl, batch_row.mrl, qualifier, qualifier, row.sample_code, row.analyte_printed)).fetchone()
+            if saved is None:
+                raise SystemExit("Some rows have no sample or analyte in the database; run python -m loader first.")
+            description = (f"Check that {row.sample_code}'s {row.analyte_printed} was read as "
+                           f"{read_as(row.value_printed, row.unit, row.qualifier_printed)}")
+            stored.append(StoredResult(int(saved[0]), batch_row.layout, batch_row.page_id, description))
+    return stored
 
 
 def save_facts(conn: psycopg.Connection, run_id: int, output: BatchFacts, deps: RunDeps) -> int:
@@ -99,11 +106,14 @@ def current_trace_id() -> str | None:
 
 
 def prepare(conn: psycopg.Connection, batch_code: str, model_name: str, model: Model | None = None,
-            request_limit: int = REQUEST_LIMIT, timeout: float = TIMEOUT_SECONDS) -> Prepared:
-    """One Prepare or Re-run. model overrides the gateway model, for tests."""
+            request_limit: int = REQUEST_LIMIT, timeout: float = TIMEOUT_SECONDS,
+            rng: random.Random | None = None) -> Prepared:
+    """One Prepare or Re-run. model overrides the gateway model, and rng the choice of spot checks, for tests.
+    A draft ends with its review items (D-118); a run that timed out has none, since it is run again, not reviewed."""
     with logfire.span("prepare {batch_code}", batch_code=batch_code, model=model_name):
         run_id = create_run(conn, batch_code, model_name, current_trace_id())
-        results = store_results(conn, run_id, batch_code)
+        stored = store_results(conn, run_id, batch_code)
+        results = len(stored)
         deps = run_deps(conn, run_id, batch_code, model_name)
         try:
             result = build_agent().run_sync(
@@ -113,10 +123,12 @@ def prepare(conn: psycopg.Connection, batch_code: str, model_name: str, model: M
         except AgentRunError:  # a timeout, the request limit or a gateway error; the run_error hook wrote why
             last = conn.execute("SELECT summary FROM run_steps WHERE run_id = %s ORDER BY step_number DESC LIMIT 1",
                                 (run_id,)).fetchone()
-            return Prepared(run_id, "timed_out", results, 0, str(last[0]) if last else "The run stopped.")
+            return Prepared(run_id, "timed_out", results, 0, 0, str(last[0]) if last else "The run stopped.")
         save_totals(conn, run_id, totals(model_name, list(deps.responses)))
         facts = save_facts(conn, run_id, result.output, deps)
-    return Prepared(run_id, "draft", results, facts, f"Draft ready: {results} rows read, {facts} facts.")
+        items = make_review_items(conn, run_id, batch_code, stored, rng)
+    return Prepared(run_id, "draft", results, facts, items,
+                    f"Draft ready: {results} rows read, {facts} facts, {items} review items.")
 
 
 def main() -> None:
