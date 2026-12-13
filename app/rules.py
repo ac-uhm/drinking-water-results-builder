@@ -209,3 +209,226 @@ def approval_blockers(run_status: str, run_is_practice: bool, items: Sequence[It
         blockers.append(f"{answered_again} item{'s' if answered_again != 1 else ''} with context, "
                         "waiting for the reviewer to answer again.")
     return blockers
+
+
+# ---------- The Dataset: what a run's answers do to its rows (D-136) ----------
+#
+# Approval rewrites no stored row. The Dataset and the export work out each row when it is read, from the row as the
+# code read it, the run's facts and each item's latest answer. Only "Matches the report" and "Fix the value" change a
+# row; an unanswered item, or one answered Can't tell, leaves the row as read.
+
+SAMPLE_TYPES = {"normal": "normal", "field duplicate": "field_duplicate", "trip blank": "trip_blank"}
+APPLIED_CHOICES = ("confirm", "correct")
+
+
+@dataclass(frozen=True)
+class Source:
+    """The page a value comes from."""
+
+    doc_code: str
+    page_number: int
+
+
+@dataclass(frozen=True)
+class Reviewed:
+    """A value an answer set, with the page it comes from and whether the reviewer fixed it."""
+
+    value: str | None
+    source: Source | None
+    fixed: bool = False
+
+
+@dataclass(frozen=True)
+class FactRef:
+    """One fact an item covers, as the Dataset needs it."""
+
+    kind: str
+    sample_code: str | None
+    analyte: str | None
+    method: str | None
+    qualifier: str | None
+    reason: str
+    source: Source
+
+
+@dataclass(frozen=True)
+class ItemAnswer:
+    """One review item with its latest answer: what it covers and what the reviewer said."""
+
+    kind: str  # fact, unstated_value or transcription_check
+    choice: str | None  # the latest answer, or None
+    corrected_value: str | None  # "label: old → new" lines, from Fix the value
+    facts: tuple[FactRef, ...] = ()
+    sample_code: str | None = None  # unstated_value: the sample whose value no page states
+    result_id: int | None = None  # transcription_check: the result checked
+    source: Source | None = None  # the page the item is shown beside
+
+
+@dataclass
+class Changes:
+    """What a run's answers change, keyed the way rows are matched."""
+
+    sample_types: dict[str, Reviewed]  # by sample code
+    methods: dict[str, Reviewed]  # by analyte, lower case
+    validator_qualifiers: dict[tuple[str, str], Reviewed]  # by (sample code, analyte lower case)
+    values: dict[int, Reviewed]  # by result id: a spot check's fixed value
+
+
+def parse_fix(corrected_value: str | None) -> dict[str, str]:
+    """The rows a Fix the value answer changed, by label: each saved line reads "label: old → new"."""
+    fixes: dict[str, str] = {}
+    for line in (corrected_value or "").splitlines():
+        before, arrow, new = line.rpartition(" → ")
+        label = before.split(": ", 1)[0].strip()
+        if arrow and label and new.strip():
+            fixes[label] = new.strip()
+    return fixes
+
+
+def sample_type_code(text: str | None) -> str | None:
+    """R4: "Trip blank", or a fact's "Identified as a trip blank sample.", as the stored code trip_blank. Text that
+    names no type is kept as typed, so a reviewer's fix is never lost."""
+    if text is None or not text.strip():
+        return None
+    lowered = text.lower()
+    for words, code in SAMPLE_TYPES.items():
+        if words in lowered:
+            return code
+    return text.strip()
+
+
+def qualifier_from_fix(text: str) -> str:
+    """The qualifier in a fixed qualifier row, such as "1.88 mg/L, final qualifier UJ"; the whole text if it names none."""
+    match = re.search(r"final qualifier\s+(\S+)", text)
+    return match.group(1).rstrip(".,") if match else text.strip()
+
+
+def _sample_type_changes(item: ItemAnswer, fixes: dict[str, str], changes: Changes) -> None:
+    for fact in item.facts:
+        if fact.sample_code:
+            fixed = fact.sample_code in fixes
+            value = sample_type_code(fixes[fact.sample_code] if fixed else fact.reason)
+            changes.sample_types[fact.sample_code] = Reviewed(value, fact.source, fixed)
+
+
+def _method_changes(item: ItemAnswer, fixes: dict[str, str], changes: Changes) -> None:
+    for fact in item.facts:
+        if fact.analyte:
+            fixed = "Method used" in fixes
+            changes.methods[fact.analyte.lower()] = Reviewed(fixes.get("Method used", fact.method), fact.source, fixed)
+
+
+def _qualifier_changes(item: ItemAnswer, fixes: dict[str, str], changes: Changes) -> None:
+    for fact in item.facts:
+        if fact.sample_code and fact.analyte:
+            label = f"{fact.sample_code}, {fact.analyte}"
+            fixed = label in fixes
+            value = qualifier_from_fix(fixes[label]) if fixed else fact.qualifier
+            changes.validator_qualifiers[(fact.sample_code, fact.analyte.lower())] = Reviewed(value, fact.source, fixed)
+
+
+FACT_CHANGES = {"sample_type": _sample_type_changes, "method_used": _method_changes, "qualifier": _qualifier_changes}
+
+
+def _unstated_changes(item: ItemAnswer, fixes: dict[str, str], changes: Changes) -> None:
+    """JT01's item (D-108, D-112): Matches leaves the type blank; Fix the value sets the type the reviewer gives."""
+    if item.sample_code:
+        fixed = "Sample type" in fixes
+        changes.sample_types[item.sample_code] = Reviewed(sample_type_code(fixes.get("Sample type")), item.source, fixed)
+
+
+def _spot_check_changes(item: ItemAnswer, fixes: dict[str, str], changes: Changes) -> None:
+    """A spot check changes its result only when fixed: the value the reviewer reads on the page."""
+    value = fixes.get("Read by the code") or fixes.get("Printed on the page")
+    if item.result_id is not None and value:
+        changes.values[item.result_id] = Reviewed(value, item.source, True)
+
+
+def changes_from_answers(items: Sequence[ItemAnswer]) -> Changes:
+    """What a run's answered items change (D-136). Matches the report applies what the item showed; Fix the value
+    applies the reviewer's value; any other answer, or none, changes nothing."""
+    changes = Changes({}, {}, {}, {})
+    for item in items:
+        if item.choice not in APPLIED_CHOICES:
+            continue
+        fixes = parse_fix(item.corrected_value) if item.choice == "correct" else {}
+        if item.kind == "fact":
+            kinds = {fact.kind for fact in item.facts}
+            for kind in kinds & FACT_CHANGES.keys():
+                FACT_CHANGES[kind](item, fixes, changes)
+        elif item.kind == "unstated_value":
+            _unstated_changes(item, fixes, changes)
+        elif item.kind == "transcription_check":
+            _spot_check_changes(item, fixes, changes)
+    return changes
+
+
+def final_qualifier(lab: str | None, validator: str | None) -> str | None:
+    """R6: the validator's qualifier when there is one, otherwise the lab's."""
+    return _qualifier_or_none(validator) or _qualifier_or_none(lab)
+
+
+def bias(qualifier: str | None) -> str | None:
+    """R6 (D-064): J+ is high, J− (or J-) is low; any other qualifier has no bias."""
+    text = (qualifier or "").strip()
+    if text.endswith("+"):
+        return "high"
+    if text.endswith(("-", "−")):
+        return "low"
+    return None
+
+
+def detected(qualifier: str | None, value: Decimal | None) -> str:
+    """R8, R9: a result qualified U (alone or as UJ) is not detected; a result with a value and no U is detected; R is
+    rejected and left out of detected counts; anything else is unknown."""
+    text = (qualifier or "").strip().upper()
+    if text.startswith("R"):
+        return "rejected"
+    if text.startswith("U"):
+        return "no"
+    return "yes" if value is not None else "unknown"
+
+
+# ---------- Screening levels (R11, R15) ----------
+
+UG_PER_L = {"ug/L": Decimal(1), "µg/L": Decimal(1), "ppb": Decimal(1), "mg/L": Decimal(1000), "ppm": Decimal(1000)}
+
+
+def in_ug_per_l(value: Decimal | None, unit: str) -> Decimal | None:
+    """A value in µg/L, so results in mg/L compare with levels in ppb; None for a unit not listed."""
+    factor = UG_PER_L.get(unit.strip())
+    return None if value is None or factor is None else value * factor
+
+
+@dataclass(frozen=True)
+class Level:
+    """One screening level a result is compared with: printed for it on a page, or a row of the dated table."""
+
+    value: Decimal
+    unit: str
+    basis: str
+    source: Source
+    effective_from: str | None = None
+    effective_to: str | None = None
+
+
+@dataclass(frozen=True)
+class Comparison:
+    level: Level
+    above: bool  # the result is above the level (R11); never for a non-detect
+    limit_above: bool  # the MDL, or a non-detect's reported limit, is above the level (R15)
+
+
+def compare(value: Decimal | None, unit: str, is_detected: bool, limit: Decimal | None,
+            levels: Sequence[Level]) -> list[Comparison]:
+    """R11 and R15: the result compared with every level, each kept. A non-detect is never above a level; its
+    reported limit is R15's concern. A level in a unit that can't be converted is kept, compared with nothing."""
+    result = in_ug_per_l(value, unit) if is_detected else None
+    limit_ug = in_ug_per_l(limit, unit)
+    comparisons = []
+    for level in levels:
+        level_ug = in_ug_per_l(level.value, level.unit)
+        above = result is not None and level_ug is not None and result > level_ug
+        limit_above = limit_ug is not None and level_ug is not None and limit_ug > level_ug
+        comparisons.append(Comparison(level, above, limit_above))
+    return comparisons
