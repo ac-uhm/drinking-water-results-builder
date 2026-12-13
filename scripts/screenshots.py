@@ -7,7 +7,8 @@ one folder per size and per person:
 
     1440x900/reviewer/review-items-2.png
 
-The browser asks for reduced motion, so the recorded run shows its last state at once.
+The browser asks for reduced motion, so the recorded run shows its last state at once. Each person starts in a new
+browser, so their first visit to the batch is captured as it opens.
 
 Run:
     uv run python scripts/screenshots.py [--base-url http://127.0.0.1:8000] [--out FOLDER] [--only items]
@@ -27,13 +28,16 @@ ITEMS = 9
 PEOPLE = (("reviewer", "tsr"), ("maintainer", "tsm"), ("practice", ""))
 RULEBOOK = (("rulebook-rules-r4", "/rulebook?rule=R4&batch=C22A016&item=1"), ("rulebook-rules-r14", "/rulebook?rule=R14"),
             ("rulebook-open", "/rulebook?tab=open"), ("rulebook-answers", "/rulebook?tab=answers"),
-            ("rulebook-changes", "/rulebook?tab=changes"))
+            ("rulebook-changes", "/rulebook?tab=changes"),
+            # Pages that share the stylesheet, to catch a change that reaches them
+            ("sign-in", "/sign-in"), ("document", f"/batches/{BATCH}/documents/DOC-0041"))
 
 
 def review_pages() -> list[tuple[str, str]]:
     """Each screen of one batch's Review, as (file name, path)."""
     base = f"/review/{BATCH}"
-    pages = [("queue", "/review")]
+    # The first visit comes first: it is the only one that opens on the recorded run, replayed.
+    pages = [("queue", "/review"), ("review-first-visit", base), ("review-run-replay", f"{base}?tab=run&replay=1")]
     pages += [(f"review-{tab}", f"{base}?tab={tab}") for tab in ("run", "facts", "rows")]
     pages += [(f"review-items-{n}", f"{base}?tab=items&item={n}") for n in range(1, ITEMS + 1)]
     pages += [("review-items-2-answering", f"{base}?tab=items&item=2&answer=match")]
