@@ -1,0 +1,318 @@
+Summary of Chemistry Results
+Zone I1 Post Residential and Non-Residential Flushing Data
+Drinking Water Sampling, Joint Base Pearl Harbor - Hickam, Oahu, Hawaii
+Notes:
+ND = Not Detected
+ISP = Incident Specific Parameter
+EAL = DOH Environmental Action Level
+EPA MCL = EPA Maximum Contaminant Level
+All Results shown in Parts per Billion (ppb)
+§ - Exceeds Screening Level
+-- = No Information Available
+N (Normal) = Full compliance sample
+FD (Field Duplicate) = Extra sample taken for quality control
+N (Grab, Resample) = Additional follow-up sample
+Location ID:
+I1-BUTT1502
+I1-CONI1749
+I1-COWS1614
+I1-COWS1616
+I1-COWS1628
+I1-COWS1632
+Location Type:
+Residence
+Residence
+Residence
+Residence
+Residence
+Residence
+Address:
+1502 Buttonwood 
+Place
+1749 Conifer Place
+1614 Cowslip Lane
+1616 Cowslip Lane
+1628 Cowslip Lane
+1632 Cowslip Lane
+Field Sample ID:
+220113-I1-IT02
+220113-I1-JT07
+220114-I1-HT04
+220113-I1-FT03
+220115-I1-ET03
+220115-I1-ET04
+220113-I1-IT01
+220113-I1-JT03
+Sample Date:
+2022-01-13
+2022-01-13
+2022-01-14
+2022-01-13
+2022-01-15
+2022-01-15
+2022-01-13
+2022-01-13
+Sample Type:
+N (Normal)
+N (Normal)
+N (Normal)
+N (Normal)
+N (72 Hour Stagnation) N (72 Hour Stagnation)
+N (Normal)
+N (Normal)
+Method Group
+Analyte
+DOH Project 
+Screening 
+Level
+Basis of Project 
+Screening 
+Level
+Volatile Organic Compounds (ppb)
+1,1-Dichloroethene
+7
+MCL
+ND 
+--
+ND 
+ND 
+ND 
+ND 
+ND 
+--
+1,2,4-Trichlorobenzene
+70
+MCL
+ND 
+--
+ND 
+ND 
+ND 
+ND 
+ND 
+--
+1,2-Dichlorobenzene
+600
+MCL
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+1,2-Dichloroethane
+5
+MCL
+ND 
+--
+ND 
+ND 
+ND 
+ND 
+ND 
+--
+1,2-Dichloroethene (Total)
+70
+MCL
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+1,2-Dichloropropane
+5
+MCL
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+1,4-Dichlorobenzene
+75
+MCL
+ND 
+--
+ND 
+ND 
+ND 
+ND 
+ND 
+--
+Benzene
+5
+MCL
+ND 
+--
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+Carbon Tetrachloride
+5
+MCL
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+--
+Chlorobenzene
+100
+MCL
+ND 
+--
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+cis-1,2-Dichloroethene
+70
+MCL
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+Ethylbenzene
+700
+MCL
+ND 
+--
+ND 
+ND 
+ND 
+ND 
+ND 
+--
+m,p-Xylene
+--
+--
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+Methylene chloride
+5
+MCL
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+o-Xylene
+--
+--
+ND 
+--
+ND 
+ND 
+ND 
+ND 
+ND 
+--
+Styrene
+100
+MCL
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+Tetrachloroethene (PCE)
+5
+MCL
+ND 
+--
+ND 
+ND 
+ND 
+ND 
+ND 
+--
+Toluene
+1000
+MCL
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+--
+trans-1,2-Dichloroethene
+100
+MCL
+ND 
+--
+ND 
+ND 
+ND 
+ND 
+ND 
+--
+Trichloroethene (TCE)
+5
+MCL
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+Vinyl chloride
+2
+MCL
+ND 
+--
+ND 
+ND 
+ND 
+ND 
+ND 
+--
+Xylenes, Total
+10000
+MCL
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+ND 
+JBPHH.ChemCrossTab_ERResultsSummary 
+March 7, 2022
+Page 2 of 11
+Drinking Water Samples Collected During Emergency Response in January to March 2022 from Locations in Zone I1
+

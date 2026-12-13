@@ -6,6 +6,7 @@ from decimal import Decimal
 
 import psycopg
 
+from app.rules import Level, Source
 from db.queries import REAL_RUN, _text
 
 
@@ -129,3 +130,16 @@ def answered_count(conn: psycopg.Connection, run_id: int) -> int:
     row = conn.execute("SELECT count(DISTINCT d.review_item_id) FROM review_items i "
                        "JOIN decisions d ON d.review_item_id = i.id WHERE i.run_id = %s", (run_id,)).fetchone()
     return int(row[0]) if row else 0
+
+
+def printed_levels(conn: psycopg.Connection) -> dict[str, list[Level]]:
+    """Every screening level printed for an analyte (R11), by the analyte's standard name in lower case, each with its
+    page (D-140, D-142)."""
+    levels: dict[str, list[Level]] = {}
+    for name, value, unit, basis, doc, page in conn.execute(
+            "SELECT a.standard_name, l.value, l.unit, l.basis, d.doc_code, p.page_number FROM printed_levels l "
+            "JOIN analytes a ON a.id = l.analyte_id JOIN pages p ON p.id = l.page_id "
+            "JOIN documents d ON d.id = p.document_id ORDER BY a.standard_name, l.id").fetchall():
+        levels.setdefault(str(name).lower(), []).append(Level(Decimal(value), str(unit), str(basis),
+                                                              Source(str(doc), int(page))))
+    return levels

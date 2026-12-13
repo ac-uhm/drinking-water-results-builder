@@ -200,9 +200,10 @@ def dataset_row(row: BaseRow, changes: Changes, status: str, levels: dict[str, l
 def run_dataset_rows(conn: psycopg.Connection, run_id: int, status: str,
                      levels: dict[str, list[Level]] | None = None) -> list[DatasetRow]:
     """Every row of one run with its answers applied. The status says how the rows are marked: approved, draft
-    (waiting for review) or practice (the practice reviewer's preview, D-128)."""
+    (waiting for review) or practice (the practice reviewer's preview, D-128). Levels default to printed_levels."""
     changes = changes_from_answers(item_answers(conn, run_id))
-    return [dataset_row(row, changes, status, levels or {}) for row in dataset_queries.base_rows(conn, run_id)]
+    known = dataset_queries.printed_levels(conn) if levels is None else levels
+    return [dataset_row(row, changes, status, known) for row in dataset_queries.base_rows(conn, run_id)]
 
 
 @dataclass(frozen=True)
@@ -214,7 +215,9 @@ class Dataset:
 def dataset(conn: psycopg.Connection, reviewed_only: bool = True,
             levels: dict[str, list[Level]] | None = None) -> Dataset:
     """The Dataset: every approved run's rows; with reviewed_only off, also the rows of batches still waiting for
-    review (D-138). Drafts are shown, never exported: the export asks for reviewed_only."""
+    review (D-138). Drafts are shown, never exported: the export asks for reviewed_only. Each row is compared with the
+    levels given, or by default with every level in printed_levels."""
     runs = [r for r in dataset_queries.dataset_runs(conn) if r.status == "approved" or not reviewed_only]
-    rows = [row for run in runs for row in run_dataset_rows(conn, run.run_id, run.status, levels)]
+    known = dataset_queries.printed_levels(conn) if levels is None else levels
+    rows = [row for run in runs for row in run_dataset_rows(conn, run.run_id, run.status, known)]
     return Dataset(runs, rows)
