@@ -1,0 +1,38 @@
+{# Icons from the canvas's icon key (board V1IconKey), one meaning each, plus Flagged and Open question (D-145, in the
+   key's style). The design brief (section 4) lists where each is used; a meaning with no icon is said in words. #}
+{% macro icon(name, size=18) -%}
+<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+{%- if name == 'todo' %}<circle cx="12" cy="12" r="9"></circle>
+{%- elif name == 'decided' %}<circle cx="12" cy="12" r="9"></circle><path d="m8 12 3 3 5-6"></path>
+{%- elif name == 'match' %}<path d="m5 12 5 5L20 7"></path>
+{%- elif name == 'fix' %}<path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path>
+{%- elif name == 'cant' %}<circle cx="12" cy="12" r="9"></circle><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"></path><path d="M12 17h.01"></path>
+{%- elif name == 'note' %}<circle cx="12" cy="12" r="9"></circle><path d="M12 11v5"></path><path d="M12 8h.01"></path>
+{%- elif name == 'flag' %}<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><path d="M4 22v-7"></path>
+{%- elif name == 'question' %}<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><path d="M12 17h.01"></path>
+{%- elif name == 'book' %}<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"></path>
+{%- elif name == 'panel' %}<rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M9 3v18"></path><path d="m16 15-3-3 3-3"></path>
+{%- elif name == 'chevron' %}<path d="m6 9 6 6 6-6"></path>
+{%- elif name == 'back' %}<path d="m15 18-6-6 6-6"></path>
+{%- elif name == 'open' %}<path d="m9 18 6-6-6-6"></path>
+{%- elif name == 'pdf' %}<path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+{%- endif %}</svg>
+{%- endmacro %}
+
+{# An item's status: the key's icon, coloured, and always a word beside it or in its label. #}
+{% macro status_icon(item, size=18) -%}
+{%- set latest = item.state.latest -%}
+{%- if latest is none %}<span class="mk mk-todo">{{ icon('todo', size) }}</span>
+{%- elif latest.choice == 'confirm' %}<span class="mk mk-match">{{ icon('decided', size) }}</span>
+{%- elif latest.choice == 'correct' %}<span class="mk mk-fix">{{ icon('fix', size) }}</span>
+{%- else %}<span class="mk mk-cant">{{ icon('cant', size) }}</span>{% endif %}
+{%- endmacro %}
+
+{# The inline alert (R-04): an icon (Flagged, Open question or Note), a short title, one plain sentence, and what to do. #}
+{% macro alert(title, text, todo='', more='', more_label='Read more', kind='', link='', link_label='', mark='note') -%}
+<div class="alert{% if kind %} {{ kind }}{% endif %}" role="note">{{ icon(mark, 18) }}<div>
+<p class="alert-t">{{ title }}</p>{% if text %}<p>{{ text }}</p>{% endif %}{% if todo %}<p class="todo">{{ todo }}</p>{% endif %}
+{%- if link %}<p class="todo"><a href="{{ link }}">{{ link_label }}</a></p>{% endif %}
+{%- if more %}<details><summary>{{ more_label }}</summary><p>{{ more }}</p></details>{% endif %}
+</div></div>
+{%- endmacro %}

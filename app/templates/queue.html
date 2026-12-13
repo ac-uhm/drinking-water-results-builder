@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{# The canvas board V1ReviewQueue. #}
+{# The canvas board V1ReviewQueue; the waiting-for-context notice is the shared inline alert (R-04). #}
+{% from "_icons.html" import alert %}
 {% block title %}Review{% endblock %}
 {% block body %}
 <main class="page tnum">
@@ -7,7 +8,7 @@
 <h1>Review</h1>
 <a href="/rulebook" class="rulebook-go"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"></path></svg>Rulebook <span class="muted">{{ rule_count }} rules</span></a>
 </div>
-{% if context_count %}<p class="notice" role="status">{{ context_count }} Can't tell {{ 'answer is' if context_count == 1 else 'answers are' }} waiting for your context.</p>{% endif %}
+{% if context_count %}<div role="status">{{ alert(context_count ~ " Can't tell " ~ ('answer is' if context_count == 1 else 'answers are') ~ " waiting for your context", '', "Open the batch, go to the item marked Can't tell, and add context for the reviewer.") }}</div>{% endif %}
 <nav class="tabs" aria-label="Queue">
 <a href="/review" class="tab{% if tab == 'waiting' %} on{% endif %}"{% if tab == 'waiting' %} aria-current="page"{% endif %}>Waiting <span class="muted">{{ waiting_count }}</span></a>
 <a href="/review?tab=approved" class="tab{% if tab == 'approved' %} on{% endif %}"{% if tab == 'approved' %} aria-current="page"{% endif %}>Approved <span class="muted">{{ approved_count }}</span></a>

@@ -78,6 +78,7 @@ class CostLine:
     text: str
     hover: str
     source_url: str
+    short: str = ""  # the same amount for the page header and the run's summary, such as "Estimated AI cost $0.0053"
 
 
 def dollars(cost: Decimal) -> str:
@@ -103,4 +104,5 @@ def cost_line(model: str, cost: Decimal, requests: int) -> CostLine | None:
         text=f"Estimated AI cost to read this batch's reports: {amount}{plain}",
         hover=(f"Estimated from {price.provider}'s published prices for {price.name} on {day.day} {day:%B %Y}: "
                f"{amount} for {requests} {unit}"),
-        source_url=price.source)
+        source_url=price.source,
+        short=f"Estimated AI cost {amount}{plain}")

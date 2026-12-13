@@ -7,7 +7,7 @@ in app/rules.py.
 
 import re
 from dataclasses import dataclass
-from datetime import timedelta, timezone
+from datetime import date, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 
@@ -18,11 +18,14 @@ from app.batch_rows import READ_COPY
 from app.review_view import (
     ANSWERS,
     FACT_KINDS,
+    GROUPS,
     NOTE_LABEL,
+    ROLE_NAMES,
     RULES_APPLIED_BY_CODE,
     ItemView,
     build_items,
     fix_text,
+    plain_flags,
     step_views,
 )
 from app.rulebook import Rulebook
@@ -102,6 +105,7 @@ class Request:
     confirm: bool = False
     done: bool = False
     error: str = ""
+    replay: bool = False  # the run tab plays its recorded steps one by one (the first visit, or Replay)
 
 
 def _items(conn: psycopg.Connection, run: RunInfo) -> tuple[list[ItemView], list[queries.RunFact],
@@ -119,6 +123,23 @@ def _items(conn: psycopg.Connection, run: RunInfo) -> tuple[list[ItemView], list
     views = build_items(run.batch_code, items, facts, rows, queries.item_result_ids(conn, run.run_id),
                         queries.context_notes(conn, run.run_id), current_rulebook(), roles, urls, load_page)
     return views, facts, rows
+
+
+def _fact_rows(conn: psycopg.Connection, run: RunInfo, facts: list[queries.RunFact]) -> list[dict[str, object]]:
+    """The Facts tab: each fact with its kind, and any check's note in plain words (R-04)."""
+    roles = {d.doc_code: d.role for d in queries.batch_documents(conn, run.batch_code)}
+
+    def load_page(doc: str, number: int) -> queries.StoredPage | None:
+        return queries.document_page(conn, doc, number)
+
+    return [{"kind": FACT_KINDS.get(f.kind, f.kind), "fact": f,
+             "flag": plain_flags([f], roles, load_page)[0] if f.check_note else None} for f in facts]
+
+
+def _groups(views: list[ItemView]) -> list[tuple[str, str, list[ItemView]]]:
+    """The item list's groups, in order, leaving out empty ones (R-02)."""
+    return [(key, title, [v for v in views if v.group == key]) for key, title in GROUPS
+            if any(v.group == key for v in views)]
 
 
 def _can_answer(user: User, run: RunInfo) -> bool:
@@ -142,7 +163,9 @@ def review_context(conn: psycopg.Connection, run: RunInfo, user: User, ask: Requ
     answer_key = ask.answer if ask.answer in NOTE_LABEL and can_answer else ""
     return {
         "run": run, "user": user, "practice": practice, "tab": tab, "tabs": REVIEW_TABS,
-        "items": views, "current": current, "answered": answered, "total": len(views),
+        "items": views, "groups": _groups(views), "current": current, "answered": answered, "total": len(views),
+        "fact_item": {fact_id: v.n for v in views for fact_id in v.fact_ids},
+        "replay": ask.replay, "requests": int(requests[0]) if requests else 0,
         "progress": round(answered / len(views) * 100) if views else 0,
         "can_answer": can_answer, "answers": ANSWERS, "answer_key": answer_key, "anchor": anchor,
         "note_label": NOTE_LABEL.get(answer_key, ""),
@@ -155,12 +178,14 @@ def review_context(conn: psycopg.Connection, run: RunInfo, user: User, ask: Requ
         "done": ask.done,
         "error": ask.error,
         "page_index": min(max(ask.page, 0), len(current.evidence) - 1) if current and current.evidence else 0,
-        "facts": [{"kind": FACT_KINDS.get(f.kind, f.kind), "fact": f} for f in facts],
+        "facts": _fact_rows(conn, run, facts) if tab == "facts" else facts,
         "context_facts": [f for f in facts if f.kind == "recommendation"],
         "rows": [{"row": r, "read_as": read_as(r.value_printed or "", r.unit, r.lab_qualifier or "")} for r in rows],
         "steps": step_views(rows, steps_recorded, len(facts), len(views), int(requests[0]) if requests else 0, used),
         "started_at": (source.started_at if source else run.started_at).astimezone(HAWAII),
         "cost": queries.run_cost_line(conn, run.run_id),
+        "role_names": ROLE_NAMES,
+        "doc_roles": {d.doc_code: d.role for d in queries.batch_documents(conn, run.batch_code)},
         "documents": [d for d in queries.batch_documents(conn, run.batch_code)
                       if d.role != "lab_report" or READ_COPY.get(run.batch_code, d.doc_code) == d.doc_code],
     }
@@ -245,6 +270,40 @@ CONTEXT_PDFS = {
 }
 
 
+# Readable names for the documents the rulebook cites (R-06): APC decided bare DOC IDs are hard to decode.
+CONTEXT_NAMES = {"DOC-0133": "Joint drinking water sampling plan", "DOC-0134": "Sampling plan addendum",
+                 "DOC-0146": "DOH guidance on amending the health advisory",
+                 "DOC-0147": "DOH JP-5 screening level memo"}
+TYPE_NAMES = {"lab_report": "Lab report", "lab_report_bundle": "Lab reports", "data_validation_report": "Validation report",
+              "data_review_report": "Data review report", "summary_report": "Data summary",
+              "results_crosstab": "Navy results table", "data_table": "DOH validated table",
+              "data_validation_checklist": "DOH validation checklist"}
+# Column names in the rulebook's text, said in plain words; the column name follows in small grey text.
+PLAIN_TERMS = {"method_actual": "method used"}
+
+
+def document_name(doc: str, kind: str, title: str) -> str:
+    """Such as "Validation report for SDG C22A016": the kind of document, and its batch when the title names one."""
+    if doc in CONTEXT_NAMES:
+        return CONTEXT_NAMES[doc]
+    sdg = re.search(r"SDG (\S+?)(?:,|$)", title)
+    name = TYPE_NAMES.get(kind, "Document")
+    return f"{name} for SDG {sdg.group(1)}" if sdg else name
+
+
+def plain_term(code: str) -> str:
+    """A column name such as sample_type as "sample type"; "" for anything that isn't a column name."""
+    if not re.fullmatch(r"[a-z]+(?:_[a-z]+)+", code):
+        return ""
+    return PLAIN_TERMS.get(code, code.replace("_", " "))
+
+
+def on_date(iso: str) -> str:
+    """2026-12-09 as "9 Dec 2026", as dates are written on screens."""
+    day = date.fromisoformat(iso)
+    return f"{day.day} {day:%b %Y}"
+
+
 def anchor(heading: str) -> str:
     """An id for a heading, such as "cant-tell" for "Can't tell", so Review can link to one answer's meaning."""
     return re.sub(r"[^a-z0-9]+", "-", heading.lower().replace("'", "")).strip("-")
@@ -276,6 +335,8 @@ def rulebook_context(conn: psycopg.Connection, selected: str, batch_code: str, i
                    | {e.doc_code for r in book.rules for s in r.subs for e in s.evidence})
     urls = {**CONTEXT_PDFS, **queries.document_urls(conn, cited)}
     in_batch = {d.doc_code for d in queries.batch_documents(conn, "C22A016")}
+    names = {doc: document_name(doc, kind, title) for doc, (kind, title) in queries.document_names(conn, cited).items()}
+    names.update({doc: name for doc, name in CONTEXT_NAMES.items() if doc not in names})
 
     def link(doc: str, page: int | None) -> str | None:
         if doc in in_batch:
@@ -294,12 +355,13 @@ def rulebook_context(conn: psycopg.Connection, selected: str, batch_code: str, i
         "filters": RULEBOOK_FILTERS, "filter": chosen_filter, "filter_counts": counts, "shown": shown,
         "open_for": lambda rule_id: book.items_for(OPEN, rule_id),
         "planned_for": lambda rule_id: book.items_for(PLANNED, rule_id),
-        "last_changed": book.last_changed,
+        "last_changed": book.last_changed, "on_date": on_date, "plain_term": plain_term,
+        "doc_name": lambda doc: names.get(doc, "Document"),
         "open_items": book.sections.get(OPEN, []), "planned": book.sections.get(PLANNED, []),
         "answer_items": book.sections.get(ANSWERS_SECTION, []), "anchor": anchor,
         "provisional": counts["provisional"],
-        "prev": book.rules[index - 1].rule_id if index > 0 else None,
-        "next": book.rules[index + 1].rule_id if 0 <= index < len(book.rules) - 1 else None,
+        "prev": book.rules[index - 1] if index > 0 else None,
+        "next": book.rules[index + 1] if 0 <= index < len(book.rules) - 1 else None,
         "back": (f"/review/{batch_code}?tab=items&item={item}", f"Back to {batch_code}, item {item}")
         if batch_code and item else ("/review", "Review"),
     }

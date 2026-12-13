@@ -110,7 +110,7 @@ def test_a_review_from_first_answer_to_approval(db: psycopg.Connection) -> None:
     assert "Blocks approval until the maintainer adds context" in blocked
     assert "Approve batch" in blocked and 'class="btn-dark" href="/review/C22A016?tab=items&amp;confirm=1"' not in blocked
     assert "error=" in answer(reviewer, 3, "match")  # waits for the maintainer's context
-    assert "1 Can't tell answer is waiting for your context" in maintainer.get("/review").text
+    assert "1 Can&#39;t tell answer is waiting for your context" in maintainer.get("/review").text
     maintainer.post("/review/C22A016/items/3/context", data={"note": "DOC-0077 p. 2 prints it.", "cited": "DOC-0077:2"})
     with_context = reviewer.get("/review/C22A016?tab=items&item=3").text
     assert "Context from TSM" in with_context and "DOC-0077 p. 2 prints it." in with_context
@@ -161,7 +161,7 @@ def test_the_rulebook_reads_docs_rulebook_md_and_links_back_to_the_item(db: psyc
     assert "Back to C22A016, item 1" in page and "Used in C22A016" in page
     assert "Item 1: Sample type" in page and "Item 4: Sample type not stated" in page
     assert "How the app builds the results dataset" in page  # the file's own intro
-    assert "Approvals that rest on" in page and "Rule last changed in v3" in page  # R4's open question
+    assert "Approvals that rest on" in page and "Approved, last changed in v3, 9 Dec 2026" in page  # R-06
     assert "#page=1" in page and "#page=8" in page  # DOC-0005 p. 1 and DOC-0134 p. 8 open the public PDFs
     r9 = client.get("/rulebook?rule=R9").text
     assert "Applied when the batch was read. No review item." in r9 and 'aria-label="Open question"' not in r9
@@ -179,10 +179,40 @@ def test_the_rulebook_reads_docs_rulebook_md_and_links_back_to_the_item(db: psyc
     assert plans.index("Planned, not in the pilot") < plans.index("Changes</h2>") and "v3.1" in plans
 
 
-def test_each_answer_links_to_what_it_means(db: psycopg.Connection) -> None:
+def test_each_answer_shows_its_one_line_meaning_and_one_link_to_how_answers_work(db: psycopg.Connection) -> None:
+    """R-01: three equal choices, each with its definition; one link to the rulebook's How answers work."""
     prepared(db)
     page = signed_in(REVIEWER).get("/review/C22A016?tab=items&item=1").text
-    assert 'href="/rulebook?tab=answers#cant-tell"' in page and 'href="/rulebook?tab=answers#fix-the-value"' in page
+    assert page.count('class="choice"') == 3
+    for definition in ("What is shown agrees with the page", "Something is wrong, and you give the right value",
+                       "The page doesn&#39;t settle it, so approval waits"):
+        assert definition in page
+    assert page.count('href="/rulebook?tab=answers"') == 1 and "#cant-tell" not in page
+    assert "If it matches: " in page
+
+
+def test_the_items_are_listed_in_groups_and_a_flag_is_said_in_plain_words(db: psycopg.Connection) -> None:
+    """R-02 and R-04: the list groups the items; the method item's flag names what the model wrote and the page."""
+    prepared(db)
+    page = signed_in(REVIEWER).get("/review/C22A016?tab=items&item=2").text
+    assert page.index("Facts to confirm") < page.index("Missing information") < page.index("Spot checks")
+    assert "Item 2 of 9" in page and "Record the method used for both Total Organic Carbon results?" in page
+    assert "Not printed on the page" in page and "The model wrote “Total Organic Carbon”" in page
+    assert "it prints “TOC”" in page and "not on DOC-0041:p2" not in page
+    assert page.count('class="mk mk-flag"') == 1  # the flag marker on item 2 in the list
+
+
+def test_the_first_visit_replays_the_run_and_later_visits_open_on_the_items(db: psycopg.Connection) -> None:
+    """R-05: the run is replayed once per browser, ends on its summary, and never jumps away by itself."""
+    prepared(db)
+    client = signed_in(REVIEWER)
+    first = client.get("/review/C22A016").text
+    assert 'class="run tnum replaying"' in first and "Start reviewing 9 items" in first
+    assert "window.location.replace" not in first and "Ran once" in first and "Model requests" in first
+    later = client.get("/review/C22A016").text
+    assert 'aria-current="step"' in later and "replaying" not in later
+    run_tab = client.get("/review/C22A016?tab=run").text
+    assert "replaying" not in run_tab and "tab=run&amp;replay=1" in run_tab
 
 
 def test_the_apps_connection_commits_each_statement_as_it_runs() -> None:
@@ -208,3 +238,28 @@ def test_two_practice_testers_each_get_their_own_copy(db: psycopg.Connection) ->
         answer(first, n, "match")
     assert "Practice finished" in first.get("/review").text
     assert "Practice finished" not in second.get("/review").text and "0 answered" in second.get("/review").text
+
+
+def test_the_maintainer_sees_what_matching_would_do_and_a_flagged_fact_points_to_its_item(
+        db: psycopg.Connection) -> None:
+    """With no answer choices, "If it matches" still shows; a flag on the Facts tab says where to decide it."""
+    prepared(db)
+    maintainer = signed_in(MAINTAINER)
+    item = maintainer.get("/review/C22A016?tab=items&item=1").text
+    assert 'class="choice' not in item and "If it matches: " in item
+    facts = maintainer.get("/review/C22A016?tab=facts").text
+    assert "Decide it on item 2 of Review items." in facts and 'href="/review/C22A016?tab=items&amp;item=2"' in facts
+
+
+def test_each_box_on_the_page_carries_the_number_of_the_table_row_it_shows(db: psycopg.Connection) -> None:
+    """APC's note on R-03: the page and the table use the same numbers, and a row moves the page only on click."""
+    from app.review_view import Box, box_rows
+
+    rows = [("Method as printed", "TOC by 415.3"), ("Method used", "HACH 10267"), ("Applies to", "IT01 and IT02")]
+    assert box_rows(rows, [Box(0, 0, 1, 1, "HACH"), Box(0, 2, 1, 1, "HACH"), Box(0, 4, 1, 1, "xyz")], False) == [
+        2, 2, None]
+    assert box_rows(rows[:1], [Box(0, 0, 1, 1, "HT02")], True) == [1]  # a spot check's box is its printed value
+    prepared(db)
+    page = signed_in(REVIEWER).get("/review/C22A016?tab=items&item=2").text
+    assert 'class="q-row" data-row="2" role="button"' in page and 'data-row="2" style=' in page
+    assert "mouseenter" not in page

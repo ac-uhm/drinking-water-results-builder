@@ -430,6 +430,12 @@ def document_urls(conn: psycopg.Connection, doc_codes: list[str]) -> dict[str, s
         "SELECT doc_code, url FROM documents WHERE doc_code = ANY(%s)", (doc_codes,)).fetchall()}
 
 
+def document_names(conn: psycopg.Connection, doc_codes: list[str]) -> dict[str, tuple[str, str]]:
+    """Each catalog document's type and title, such as ("lab_report", "Laboratory Report, SDG C22A016, ...")."""
+    return {str(code): (str(kind), str(title)) for code, kind, title in conn.execute(
+        "SELECT doc_code, doc_type, title FROM documents WHERE doc_code = ANY(%s)", (doc_codes,)).fetchall()}
+
+
 def page_id(conn: psycopg.Connection, doc_code: str, page_number: int) -> int | None:
     row = conn.execute("SELECT p.id FROM pages p JOIN documents d ON d.id = p.document_id "
                        "WHERE d.doc_code = %s AND p.page_number = %s", (doc_code, page_number)).fetchone()
