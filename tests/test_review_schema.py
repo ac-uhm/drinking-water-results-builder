@@ -64,21 +64,25 @@ def typing(*answers: str) -> Callable[[str], str]:
 
 def test_the_accounts_are_saved_with_hashes_and_the_practice_reviewer_with_none(conn: psycopg.Connection) -> None:
     names = create_accounts(conn, typing("maintainer password 1", "maintainer password 1",
-                                         "reviewer password 22", "reviewer password 22"))
+                                         "reviewer password 22", "reviewer password 22",
+                                         "reviewer password 333", "reviewer password 333"))
     assert names == [name for name, _ in ACCOUNTS] + [PRACTICE[0]]
     saved = {name: (role, hash_) for name, role, hash_ in conn.execute(
         "SELECT name, role, password_hash FROM users WHERE name = ANY(%s)", (names,)).fetchall()}
-    assert saved["A. Ceria"][0] == "maintainer" and saved["E. Clarke"][0] == "reviewer"
+    assert [saved[name][0] for name in ("A. Ceria", "E. Clarke", "A. Kagawa-Viviani")] == [
+        "maintainer", "reviewer", "reviewer"]
     assert saved["Practice reviewer"] == ("practice", None)
     assert verify_password("maintainer password 1", saved["A. Ceria"][1])
     assert verify_password("reviewer password 22", saved["E. Clarke"][1])
+    assert verify_password("reviewer password 333", saved["A. Kagawa-Viviani"][1])
     assert not verify_password("reviewer password 22", saved["A. Ceria"][1])
     assert "password" not in str(saved)
 
 
 def test_running_it_again_changes_a_password_and_adds_no_second_account(conn: psycopg.Connection) -> None:
-    create_accounts(conn, typing("first password 1", "first password 1", "second password 2", "second password 2"))
-    create_accounts(conn, typing("new password 123", "new password 123", "second password 2", "second password 2"))
+    others = ("second password 2", "second password 2", "third password 33", "third password 33")
+    create_accounts(conn, typing("first password 1", "first password 1", *others))
+    create_accounts(conn, typing("new password 123", "new password 123", *others))
     rows = conn.execute("SELECT password_hash FROM users WHERE name = 'A. Ceria'").fetchall()
     assert len(rows) == 1 and verify_password("new password 123", rows[0][0])
     assert conn.execute("SELECT count(*) FROM users WHERE name = 'Practice reviewer'").fetchone() == (1,)

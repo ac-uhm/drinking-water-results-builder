@@ -1,4 +1,4 @@
-"""Create or update the app's accounts: the maintainer, the reviewer and the practice reviewer (D-119, D-120).
+"""Create or update the app's accounts: the maintainer, the reviewers and the practice reviewer (D-119, D-120, D-125).
 
 Each password is typed at the prompt, never taken from an argument, an environment variable or a file, and only its
 scrypt hash is stored. The practice reviewer has no password. Run it again to change a password.
@@ -16,7 +16,7 @@ from dotenv import load_dotenv
 
 from app.passwords import hash_password
 
-ACCOUNTS = [("A. Ceria", "maintainer"), ("E. Clarke", "reviewer")]
+ACCOUNTS = [("A. Ceria", "maintainer"), ("E. Clarke", "reviewer"), ("A. Kagawa-Viviani", "reviewer")]
 PRACTICE = ("Practice reviewer", "practice")
 
 
