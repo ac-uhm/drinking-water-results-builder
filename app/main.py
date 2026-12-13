@@ -2,6 +2,7 @@
 
 import os
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlencode
@@ -15,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
-from app import review_page, sessions
+from app import export, review_page, sessions
 from app.document_view import document_context, rows_on_page, start_heading
 from app.passwords import verify_password
 from app.review_items import copy_for_practice
@@ -371,6 +372,19 @@ def rulebook(request: Request, conn: Connection, who: SignedIn, rule: str = "", 
     user, _ = who
     return templates.TemplateResponse(request, "rulebook.html", {
         "step": "review", "user": user, **review_page.rulebook_context(conn, rule, batch, item, tab, filter)})
+
+
+# ---------- Dataset and Export (slice 3, D-136 to D-141) ----------
+
+@app.get("/dataset/export")
+def dataset_export(conn: Connection) -> Response:
+    """Everything reviewed, as a zip of results.csv, level_comparisons.csv, data_dictionary.csv and manifest.csv.
+    Anyone can export without signing in (docs/proposal.md); drafts are never in it (acceptance test 3)."""
+    exported_at = datetime.now(UTC)
+    body = export.build_export(conn, review_page.current_rulebook().version, exported_at)
+    name = f"zone-i1-results-{exported_at.astimezone(export.HAWAII):%Y-%m-%d}.zip"
+    return Response(body, media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 @app.post("/batches/prepare")
