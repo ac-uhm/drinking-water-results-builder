@@ -11,6 +11,7 @@ from app.prepare import Prepared, prepare
 from app.review_items import copy_for_practice, practice_source
 from app.rules import answer_problem, approval_blockers, context_problem
 from db.queries import (
+    practice_queue,
     review_progress,
     review_queue,
     run_cost_line,
@@ -213,3 +214,26 @@ def test_a_practice_run_is_never_approved_so_no_export_can_reach_it(loaded_db: p
                           "WHERE id = %s", (maintainer, practice))
     loaded_db.execute("UPDATE runs SET status = 'approved', approved_by = %s, approved_at = now() WHERE id = %s",
                       (maintainer, source.run_id))  # a real run can be
+
+
+def test_the_practice_queue_shows_the_practice_copy_and_marks_it_finished_once_every_item_is_answered(
+        loaded_db: psycopg.Connection) -> None:
+    source = prepared(loaded_db)
+
+    def entry() -> tuple[int, str, int, int]:
+        found = next(e for e in practice_queue(loaded_db) if e.batch_code == "C22A016")
+        return found.run_id, found.status, found.items, found.answered
+
+    assert entry() == (source.run_id, "draft", 9, 0)  # before practising, the batch to start from
+    practice = copy_for_practice(loaded_db, source.run_id)
+    tester = user(loaded_db, "Test practice", "practice")
+    items = run_items(loaded_db, practice)
+    for item in items[:8]:
+        loaded_db.execute("INSERT INTO decisions (review_item_id, decided_by, choice) VALUES (%s, %s, 'confirm')",
+                          (item.item_id, tester))
+    assert entry() == (practice, "practice", 9, 8)
+    loaded_db.execute("INSERT INTO decisions (review_item_id, decided_by, choice) VALUES (%s, %s, 'confirm')",
+                      (items[8].item_id, tester))
+    assert entry() == (practice, "practice_finished", 9, 9)
+    real = next(e for e in review_queue(loaded_db) if e.batch_code == "C22A016")
+    assert (real.run_id, real.status, real.answered) == (source.run_id, "draft", 0)  # the real run is untouched
