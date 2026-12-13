@@ -179,10 +179,40 @@ def test_the_rulebook_reads_docs_rulebook_md_and_links_back_to_the_item(db: psyc
     assert plans.index("Planned, not in the pilot") < plans.index("Changes</h2>") and "v3.1" in plans
 
 
-def test_each_answer_links_to_what_it_means(db: psycopg.Connection) -> None:
+def test_each_answer_shows_its_one_line_meaning_and_one_link_to_how_answers_work(db: psycopg.Connection) -> None:
+    """R-01: three equal choices, each with its definition; one link to the rulebook's How answers work."""
     prepared(db)
     page = signed_in(REVIEWER).get("/review/C22A016?tab=items&item=1").text
-    assert 'href="/rulebook?tab=answers#cant-tell"' in page and 'href="/rulebook?tab=answers#fix-the-value"' in page
+    assert page.count('class="choice"') == 3
+    for definition in ("What is shown agrees with the page", "Something is wrong, and you give the right value",
+                       "The page doesn&#39;t settle it, so approval waits"):
+        assert definition in page
+    assert page.count('href="/rulebook?tab=answers"') == 1 and "#cant-tell" not in page
+    assert "If it matches: " in page
+
+
+def test_the_items_are_listed_in_groups_and_a_flag_is_said_in_plain_words(db: psycopg.Connection) -> None:
+    """R-02 and R-04: the list groups the items; the method item's flag names what the model wrote and the page."""
+    prepared(db)
+    page = signed_in(REVIEWER).get("/review/C22A016?tab=items&item=2").text
+    assert page.index("Facts to confirm") < page.index("Missing information") < page.index("Spot checks")
+    assert "Item 2 of 9" in page and "Record the method used for both Total Organic Carbon results?" in page
+    assert "Not printed on the page" in page and "The model wrote “Total Organic Carbon”" in page
+    assert "it prints “TOC”" in page and "not on DOC-0041:p2" not in page
+    assert page.count('class="mk mk-flag"') == 1  # the flag marker on item 2 in the list
+
+
+def test_the_first_visit_replays_the_run_and_later_visits_open_on_the_items(db: psycopg.Connection) -> None:
+    """R-05: the run is replayed once per browser, ends on its summary, and never jumps away by itself."""
+    prepared(db)
+    client = signed_in(REVIEWER)
+    first = client.get("/review/C22A016").text
+    assert 'class="run tnum replaying"' in first and "Start reviewing 9 items" in first
+    assert "window.location.replace" not in first and "Ran once" in first and "Model requests" in first
+    later = client.get("/review/C22A016").text
+    assert 'aria-current="step"' in later and "replaying" not in later
+    run_tab = client.get("/review/C22A016?tab=run").text
+    assert "replaying" not in run_tab and "tab=run&amp;replay=1" in run_tab
 
 
 def test_the_apps_connection_commits_each_statement_as_it_runs() -> None:

@@ -290,20 +290,30 @@ def batch_run(request: Request, conn: psycopg.Connection, user: User, session: s
     return copy, redirect
 
 
+REPLAYED = "replayed"  # a cookie listing the batches whose recorded run this browser has already replayed (R-05)
+
+
 @app.get("/review/{batch_code}", response_class=HTMLResponse)
 def review_batch(request: Request, conn: Connection, who: SignedIn, batch_code: str, tab: str = "",
                  item: int = 1, answer: str = "", page: int = 0, confirm: bool = False, done: bool = False,
-                 error: str = "") -> Response:
-    """The canvas board V1Review for one batch."""
+                 error: str = "", replay: bool = False) -> Response:
+    """One batch's Review. The first visit opens on the recorded run, replayed; later visits open on the items."""
     user, session = who
     if user is None or session is None:
         return to_sign_in(request)
     run, redirect = batch_run(request, conn, user, session, batch_code)
     if redirect:
         return redirect
-    ask = review_page.Request(tab, item, answer, page, confirm, done, error)
-    return templates.TemplateResponse(request, "review.html", {
-        "step": "review", "autoplay": not tab, **review_page.review_context(conn, run, user, ask)})
+    seen = request.cookies.get(REPLAYED, "").split("|")
+    first_visit = not tab and batch_code not in seen
+    ask = review_page.Request(tab or ("run" if first_visit else "items"), item, answer, page, confirm, done, error,
+                              replay=replay or first_visit)
+    response = templates.TemplateResponse(request, "review.html", {
+        "step": "review", **review_page.review_context(conn, run, user, ask)})
+    if first_visit:
+        response.set_cookie(REPLAYED, "|".join([*filter(None, seen), batch_code]), max_age=365 * 24 * 3600, httponly=True,
+                            samesite="lax")
+    return response
 
 
 def review_url(batch_code: str, **params: object) -> str:

@@ -18,11 +18,14 @@ from app.batch_rows import READ_COPY
 from app.review_view import (
     ANSWERS,
     FACT_KINDS,
+    GROUPS,
     NOTE_LABEL,
+    ROLE_NAMES,
     RULES_APPLIED_BY_CODE,
     ItemView,
     build_items,
     fix_text,
+    plain_flags,
     step_views,
 )
 from app.rulebook import Rulebook
@@ -102,6 +105,7 @@ class Request:
     confirm: bool = False
     done: bool = False
     error: str = ""
+    replay: bool = False  # the run tab plays its recorded steps one by one (the first visit, or Replay)
 
 
 def _items(conn: psycopg.Connection, run: RunInfo) -> tuple[list[ItemView], list[queries.RunFact],
@@ -119,6 +123,23 @@ def _items(conn: psycopg.Connection, run: RunInfo) -> tuple[list[ItemView], list
     views = build_items(run.batch_code, items, facts, rows, queries.item_result_ids(conn, run.run_id),
                         queries.context_notes(conn, run.run_id), current_rulebook(), roles, urls, load_page)
     return views, facts, rows
+
+
+def _fact_rows(conn: psycopg.Connection, run: RunInfo, facts: list[queries.RunFact]) -> list[dict[str, object]]:
+    """The Facts tab: each fact with its kind, and any check's note in plain words (R-04)."""
+    roles = {d.doc_code: d.role for d in queries.batch_documents(conn, run.batch_code)}
+
+    def load_page(doc: str, number: int) -> queries.StoredPage | None:
+        return queries.document_page(conn, doc, number)
+
+    return [{"kind": FACT_KINDS.get(f.kind, f.kind), "fact": f,
+             "flag": plain_flags([f], roles, load_page)[0] if f.check_note else None} for f in facts]
+
+
+def _groups(views: list[ItemView]) -> list[tuple[str, str, list[ItemView]]]:
+    """The item list's groups, in order, leaving out empty ones (R-02)."""
+    return [(key, title, [v for v in views if v.group == key]) for key, title in GROUPS
+            if any(v.group == key for v in views)]
 
 
 def _can_answer(user: User, run: RunInfo) -> bool:
@@ -142,7 +163,8 @@ def review_context(conn: psycopg.Connection, run: RunInfo, user: User, ask: Requ
     answer_key = ask.answer if ask.answer in NOTE_LABEL and can_answer else ""
     return {
         "run": run, "user": user, "practice": practice, "tab": tab, "tabs": REVIEW_TABS,
-        "items": views, "current": current, "answered": answered, "total": len(views),
+        "items": views, "groups": _groups(views), "current": current, "answered": answered, "total": len(views),
+        "replay": ask.replay, "requests": int(requests[0]) if requests else 0,
         "progress": round(answered / len(views) * 100) if views else 0,
         "can_answer": can_answer, "answers": ANSWERS, "answer_key": answer_key, "anchor": anchor,
         "note_label": NOTE_LABEL.get(answer_key, ""),
@@ -155,12 +177,14 @@ def review_context(conn: psycopg.Connection, run: RunInfo, user: User, ask: Requ
         "done": ask.done,
         "error": ask.error,
         "page_index": min(max(ask.page, 0), len(current.evidence) - 1) if current and current.evidence else 0,
-        "facts": [{"kind": FACT_KINDS.get(f.kind, f.kind), "fact": f} for f in facts],
+        "facts": _fact_rows(conn, run, facts) if tab == "facts" else facts,
         "context_facts": [f for f in facts if f.kind == "recommendation"],
         "rows": [{"row": r, "read_as": read_as(r.value_printed or "", r.unit, r.lab_qualifier or "")} for r in rows],
         "steps": step_views(rows, steps_recorded, len(facts), len(views), int(requests[0]) if requests else 0, used),
         "started_at": (source.started_at if source else run.started_at).astimezone(HAWAII),
         "cost": queries.run_cost_line(conn, run.run_id),
+        "role_names": ROLE_NAMES,
+        "doc_roles": {d.doc_code: d.role for d in queries.batch_documents(conn, run.batch_code)},
         "documents": [d for d in queries.batch_documents(conn, run.batch_code)
                       if d.role != "lab_report" or READ_COPY.get(run.batch_code, d.doc_code) == d.doc_code],
     }
