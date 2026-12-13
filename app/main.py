@@ -4,18 +4,23 @@ import os
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Annotated
+from urllib.parse import urlencode
 
 import logfire
 import psycopg
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, Response
+from fastapi import Depends, FastAPI, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
+from app import review_page, sessions
 from app.document_view import document_context, rows_on_page, start_heading
+from app.passwords import verify_password
+from app.review_items import copy_for_practice
 from db import queries
+from db.queries import RunInfo, User
 
 load_dotenv()  # local runs read .env; Cloud Run sets the variables itself
 
@@ -55,6 +60,38 @@ def connection() -> Iterator[psycopg.Connection]:
 
 
 Connection = Annotated[psycopg.Connection, Depends(connection)]
+
+
+# ---------- Signing in (D-119, D-127, D-130) ----------
+
+def session_secret() -> str:
+    """SESSION_SECRET signs the sign-in cookie. Without it nobody can sign in, and the pages say so."""
+    return os.getenv("SESSION_SECRET", "")
+
+
+def signed_in(request: Request, conn: Connection) -> tuple[User | None, sessions.Session | None]:
+    session = sessions.read(request.cookies.get(sessions.COOKIE), session_secret())
+    user = queries.user_by_id(conn, session.user_id) if session else None
+    return (user, session) if user else (None, None)
+
+
+SignedIn = Annotated[tuple[User | None, sessions.Session | None], Depends(signed_in)]
+
+
+def safe_next(target: str | None) -> str:
+    """Where to go after signing in: a page of this app only, never another site."""
+    return target if target and target.startswith("/") and not target.startswith("//") else "/review"
+
+
+def with_session(response: Response, request: Request, session: sessions.Session) -> Response:
+    secure = request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+    response.set_cookie(sessions.COOKIE, sessions.sign(session, session_secret()), max_age=sessions.EIGHT_HOURS,
+                        httponly=True, secure=secure, samesite="lax")
+    return response
+
+
+def to_sign_in(request: Request) -> RedirectResponse:
+    return RedirectResponse("/sign-in?" + urlencode({"next": request.url.path}), status_code=303)
 
 
 class PrepareRequest(BaseModel):
@@ -179,6 +216,147 @@ def page_picture(conn: Connection, doc_code: str, page_number: int) -> Response:
     if data is None:
         raise HTTPException(status_code=404, detail="That page has no picture.")
     return Response(content=data, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/sign-in", response_class=HTMLResponse)
+def sign_in_page(request: Request, next: str | None = None, error: str = "") -> Response:
+    """The canvas board V1SignIn: initials and password, or the practice reviewer with none."""
+    return templates.TemplateResponse(request, "sign_in.html", {
+        "next": safe_next(next), "error": error, "configured": bool(session_secret())})
+
+
+@app.post("/sign-in")
+def sign_in(request: Request, conn: Connection, username: Annotated[str, Form()] = "",
+            password: Annotated[str, Form()] = "", next: Annotated[str, Form()] = "/review") -> Response:
+    if not session_secret():
+        raise HTTPException(status_code=503, detail="Sign-in is not set up on this server.")
+    found = queries.user_for_sign_in(conn, username)
+    if found is None or found[0].role == "practice" or not verify_password(password, found[1]):
+        return templates.TemplateResponse(request, "sign_in.html", {
+            "next": safe_next(next), "error": "That username and password don't match.", "configured": True,
+            "username": username}, status_code=401)
+    return with_session(RedirectResponse(safe_next(next), status_code=303), request, sessions.Session(found[0].user_id))
+
+
+@app.post("/sign-in/practice")
+def sign_in_practice(request: Request, conn: Connection) -> Response:
+    """The practice reviewer: no password, and a practice copy that the team's data never sees (D-075, D-120)."""
+    user = queries.practice_user(conn)
+    if not session_secret() or user is None:
+        raise HTTPException(status_code=503, detail="The practice reviewer is not set up on this server.")
+    return with_session(RedirectResponse("/review", status_code=303), request, sessions.Session(user.user_id))
+
+
+@app.post("/sign-out")
+def sign_out() -> Response:
+    response = RedirectResponse("/", status_code=303)
+    response.delete_cookie(sessions.COOKIE)
+    return response
+
+
+# ---------- Review (D-118, D-130) ----------
+
+@app.get("/review", response_class=HTMLResponse)
+def review_queue(request: Request, conn: Connection, who: SignedIn, tab: str = "waiting") -> Response:
+    """The canvas board V1ReviewQueue."""
+    user, _ = who
+    if user is None:
+        return to_sign_in(request)
+    return templates.TemplateResponse(request, "queue.html", {
+        "step": "review", "user": user, **review_page.queue_context(conn, user, tab)})
+
+
+def batch_run(request: Request, conn: psycopg.Connection, user: User, session: sessions.Session,
+              batch_code: str) -> tuple[RunInfo, Response | None]:
+    """The run this person reviews for a batch: the real run, or for the practice reviewer their own practice copy,
+    made the first time they open the batch. The second value is set when a new cookie must be sent."""
+    real = queries.review_run(conn, batch_code)
+    if real is None:
+        raise HTTPException(status_code=404, detail="That batch has no run to review.")
+    if user.role != "practice":
+        return real, None
+    if session.practice_run_id:
+        mine = queries.run_info(conn, session.practice_run_id)
+        if mine and mine.practice_of_run_id == real.run_id:
+            return mine, None
+    copy = queries.run_info(conn, copy_for_practice(conn, real.run_id))
+    assert copy is not None
+    redirect = with_session(RedirectResponse(str(request.url), status_code=303), request,
+                            sessions.Session(user.user_id, copy.run_id))
+    return copy, redirect
+
+
+@app.get("/review/{batch_code}", response_class=HTMLResponse)
+def review_batch(request: Request, conn: Connection, who: SignedIn, batch_code: str, tab: str = "",
+                 item: int = 1, answer: str = "", page: int = 0, confirm: bool = False, done: bool = False,
+                 error: str = "") -> Response:
+    """The canvas board V1Review for one batch."""
+    user, session = who
+    if user is None or session is None:
+        return to_sign_in(request)
+    run, redirect = batch_run(request, conn, user, session, batch_code)
+    if redirect:
+        return redirect
+    ask = review_page.Request(tab, item, answer, page, confirm, done, error)
+    return templates.TemplateResponse(request, "review.html", {
+        "step": "review", "autoplay": not tab, **review_page.review_context(conn, run, user, ask)})
+
+
+def review_url(batch_code: str, **params: object) -> str:
+    query = urlencode({key: "1" if value is True else value for key, value in params.items()
+                       if value not in (None, "", False)})
+    return f"/review/{batch_code}" + (f"?{query}" if query else "")
+
+
+@app.post("/review/{batch_code}/items/{n}/answer")
+async def answer_item(request: Request, conn: Connection, who: SignedIn, batch_code: str, n: int) -> Response:
+    user, session = who
+    if user is None or session is None:
+        return to_sign_in(request)
+    run, _ = batch_run(request, conn, user, session, batch_code)
+    form = await request.form()
+    rows = [str(form.get(f"row_{i}", "")) for i in range(20)]
+    problem, after = review_page.submit_answer(conn, run, user, n, str(form.get("answer", "")),
+                                               str(form.get("note", "")), rows)
+    if problem:
+        return RedirectResponse(review_url(batch_code, tab="items", item=n, answer=form.get("answer", ""),
+                                           error=problem), status_code=303)
+    # Once every item has an answer, the approve pop-up opens (the practice reviewer's says Practice finished).
+    every = all(i.state.latest is not None for i in queries.run_items(conn, run.run_id))
+    return RedirectResponse(review_url(batch_code, tab="items", item=after, confirm=every), status_code=303)
+
+
+@app.post("/review/{batch_code}/items/{n}/context")
+async def add_context(request: Request, conn: Connection, who: SignedIn, batch_code: str, n: int) -> Response:
+    user, session = who
+    if user is None or session is None:
+        return to_sign_in(request)
+    run, _ = batch_run(request, conn, user, session, batch_code)
+    form = await request.form()
+    problem = review_page.submit_context(conn, run, user, n, str(form.get("note", "")),
+                                         [str(v) for v in form.getlist("cited")], str(form.get("pages", "")))
+    return RedirectResponse(review_url(batch_code, tab="items", item=n, error=problem or ""), status_code=303)
+
+
+@app.post("/review/{batch_code}/approve")
+def approve(request: Request, conn: Connection, who: SignedIn, batch_code: str) -> Response:
+    user, session = who
+    if user is None or session is None:
+        return to_sign_in(request)
+    run, _ = batch_run(request, conn, user, session, batch_code)
+    problem = review_page.submit_approval(conn, run, user)
+    if problem:
+        return RedirectResponse(review_url(batch_code, tab="items", error=problem), status_code=303)
+    return RedirectResponse(review_url(batch_code, tab="items", done=True), status_code=303)
+
+
+@app.get("/rulebook", response_class=HTMLResponse)
+def rulebook(request: Request, conn: Connection, who: SignedIn, rule: str = "", batch: str = "",
+             item: int = 0) -> Response:
+    """The canvas board V1Rulebook, read from docs/rulebook.md."""
+    user, _ = who
+    return templates.TemplateResponse(request, "rulebook.html", {
+        "step": "review", "user": user, **review_page.rulebook_context(conn, rule, batch, item)})
 
 
 @app.post("/batches/prepare")

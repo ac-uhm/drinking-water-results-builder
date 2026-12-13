@@ -1,6 +1,7 @@
 """Queries the app runs against its database, one function each, with %s parameters only."""
 
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
@@ -235,6 +236,10 @@ class RunFact:
     check_note: str | None
     doc_code: str
     page_number: int
+    analyte: str | None = None
+    method: str | None = None
+    value: str | None = None
+    qualifier: str | None = None
 
 
 def run_facts(conn: psycopg.Connection, run_id: int) -> list[RunFact]:
@@ -242,15 +247,16 @@ def run_facts(conn: psycopg.Connection, run_id: int) -> list[RunFact]:
     run it copies."""
     rows = conn.execute(
         """
-        SELECT f.id, f.kind, s.sample_code, f.reason, f.check_note, d.doc_code, p.page_number
+        SELECT f.id, f.kind, s.sample_code, f.reason, f.check_note, d.doc_code, p.page_number,
+               f.analyte_printed, f.method_printed, f.value_printed, f.qualifier_printed
         FROM runs r JOIN facts f ON f.run_id = coalesce(r.practice_of_run_id, r.id)
         JOIN pages p ON p.id = f.page_id JOIN documents d ON d.id = p.document_id
         LEFT JOIN samples s ON s.id = f.sample_id
         WHERE r.id = %s ORDER BY f.id
         """, (run_id,)).fetchall()
-    return [RunFact(int(fact_id), str(kind), None if sample is None else str(sample), str(reason),
-                    None if note is None else str(note), str(doc), int(page))
-            for fact_id, kind, sample, reason, note, doc, page in rows]
+    return [RunFact(int(fact_id), str(kind), _text(sample), str(reason), _text(note), str(doc), int(page),
+                    _text(analyte), _text(method), _text(value), _text(qualifier))
+            for fact_id, kind, sample, reason, note, doc, page, analyte, method, value, qualifier in rows]
 
 
 @dataclass(frozen=True)
@@ -285,3 +291,186 @@ def run_cost_line(conn: psycopg.Connection, run_id: int) -> CostLine | None:
         return None
     model, cost, requests = row
     return cost_line(str(model), Decimal(cost), int(requests))
+
+
+def _text(value: object) -> str | None:
+    return None if value is None else str(value)
+
+
+# ---------- Signing in (D-119, D-127) ----------
+
+@dataclass(frozen=True)
+class User:
+    user_id: int
+    name: str  # initials, such as apc; the practice reviewer is "Practice reviewer"
+    role: str  # maintainer, reviewer or practice
+
+    @property
+    def initials(self) -> str:
+        return "P" if self.role == "practice" else self.name.upper()
+
+
+def user_for_sign_in(conn: psycopg.Connection, username: str) -> tuple[User, str | None] | None:
+    """The account a username names, ignoring capitals, with its password hash; None if there is no such account."""
+    row = conn.execute("SELECT id, name, role, password_hash FROM users WHERE lower(name) = lower(%s)",
+                       (username.strip(),)).fetchone()
+    return None if row is None else (User(int(row[0]), str(row[1]), str(row[2])), _text(row[3]))
+
+
+def user_by_id(conn: psycopg.Connection, user_id: int) -> User | None:
+    row = conn.execute("SELECT id, name, role FROM users WHERE id = %s", (user_id,)).fetchone()
+    return None if row is None else User(int(row[0]), str(row[1]), str(row[2]))
+
+
+def practice_user(conn: psycopg.Connection) -> User | None:
+    row = conn.execute("SELECT id, name, role FROM users WHERE role = 'practice' ORDER BY id LIMIT 1").fetchone()
+    return None if row is None else User(int(row[0]), str(row[1]), str(row[2]))
+
+
+# ---------- What Review shows (D-130) ----------
+
+@dataclass(frozen=True)
+class RunInfo:
+    run_id: int
+    status: str
+    batch_code: str
+    lab: str | None
+    practice_of_run_id: int | None
+    started_at: datetime
+    approved_by: str | None
+
+    @property
+    def source_run_id(self) -> int:
+        """The run whose facts, results and steps this run shows: itself, or the run a practice copy was made from."""
+        return self.practice_of_run_id or self.run_id
+
+
+def run_info(conn: psycopg.Connection, run_id: int) -> RunInfo | None:
+    row = conn.execute(
+        "SELECT r.id, r.status, b.batch_code, b.lab, r.practice_of_run_id, r.started_at, u.name FROM runs r "
+        "JOIN batches b ON b.id = r.batch_id LEFT JOIN users u ON u.id = r.approved_by WHERE r.id = %s",
+        (run_id,)).fetchone()
+    if row is None:
+        return None
+    run, status, batch, lab, practice_of, started, approver = row
+    return RunInfo(int(run), str(status), str(batch), _text(lab), None if practice_of is None else int(practice_of),
+                   started, _text(approver))
+
+
+def review_run(conn: psycopg.Connection, batch_code: str) -> RunInfo | None:
+    """The batch's run Review shows: its latest real run that has review items and didn't time out."""
+    entry = next((e for e in review_queue(conn) if e.batch_code == batch_code), None)
+    return None if entry is None else run_info(conn, entry.run_id)
+
+
+@dataclass(frozen=True)
+class RunRow:
+    """One rule-read row of a run, as Review's Rows tab and its items show it."""
+
+    result_id: int
+    sample_code: str
+    analyte: str
+    method: str
+    value_printed: str | None
+    unit: str
+    lab_qualifier: str | None
+    doc_code: str
+    page_number: int
+
+
+def run_rows(conn: psycopg.Connection, run_id: int) -> list[RunRow]:
+    """A run's rows in page order; a practice run shows the rows of the run it copies."""
+    rows = conn.execute(
+        """
+        SELECT x.id, s.sample_code, x.analyte_printed, x.method_printed, x.value_printed, x.unit, x.lab_qualifier,
+               d.doc_code, p.page_number
+        FROM runs r JOIN results x ON x.run_id = coalesce(r.practice_of_run_id, r.id)
+        JOIN samples s ON s.id = x.sample_id JOIN pages p ON p.id = x.page_id JOIN documents d ON d.id = p.document_id
+        WHERE r.id = %s ORDER BY p.page_number, x.id
+        """, (run_id,)).fetchall()
+    return [RunRow(int(rid), str(sample), str(analyte), str(method), _text(value), str(unit), _text(qualifier),
+                   str(doc), int(page)) for rid, sample, analyte, method, value, unit, qualifier, doc, page in rows]
+
+
+def item_result_ids(conn: psycopg.Connection, run_id: int) -> dict[int, int]:
+    """The result each spot check covers, by review item."""
+    return {int(item): int(result) for item, result in conn.execute(
+        "SELECT id, result_id FROM review_items WHERE run_id = %s AND result_id IS NOT NULL", (run_id,)).fetchall()}
+
+
+@dataclass(frozen=True)
+class ContextNote:
+    note: str
+    written_by: str
+    written_at: datetime
+    pages: tuple[tuple[str, int], ...]  # (document, page number)
+
+
+def context_notes(conn: psycopg.Connection, run_id: int) -> dict[int, list[ContextNote]]:
+    """The maintainer's notes on a run's items, oldest first, by review item."""
+    notes: dict[int, list[ContextNote]] = {}
+    for item, note, by, at, pages in conn.execute(
+            """
+            SELECT c.review_item_id, c.note, u.name, c.written_at,
+                   coalesce(array_agg(d.doc_code || ':' || p.page_number ORDER BY d.doc_code, p.page_number)
+                            FILTER (WHERE p.id IS NOT NULL), '{}')
+            FROM context_notes c JOIN review_items i ON i.id = c.review_item_id JOIN users u ON u.id = c.written_by
+            LEFT JOIN context_note_pages cp ON cp.context_note_id = c.id
+            LEFT JOIN pages p ON p.id = cp.page_id LEFT JOIN documents d ON d.id = p.document_id
+            WHERE i.run_id = %s GROUP BY c.id, u.name ORDER BY c.id
+            """, (run_id,)).fetchall():
+        cited = tuple((str(ref).split(":")[0], int(str(ref).split(":")[1])) for ref in pages)
+        notes.setdefault(int(item), []).append(ContextNote(str(note), str(by), at, cited))
+    return notes
+
+
+def document_urls(conn: psycopg.Connection, doc_codes: list[str]) -> dict[str, str]:
+    """Each document's public PDF link, for the documents that are in the catalog."""
+    return {str(code): str(url) for code, url in conn.execute(
+        "SELECT doc_code, url FROM documents WHERE doc_code = ANY(%s)", (doc_codes,)).fetchall()}
+
+
+def page_id(conn: psycopg.Connection, doc_code: str, page_number: int) -> int | None:
+    row = conn.execute("SELECT p.id FROM pages p JOIN documents d ON d.id = p.document_id "
+                       "WHERE d.doc_code = %s AND p.page_number = %s", (doc_code, page_number)).fetchone()
+    return None if row is None else int(row[0])
+
+
+def waiting_for_context(conn: psycopg.Connection) -> int:
+    """Items on real runs whose latest answer is Can't tell with no context added since: the maintainer's count."""
+    row = conn.execute(
+        f"""
+        WITH newest AS (
+            SELECT DISTINCT ON (review_item_id) review_item_id, choice, decided_at FROM decisions
+            ORDER BY review_item_id, id DESC
+        )
+        SELECT count(*) FROM newest
+        JOIN review_items i ON i.id = newest.review_item_id JOIN runs ON runs.id = i.run_id
+        WHERE newest.choice = 'cant_tell' AND {REAL_RUN} AND runs.status = 'draft'
+          AND NOT EXISTS (SELECT 1 FROM context_notes c WHERE c.review_item_id = i.id
+                          AND c.written_at > newest.decided_at)
+        """).fetchone()
+    return int(row[0]) if row else 0
+
+
+# ---------- What Review saves ----------
+
+def save_answer(conn: psycopg.Connection, item_id: int, user_id: int, choice: str, corrected_value: str | None,
+                note: str | None) -> None:
+    # clock_timestamp(), not now(): two writes in one transaction still get their real order.
+    conn.execute("INSERT INTO decisions (review_item_id, decided_by, choice, corrected_value, note, decided_at) "
+                 "VALUES (%s, %s, %s, %s, %s, clock_timestamp())", (item_id, user_id, choice, corrected_value, note))
+
+
+def save_context(conn: psycopg.Connection, item_id: int, user_id: int, note: str, page_ids: list[int]) -> None:
+    with conn.transaction():
+        row = conn.execute("INSERT INTO context_notes (review_item_id, written_by, note, written_at) "
+                           "VALUES (%s, %s, %s, clock_timestamp()) RETURNING id", (item_id, user_id, note)).fetchone()
+        assert row is not None
+        for cited in sorted(set(page_ids)):
+            conn.execute("INSERT INTO context_note_pages (context_note_id, page_id) VALUES (%s, %s)", (row[0], cited))
+
+
+def approve_run(conn: psycopg.Connection, run_id: int, user_id: int) -> None:
+    conn.execute("UPDATE runs SET status = 'approved', approved_by = %s, approved_at = now() "
+                 "WHERE id = %s AND status = 'draft' AND practice_of_run_id IS NULL", (user_id, run_id))

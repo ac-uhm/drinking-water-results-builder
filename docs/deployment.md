@@ -28,6 +28,7 @@ a pull request.
   | `DATABASE_URL` | `results-builder-db-connection` | the connection string of `results_app`, the limited database role, never the owner's |
   | `LLM_API_KEY` | `results-builder-llm-api-key` | the app's own gateway key, with a spending cap |
   | `LOGFIRE_TOKEN` | `drinking-water-results-builder-logfire-token` | a Logfire write token used only by Cloud Run |
+  | `SESSION_SECRET` | `results-builder-session-secret` | the key that signs the sign-in cookie (`app/sessions.py`); without it nobody can sign in |
 
   Because the references are pinned, a new secret version (for example after
   `scripts/set_app_role_password.py` changes the database password) is used

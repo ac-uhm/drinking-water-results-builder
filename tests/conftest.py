@@ -16,6 +16,9 @@ os.environ["LOGFIRE_TOKEN"] = ""
 # turns them on.
 os.environ["SHOW_API_DOCS"] = ""
 
+# The sign-in cookie is signed with a test value, never the real SESSION_SECRET.
+os.environ["SESSION_SECRET"] = "test-session-secret"
+
 # Prepare opens a Logfire span; a test that doesn't import app.main hasn't configured Logfire, and sends
 # nothing either way.
 os.environ["LOGFIRE_IGNORE_NO_CONFIG"] = "1"

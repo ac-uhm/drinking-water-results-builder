@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+{# The canvas board V1Review for one batch, with the differences decided in D-112, D-118 and D-128 to D-130. #}
+{% set base = '/review/' ~ run.batch_code %}
+{% block title %}Review: {{ run.batch_code }}{% endblock %}
+{% block body %}
+<div class="rv-head tnum">
+<div class="rv-head-in">
+<div>
+<a href="/review" class="back"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>Review</a>
+<div class="rv-title">
+<h1>{{ run.lab or 'Lab not yet confirmed' }}</h1>
+{% if run.status == 'approved' %}<span role="status" class="pill pill-locked"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Approved, answers locked</span>
+{% elif practice_finished %}<span role="status" class="pill">Practice finished</span>
+{% else %}<span role="status" class="pill">Ready for review</span>{% endif %}
+{% if practice %}<span class="chip-practice">Practice copy</span>{% endif %}
+</div>
+<p class="facts-line"><span class="c-docid">{{ run.batch_code }}</span>{% for d in documents %}<a class="c-docid" href="/batches/{{ run.batch_code }}/documents/{{ d.doc_code }}" data-tip="{{ d.title }}">{{ d.doc_code }}</a>{% endfor %}</p>
+</div>
+<div class="rv-actions">
+<div class="progress"><div aria-live="polite">{{ answered }} of {{ total }} answered</div><div class="bar"><div style="width: {{ progress }}%"></div></div></div>
+{% if user.role == 'reviewer' and not practice and run.status == 'draft' %}
+{% if can_approve %}<a class="btn-dark" href="{{ base }}?tab=items&amp;confirm=1">Approve batch</a>
+{% else %}<span class="btn-off" data-tip="{{ blockers | join(' ') }}" data-tip-at="end" tabindex="0">Approve batch</span>{% endif %}
+{% endif %}
+</div>
+</div>
+</div>
+
+<div class="rv-tabs-in">
+<nav class="tabs" aria-label="This batch">
+{% for key, label in tabs %}<a href="{{ base }}?tab={{ key }}" class="tab{% if tab == key %} on{% endif %}"{% if tab == key %} aria-current="page"{% endif %}>{{ label }}{% if key == 'items' %} <span class="muted">{{ answered }}/{{ total }}</span>{% elif key == 'facts' %} <span class="muted">{{ facts | length }}</span>{% elif key == 'rows' %} <span class="muted">{{ rows | length }}</span>{% endif %}</a>{% endfor %}
+</nav>
+</div>
+
+{% if tab == 'run' %}
+<main class="page tnum">
+<section aria-labelledby="run-h" class="run-card">
+<div class="run-top"><h2 id="run-h">How the model read this batch</h2><span class="muted">Recorded run of {{ started_at.day }} {{ started_at.strftime('%b %Y') }}, replayed: {{ steps | length }} steps</span></div>
+<ol class="steps-list">
+{% for s in steps %}
+<li class="step-row" style="--i: {{ loop.index }}">
+<span class="step-icon{% if s.kind == 'alert' %} alert{% endif %}" aria-hidden="true">
+{% if s.kind == 'rows' %}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 10h18M3 15h18M9 4v16"></path></svg>
+{% elif s.kind == 'facts' %}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path></svg>
+{% elif s.kind == 'rules' %}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"></path></svg>
+{% elif s.kind == 'alert' %}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3 2 20h20z"></path><path d="M12 10v4"></path><path d="M12 17h.01"></path></svg>
+{% else %}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"></path></svg>{% endif %}
+</span>
+<div><p class="step-text">{% if s.tool %}<span class="mono">{{ s.tool }}</span> {% endif %}{{ s.text }}</p>{% if s.sub %}<p class="step-sub">{{ s.sub }}</p>{% endif %}</div>
+<div>{% if s.doc_code %}<a class="c-docid" href="/batches/{{ run.batch_code }}/documents/{{ s.doc_code }}{% if s.page_number %}?page={{ s.page_number }}{% endif %}" data-tip="Open {{ s.doc_code }}{% if s.page_number %} at page {{ s.page_number }}{% endif %}" data-tip-at="end">{{ s.doc_code }}{% if s.page_number %} p. {{ s.page_number }}{% endif %}</a>{% endif %}</div>
+</li>
+{% endfor %}
+</ol>
+{% if cost %}<p class="cost"><a href="{{ cost.source_url }}" target="_blank" rel="noopener" data-tip="{{ cost.hover }}">{{ cost.text }}</a></p>{% endif %}
+</section>
+</main>
+{% endif %}
+
+{% if tab == 'items' and current %}
+<main class="page tnum">
+<nav aria-label="Items in this batch"><ol class="item-steps">
+{% for v in items %}
+<li><a href="{{ base }}?tab=items&amp;item={{ v.n }}" class="item-step{% if v.n == current.n %} on{% endif %}"{% if v.n == current.n %} aria-current="step"{% endif %}>
+<span class="dot{% if v.state.latest %} done{% endif %}" aria-hidden="true">{% if v.state.latest %}{{ '✓' if v.state.latest.choice == 'confirm' else ('✎' if v.state.latest.choice == 'correct' else '?') }}{% else %}{{ v.n }}{% endif %}</span>
+<span><strong>{{ v.label }}</strong><span>{{ v.latest_label or 'To decide' }}</span></span>
+</a></li>
+{% endfor %}
+</ol></nav>
+
+<div class="item-grid">
+<section aria-labelledby="q-h" class="question">
+{% if error %}<p class="err" role="alert">{{ error }}</p>{% endif %}
+<h2 id="q-h">{{ current.question }}</h2>
+{% if current.detail %}<p class="detail">{{ current.detail }}</p>{% endif %}
+{% if current.rows %}<dl class="qrows">{% for label, value in current.rows %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>{% endif %}
+{% if current.flags %}<div class="flag" role="note"><p><strong>Flagged by the checks on the model's facts</strong></p><ul>{% for f in current.flags %}<li>{{ f }}</li>{% endfor %}</ul></div>{% endif %}
+{% if current.rule_title %}
+<div class="rule-box">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">{% if current.rule_id %}<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"></path>{% else %}<circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path>{% endif %}</svg>
+<div><p class="rule-t">{{ current.rule_title }}</p><p class="rule-x">{{ current.rule_text }}</p>
+{% if current.rule_id %}<a href="/rulebook?rule={{ current.rule_id }}&amp;batch={{ run.batch_code }}&amp;item={{ current.n }}" class="go">Open in the rulebook</a>{% endif %}</div>
+</div>
+{% endif %}
+<div class="if-match"><p>If it matches the report</p><p>{{ current.if_match }}</p></div>
+
+{% if current.state.latest and not answer_key %}
+<div role="status" class="decision">
+<p class="decision-k">{{ current.latest_label }}{% if current.latest_by %} <span class="muted">by {{ current.latest_by | upper if current.latest_by != 'Practice reviewer' else 'the practice reviewer' }}</span>{% endif %}</p>
+{% if current.latest_fix %}<p class="pre">{{ current.latest_fix }}</p>{% endif %}
+{% if current.latest_note %}<p class="pre">{{ current.latest_note }}</p>{% endif %}
+{% if current.state.latest.choice == 'cant_tell' %}<p class="blocks"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>{% if current.notes and current.notes[-1].written_at > current.state.latest.decided_at %}Context added: answer again to decide{% else %}Blocks approval until the maintainer adds context and you decide{% endif %}</p>{% endif %}
+</div>
+{% endif %}
+
+{% for c in current.notes %}
+<div class="context-note"><p class="decision-k">Context from {{ c.written_by | upper }}</p><p class="pre">{{ c.note }}</p>
+{% if c.pages %}<p class="facts-line">{% for doc, page in c.pages %}<a class="c-docid" href="/batches/{{ run.batch_code }}/documents/{{ doc }}?page={{ page }}">{{ doc }} p. {{ page }}</a>{% endfor %}</p>{% endif %}</div>
+{% endfor %}
+
+{% if can_answer %}
+<div role="group" aria-label="Your answer" class="answers">
+{% for choice, key, label, definition in answers %}
+<a href="{{ base }}?tab=items&amp;item={{ current.n }}&amp;answer={{ key }}" class="answer a-{{ key }}{% if answer_key == key or (not answer_key and current.state.latest and current.state.latest.choice == choice) %} pressed{% endif %}"{% if answer_key == key %} aria-current="true"{% endif %}>
+<span class="answer-l">{{ label }}</span><span class="answer-d">{{ definition }}</span></a>
+{% endfor %}
+</div>
+{% if answer_key %}
+<form method="post" action="{{ base }}/items/{{ current.n }}/answer" class="answer-form">
+<input type="hidden" name="answer" value="{{ answer_key }}">
+{% if answer_key == 'fix' %}{% for label, value in current.rows %}<label class="field-l small">{{ label }}<input class="field" name="row_{{ loop.index0 }}" value="{{ '' if value == 'Not stated' else value }}"></label>{% endfor %}{% endif %}
+<label class="field-l">{{ note_label }}<textarea class="field" name="note" rows="3"{% if answer_key != 'match' %} required{% endif %}></textarea></label>
+<div class="form-buttons"><button type="submit" class="btn-dark">Save answer</button><a class="btn-light" href="{{ base }}?tab=items&amp;item={{ current.n }}">Cancel</a></div>
+</form>
+{% endif %}
+{% endif %}
+
+{% if can_add_context %}
+<form method="post" action="{{ base }}/items/{{ current.n }}/context" class="answer-form">
+<p class="decision-k">Add context for the reviewer</p>
+<label class="field-l">Note (required)<textarea class="field" name="note" rows="3" required></textarea></label>
+<fieldset class="cite"><legend>Pages it cites</legend>
+{% for e in current.evidence %}<label><input type="checkbox" name="cited" value="{{ e.doc_code }}:{{ e.page_number }}"> {{ e.doc_code }} p. {{ e.page_number }}</label>{% endfor %}
+<label class="field-l small">Other pages, such as DOC-0077 p. 1<input class="field" name="pages"></label>
+</fieldset>
+<div class="form-buttons"><button type="submit" class="btn-dark">Add context</button></div>
+</form>
+{% endif %}
+
+{% for f in context_facts %}
+<aside class="shown-context" aria-label="Data review report">
+<div><p class="decision-k">Shown for context</p><p>{{ f.reason }}</p></div>
+<a class="c-docid" href="/batches/{{ run.batch_code }}/documents/{{ f.doc_code }}?page={{ f.page_number }}" data-tip="Open {{ f.doc_code }} at page {{ f.page_number }}" data-tip-at="end">{{ f.doc_code }} p. {{ f.page_number }}</a>
+</aside>
+{% endfor %}
+</section>
+
+{% set ev = current.evidence[page_index] if current.evidence else none %}
+<section aria-labelledby="ev-h" class="evidence">
+{% if ev %}
+<div class="ev-top"><h2 id="ev-h">{{ ev.label }}</h2>
+<a class="pdfgo" href="{{ ev.pdf_url }}" target="_blank" rel="noopener" data-tip="Open the PDF at this page" data-tip-at="end"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg><span class="sr">Open the PDF at this page</span></a></div>
+{% if current.evidence | length > 1 %}<div class="page-tabs" role="tablist" aria-label="Evidence pages">{% for e in current.evidence %}<a role="tab" aria-selected="{{ 'true' if loop.index0 == page_index else 'false' }}" class="page-tab{% if loop.index0 == page_index %} on{% endif %}" href="{{ base }}?tab=items&amp;item={{ current.n }}&amp;page={{ loop.index0 }}{% if answer_key %}&amp;answer={{ answer_key }}{% endif %}">{{ e.doc_code }} p. {{ e.page_number }}</a>{% endfor %}</div>{% endif %}
+<div class="viewer" data-scroll="{{ ev.boxes[0].y if ev.boxes else 0 }}">
+{% if ev.img_url %}
+<div class="pimg" role="img" aria-label="{{ ev.label }}{% if ev.boxes %}, with the line{{ 's' if ev.boxes | length > 1 }} it rests on boxed{% endif %}">
+<img src="{{ ev.img_url }}" alt="">
+{% for b in ev.boxes %}<span class="ann box show" style="left: {{ b.x }}%; top: {{ b.y }}%; width: {{ b.w }}%; height: {{ b.h }}%"></span>{% endfor %}
+</div>
+{% else %}
+<div class="pnone"><p>This page has no picture in the app.</p><a class="go" href="{{ ev.pdf_url }}" target="_blank" rel="noopener">Open the PDF at p. {{ ev.page_number }}</a></div>
+{% endif %}
+</div>
+{% endif %}
+</section>
+</div>
+</main>
+{% endif %}
+
+{% if tab == 'facts' %}
+<main class="page tnum">
+<section aria-labelledby="facts-h" class="facts-card">
+<h2 id="facts-h" class="sr">What the model found</h2>
+<ol class="facts-list">
+{% for f in facts %}
+<li><span class="kind">{{ f.kind }}</span><span>{{ f.fact.reason }}{% if f.fact.check_note %}<span class="flag-inline">Flagged: {{ f.fact.check_note }}</span>{% endif %}</span>
+<a class="c-docid" href="/batches/{{ run.batch_code }}/documents/{{ f.fact.doc_code }}?page={{ f.fact.page_number }}" data-tip="Open {{ f.fact.doc_code }} at page {{ f.fact.page_number }}" data-tip-at="end">{{ f.fact.doc_code }} p. {{ f.fact.page_number }}</a></li>
+{% endfor %}
+</ol>
+<p class="foot-note">Each fact's page was read in this run, and its printed values were checked against that page.</p>
+</section>
+</main>
+{% endif %}
+
+{% if tab == 'rows' %}
+<main class="page tnum">
+<div class="rows-wrap"><table class="rt">
+<thead><tr><th scope="col">Sample</th><th scope="col">Analyte</th><th scope="col">Read as</th><th scope="col">Lab qualifier</th><th scope="col">Printed as</th><th scope="col">Source</th></tr></thead>
+<tbody>
+{% for r in rows %}<tr><td class="mono">{{ r.row.sample_code }}</td><th scope="row">{{ r.row.analyte }}</th><td>{{ r.read_as }}</td><td class="mono">{{ r.row.lab_qualifier or '' }}</td><td class="mono">{{ r.row.value_printed or '' }} {{ r.row.lab_qualifier or '' }}</td>
+<td><a class="c-docid" href="/batches/{{ run.batch_code }}/documents/{{ r.row.doc_code }}?page={{ r.row.page_number }}" data-tip="Open {{ r.row.doc_code }} at page {{ r.row.page_number }}" data-tip-at="end">{{ r.row.doc_code }} p. {{ r.row.page_number }}</a></td></tr>{% endfor %}
+</tbody></table></div>
+</main>
+{% endif %}
+
+{% if confirm %}
+<div class="overlay"><div role="dialog" aria-modal="true" aria-labelledby="ap-h" class="dialog">
+<h2 id="ap-h">{% if practice %}Practice finished{% else %}All {{ total }} items answered{% endif %}</h2>
+<p class="muted">{% if practice %}This is what approving does. Nothing was approved or exported.{% else %}Approving records these answers under your initials.{% endif %}</p>
+<ul class="summary">{% for v in items %}<li><span>{{ v.label }}</span><span>{{ v.latest_label or 'Not answered' }}</span></li>{% endfor %}</ul>
+<dl class="summary-dl"><dt>Rows that {{ 'would move' if practice else 'move' }} to the Dataset</dt><dd>{{ rows | length }}</dd>{% if not practice %}<dt>Approved by</dt><dd>{{ user.initials }}</dd>{% endif %}</dl>
+{% if practice %}
+<a class="btn-dark wide" href="/review">Back to the queue</a>
+<a class="btn-light wide" href="{{ base }}?tab=items">Keep reviewing</a>
+{% else %}
+<form method="post" action="{{ base }}/approve"><button type="submit" class="btn-dark wide">Approve batch<span class="btn-sub">Answers lock after approval</span></button></form>
+<a class="btn-light wide" href="{{ base }}?tab=items">Keep reviewing</a>
+{% endif %}
+</div></div>
+{% endif %}
+
+{% if done and run.status == 'approved' %}
+<div class="overlay"><div role="dialog" aria-modal="true" aria-labelledby="done-h" class="dialog">
+<h2 id="done-h">{{ run.batch_code }} approved</h2>
+<p class="muted">{{ rows | length }} rows move to the Dataset. Answers are locked.</p>
+<a class="btn-dark wide" href="/review?tab=approved">Back to the queue</a>
+<a class="btn-light wide" href="{{ base }}?tab=items">Stay on this batch</a>
+</div></div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+// The recorded run replays step by step, as on the canvas; opening the batch then moves on to the items.
+{% if tab == 'run' and autoplay %}
+const steps = {{ steps | length }};
+setTimeout(() => { window.location.replace("{{ base }}?tab=items"); }, steps * 450 + 900);
+{% endif %}
+// Bring the boxed line into view.
+document.querySelectorAll(".viewer").forEach((v) => {
+  const img = v.querySelector("img");
+  const go = () => { v.scrollTop = Math.max(0, Number(v.dataset.scroll) / 100 * v.scrollHeight - 140); };
+  if (img && !img.complete) img.addEventListener("load", go); else go();
+});
+</script>
+{% endblock %}
