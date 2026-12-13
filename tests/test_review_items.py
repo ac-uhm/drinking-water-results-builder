@@ -123,8 +123,10 @@ def test_review_reads_a_runs_facts_steps_and_cost(loaded_db: psycopg.Connection)
     assert [f.kind for f in run_facts(loaded_db, outcome.run_id)] == [
         "sample_type", "sample_type", "sample_type", "qualifier", "qualifier", "method_used", "coverage"]
     steps = run_steps(loaded_db, outcome.run_id)
-    assert [(s.tool_name, s.doc_code, s.page_number) for s in steps][:3] == [
-        ("list_batch_documents", None, None), ("read_page", "DOC-0077", 1), ("read_page", "DOC-0077", 2)]
+    # The model asks for four pages in one turn, and the tools run at the same time, so they finish in any order.
+    assert (steps[0].tool_name, steps[0].doc_code) == ("list_batch_documents", None)
+    assert sorted((s.doc_code, s.page_number) for s in steps if s.tool_name == "read_page") == [
+        ("DOC-0041", 2), ("DOC-0077", 1), ("DOC-0077", 2), ("DOC-0077", 3)]
     loaded_db.execute("UPDATE runs SET cost_usd = 0.00283, requests = 6 WHERE id = %s", (outcome.run_id,))
     line = run_cost_line(loaded_db, outcome.run_id)
     assert line is not None

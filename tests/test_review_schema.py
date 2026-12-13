@@ -87,7 +87,7 @@ def test_running_it_again_changes_a_password_and_adds_no_second_account(conn: ps
 
 
 def test_a_username_must_be_initials_and_the_role_one_of_two(capsys: pytest.CaptureFixture[str]) -> None:
-    assert ask_account(typing("A. Ceria", "a1", "apc", "admin", "Reviewer")) == ("apc", "reviewer")
+    assert ask_account(typing("J. Doe", "a1", "apc", "admin", "Reviewer")) == ("apc", "reviewer")
     assert ask_account(typing("")) is None
 
 
