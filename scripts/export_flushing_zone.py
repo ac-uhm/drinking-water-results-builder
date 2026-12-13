@@ -1,4 +1,4 @@
-"""Export one Navy flushing zone from A. Ceria's digitized GeoPackage to GeoJSON for the map.
+"""Export one Navy flushing zone from APC's digitized GeoPackage to GeoJSON for the map.
 
 The polygons were georeferenced and digitized for the Address Lookup app
 (app/data/navy_flushing_zones_4326.gpkg, EPSG:4326). The geometry is copied as is.
