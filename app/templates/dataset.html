@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{# The Dataset (canvas boards V1Dataset, V1DatasetEmpty, V1DatasetFilters, V1Export; D-137 to D-149), with the design
+   brief's rules on top: one green action, no separators, icons only from the key, every value linked to its page. #}
+{% block title %}{% if practice %}Practice copy of the Dataset{% else %}Dataset{% endif %}{% endblock %}
+
+{% macro cell(c, at) -%}
+{%- if c.kind == 'waiting' %}{% set p = c.parts[0] %}<a class="mk-wait" href="{{ p.href }}" data-tip="{{ p.tip }}" data-tip-at="{{ at }}">{{ icon('waiting', 16) }}<span>{{ p.text }}</span></a>
+{%- elif c.kind == 'fixed' %}{% set p = c.parts[0] %}<a class="mk-fixed" href="{{ p.href }}" data-tip="{{ p.tip }}" data-tip-at="{{ at }}">{{ icon('fix', 15) }}<span>{{ p.text }}</span></a>
+{%- elif c.kind == 'src' %}{% set p = c.parts[0] %}<a class="c-docid" href="{{ p.href }}"{% if p.outside %} target="_blank" rel="noopener"{% endif %} data-tip="{{ p.tip }}" data-tip-at="left">{{ p.text }}</a>
+{%- else %}{% for p in c.parts %}{% if not loop.first %}, {% endif %}
+{%- if p.href %}<a href="{{ p.href }}"{% if p.outside %} target="_blank" rel="noopener"{% endif %}{% if p.tip %} data-tip="{{ p.tip }}" data-tip-at="{{ at }}"{% endif %}>{{ p.text }}{% if p.outside %}<span class="pdf-i">{{ icon('pdf', 12) }}<span class="sr"> (PDF)</span></span>{% endif %}</a>
+{%- elif p.tip %}<span data-tip="{{ p.tip }}" data-tip-at="{{ at }}">{{ p.text }}</span>
+{%- else %}{{ p.text }}{% endif %}{% endfor %}{% endif %}
+{%- endmacro %}
+
+{% macro off_chip(label) -%}
+<span class="chip off" role="button" aria-disabled="true" tabindex="0" data-tip="Not used in v1">{{ label }}{{ icon('chevron', 14) }}</span>
+{%- endmacro %}
+
+{% macro menu(name, label, opts, clear_href, find=false) -%}
+{%- set chosen = opts | selectattr('on') | list -%}
+<details class="fm">
+<summary class="chip{% if chosen %} on{% endif %}">{{ label }}{% if chosen | length == 1 %}: {{ chosen[0].value }}{% elif chosen %}: {{ chosen | length }}{% endif %}{{ icon('chevron', 14) }}</summary>
+<div class="pop tnum" role="group" aria-label="{{ label }}">
+{% if find %}<label class="sr" for="find-{{ name }}">Search {{ label | lower }}s</label><input id="find-{{ name }}" class="field find" type="search" placeholder="Street or ID" data-find>{% endif %}
+<div class="opts">
+{% for o in opts %}<label class="opt"><input type="checkbox" name="{{ name }}" value="{{ o.value }}"{% if o.on %} checked{% endif %}><span{% if o.value in ('Not grouped', 'Not mapped') %} class="muted"{% endif %}>{{ o.value }}</span><span class="n">{{ o.count }}</span></label>
+{% endfor %}</div>
+<div class="foot"><a class="clear" href="{{ clear_href }}">Clear</a><button type="submit" class="done">Done</button></div>
+</div>
+</details>
+{%- endmacro %}
+
+{% block body %}
+<main class="page ds">
+
+{% if practice %}
+<section class="practice-banner" aria-labelledby="pb-h">
+<div><p id="pb-h" class="pb-t">Practice copy</p>
+<p>The Dataset as your practice answers would make it. Nothing was approved or exported.</p></div>
+<a class="btn-light" href="/review">Back to the queue</a>
+</section>
+{% endif %}
+
+<div class="ds-head">
+<div>
+<h1 class="page-h1">Dataset</h1>
+{% if practice %}
+<p class="ds-run tnum"><strong>{{ pool }}</strong> rows from {{ batch_code }}{% if lab %}, {{ lab }}{% endif %}, with your practice answers.</p>
+{% elif not empty %}
+{% for r in runs %}
+<p class="ds-run tnum">{% if r.approved %}<strong>{{ r.rows }}</strong> reviewed rows from {{ r.batch_code }}{% if r.lab %}, {{ r.lab }}{% endif %}, approved by {{ r.approved_by }} on {{ r.approved_on }}.
+<a href="/review/{{ r.batch_code }}?tab=items">See the {{ r.decisions }} review decisions</a>
+{% else %}<strong>{{ r.rows }}</strong> rows from {{ r.batch_code }}{% if r.lab %}, {{ r.lab }}{% endif %}, waiting for review.
+<a href="/review/{{ r.batch_code }}">Review {{ r.batch_code }}</a>{% endif %}</p>
+{% else %}
+<p class="ds-run">No batch has rows to show yet.</p>
+{% endfor %}
+{% endif %}
+</div>
+{% if practice %}
+<span class="btn-off ds-export" role="button" aria-disabled="true" tabindex="0" data-tip="Practice copy: nothing is exported" data-tip-at="end">{{ icon('export', 16) }}Export</span>
+{% elif not empty %}
+<a class="btn-dark ds-export" href="{{ export_href }}"><span class="btn-row">{{ icon('export', 16) }}Export</span></a>
+{% endif %}
+</div>
+
+{% if empty %}
+<section class="ds-empty" aria-labelledby="empty-h">
+<h2 id="empty-h">No reviewed rows yet</h2>
+{% if waiting %}
+<p class="tnum">The {{ waiting_rows }} rows from {{ waiting | map(attribute='batch_code') | join(' and ') }} appear here once {{ 'the batch is' if waiting | length == 1 else 'each batch is' }} approved.</p>
+<div class="ds-empty-go">
+{% for w in waiting %}<a class="btn-dark" href="/review/{{ w.batch_code }}"><span class="btn-row">Review {{ w.batch_code }}{{ icon('open', 16) }}</span></a>{% endfor %}
+<a class="btn-light" href="{{ flip_href }}"><span class="btn-row">{{ icon('waiting', 16) }}Show the {{ waiting_rows }} rows waiting for review</span></a>
+</div>
+{% else %}
+<p>Rows appear here once a batch is prepared and approved.</p>
+<div class="ds-empty-go"><a class="btn-dark" href="/review">Go to Review</a></div>
+{% endif %}
+</section>
+
+{% else %}
+<form method="get" action="{{ path }}" class="ds-form">
+<input type="hidden" name="cols" value="1">
+{% if ask.sort != 'analyte' or ask.desc %}<input type="hidden" name="sort" value="{{ ask.sort }}"><input type="hidden" name="dir" value="{{ 'desc' if ask.desc else 'asc' }}">{% endif %}
+{% if not ask.reviewed_only %}<input type="hidden" name="reviewed" value="0">{% endif %}
+
+<div class="ds-search">
+<label class="sr" for="rows-q">Filter rows</label>
+{{ icon('search', 18) }}<input id="rows-q" class="field" type="search" name="q" value="{{ ask.q }}" placeholder="Filter rows, for example benzene, IT02 or Papaw Place">
+{# The first submit button: Enter in the search box presses it, never the Reviewed only switch below #}
+<button type="submit" class="btn-light ds-go">Search</button>
+</div>
+
+<div class="ds-bar">
+<span class="ds-by">Filter by</span>
+{{ menu('category', 'Category', categories, clear_category_href) }}
+{{ off_chip('Stage') }}
+{{ off_chip('Agency') }}
+{{ menu('location', 'Location', locations, clear_location_href, true) }}
+{{ off_chip('Date') }}
+{{ off_chip('Lab') }}
+{% if practice %}
+<span class="chip off" role="switch" aria-checked="true" aria-disabled="true" tabindex="0" data-tip="A practice copy has no rows waiting for review"><span class="knob on" aria-hidden="true"><span></span></span>Reviewed only</span>
+{% else %}
+<button type="submit" name="flip" value="1" class="chip switch" role="switch" aria-checked="{{ 'true' if ask.reviewed_only else 'false' }}"><span class="knob{% if ask.reviewed_only %} on{% endif %}" aria-hidden="true"><span></span></span>Reviewed only</button>
+{% endif %}
+{% if filtering %}<a class="clear-all" href="{{ clear_href }}">{{ icon('clear', 14) }}Clear all</a>{% endif %}
+<span class="ds-count tnum"><strong>{{ count }}</strong> {{ 'row' if count == 1 else 'rows' }}</span>
+
+<details class="fm cols">
+<summary class="chip">Columns{{ icon('chevron', 14) }}</summary>
+<div class="pop pop-cols" role="group" aria-label="Columns">
+<details class="in-table"><summary>In the table: {{ in_table | selectattr('on') | list | length }} columns{{ icon('chevron', 14) }}</summary>
+<div class="col-grid">{% for p in in_table %}<label class="opt"{% if not p.live %} data-tip="{{ p.tip }}"{% endif %}><input type="checkbox" name="col" value="{{ p.key }}"{% if p.on %} checked{% endif %}{% if not p.live %} disabled{% endif %}><span>{{ p.label }}</span></label>{% endfor %}</div>
+</details>
+<p class="pop-h">Add columns</p>
+<div class="col-grid">{% for p in added %}<label class="opt{% if not p.live %} off{% endif %}" data-tip="{{ p.tip }}"><input type="checkbox"{% if p.key %} name="col" value="{{ p.key }}"{% endif %}{% if p.on %} checked{% endif %}{% if not p.live %} disabled{% endif %}><span>{{ p.label }}</span></label>{% endfor %}</div>
+<div class="foot"><span class="muted">Always exported: latitude and longitude, where known</span><button type="submit" class="done">Done</button></div>
+</div>
+</details>
+</div>
+</form>
+
+{% if rows %}
+<div class="dtw" role="region" aria-label="Dataset rows" tabindex="0">
+<table class="dt tnum">
+<thead><tr>
+{% for h in headers %}<th scope="col" class="c-{{ h.column.key }}" aria-sort="{{ h.sort }}"{% if h.column.tip %} data-tip="{{ h.column.tip }}" data-tip-at="below"{% endif %}><a href="{{ h.href }}">{{ h.column.label }}{% if h.sort != 'none' %}<span class="sr">, sorted {{ h.sort }}</span>{% endif %}</a></th>{% endfor %}
+</tr></thead>
+<tbody>
+{% for r in rows %}<tr{% if r.waiting %} class="waiting"{% endif %}>
+{%- for c in r.cells %}{% set col = columns[loop.index0] %}{% set at = 'right' if loop.index0 < (r.cells | length) // 2 else 'left' %}
+{%- if col.key == 'analyte' %}<th scope="row" class="c c-analyte">{{ cell(c, at) }}</th>
+{%- else %}<td class="c c-{{ col.key }}{% if c.kind %} k-{{ c.kind }}{% endif %}">{{ cell(c, at) }}</td>{% endif %}
+{%- endfor %}</tr>
+{% endfor %}</tbody>
+</table>
+</div>
+{% else %}
+<div class="ds-none">
+<p><strong>No rows match these filters.</strong></p>
+<p><a href="{{ clear_href }}">Clear all filters</a></p>
+</div>
+{% endif %}
+{% endif %}
+</main>
+
+{% if ask.export and not practice and not empty %}
+<div class="overlay"><div role="dialog" aria-modal="true" aria-labelledby="ex-h" class="dialog ex">
+<div class="ex-top"><h2 id="ex-h">Export</h2><a class="ex-x" href="{{ close_href }}" aria-label="Close">{{ icon('clear', 20) }}</a></div>
+
+<fieldset class="ex-set"><legend>Format</legend>
+<div class="ex-grid three">
+<label class="ex-opt on"><span class="ex-l"><input type="radio" name="format" checked>One row per result</span><span class="ex-d">Sort and filter by date, analyte or place</span></label>
+<label class="ex-opt off" data-tip="Not used in v1"><span class="ex-l"><input type="radio" name="format" disabled>One row per sample</span><span class="ex-d">A column group for each analyte, for models</span></label>
+<label class="ex-opt off" data-tip="Not used in v1"><span class="ex-l"><input type="radio" name="format" disabled>Analyte list</span><span class="ex-d">One row per analyte, a column per sampling effort</span></label>
+</div>
+</fieldset>
+
+<fieldset class="ex-set"><legend>Rows</legend>
+<div class="ex-grid">
+<label class="ex-opt off" data-tip="Not used in v1"><span class="ex-l"><input type="radio" name="scope" disabled>Current view</span><span class="ex-d">Only the rows your filters keep</span></label>
+<label class="ex-opt on"><span class="ex-l"><input type="radio" name="scope" checked>Everything reviewed</span><span class="ex-d tnum">{{ reviewed_count }} {{ 'row' if reviewed_count == 1 else 'rows' }}, all reviewed batches</span></label>
+</div>
+<label class="ex-opt off ex-waiting"><span class="ex-l"><input type="checkbox" disabled>Include rows waiting for review</span><span class="ex-d">Rows waiting for review are never exported</span></label>
+</fieldset>
+
+<h3 class="ex-h">In the download</h3>
+<ul class="ex-files">
+<li><span class="mono">results.csv</span><span class="ex-d">One row per sample, analyte and method, with every column and the page each value comes from</span></li>
+<li><span class="mono">level_comparisons.csv</span><span class="ex-d">One row per result and screening level compared, with the level's page</span></li>
+<li><span class="mono">data_dictionary.csv</span><span class="ex-d">What every column means</span></li>
+<li><span class="mono">manifest.csv</span><span class="ex-d">Which batches, who reviewed them, and when</span></li>
+</ul>
+
+<div class="ex-btns">
+<a class="btn-light" href="{{ close_href }}">Cancel</a>
+{% if reviewed_count %}<a class="btn-dark" href="/dataset/export" download><span class="btn-row">{{ icon('export', 16) }}Download</span></a>
+{% else %}<span class="btn-off" role="button" aria-disabled="true" tabindex="0" data-tip="Nothing is reviewed yet: approve a batch on Review" data-tip-at="end">{{ icon('export', 16) }}Download</span>{% endif %}
+</div>
+</div></div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+// The Location menu's search narrows its list as you type; nothing is sent until Done.
+document.querySelectorAll("[data-find]").forEach((input) => {
+  input.addEventListener("input", () => {
+    const text = input.value.toLowerCase();
+    input.closest(".pop").querySelectorAll(".opt").forEach((o) => { o.hidden = !o.textContent.toLowerCase().includes(text); });
+  });
+});
+// Escape closes the Export dialog, as its Close button does.
+const close = document.querySelector(".ex-x");
+if (close) document.addEventListener("keydown", (e) => { if (e.key === "Escape") window.location.href = close.href; });
+</script>
+{% endblock %}

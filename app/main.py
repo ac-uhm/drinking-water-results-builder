@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
-from app import export, review_page, sessions
+from app import dataset_page, export, review_page, sessions
 from app.document_view import document_context, rows_on_page, start_heading
 from app.passwords import verify_password
 from app.review_items import copy_for_practice
@@ -374,7 +374,37 @@ def rulebook(request: Request, conn: Connection, who: SignedIn, rule: str = "", 
         "step": "review", "user": user, **review_page.rulebook_context(conn, rule, batch, item, tab, filter)})
 
 
-# ---------- Dataset and Export (slice 3, D-136 to D-141) ----------
+# ---------- Dataset and Export (slice 3, D-136 to D-149) ----------
+
+def dataset_query(request: Request) -> dataset_page.Ask:
+    params = request.query_params
+    return dataset_page.ask_from({name: params.getlist(name) for name in params})
+
+
+@app.get("/dataset", response_class=HTMLResponse)
+def dataset_view(request: Request, conn: Connection, who: SignedIn) -> Response:
+    """The canvas boards V1Dataset, V1DatasetEmpty, V1DatasetFilters and V1Export. Anyone can read it."""
+    user, _ = who
+    return templates.TemplateResponse(request, "dataset.html", {
+        "step": "dataset", "user": user, **dataset_page.page_context(conn, dataset_query(request))})
+
+
+@app.get("/dataset/practice", response_class=HTMLResponse)
+def practice_dataset(request: Request, conn: Connection, who: SignedIn) -> Response:
+    """D-128: what the Dataset would look like with the practice reviewer's own answers. Only their own copy is read,
+    from their sign-in cookie; someone else gets the Dataset, and a practice reviewer with no copy yet gets Review."""
+    user, session = who
+    if user is None or session is None:
+        return to_sign_in(request)
+    if user.role != "practice":
+        return RedirectResponse("/dataset", status_code=303)
+    mine = queries.run_info(conn, session.practice_run_id) if session.practice_run_id else None
+    if mine is None or mine.practice_of_run_id is None:
+        return RedirectResponse("/review", status_code=303)
+    return templates.TemplateResponse(request, "dataset.html", {
+        "step": "dataset", "user": user,
+        **dataset_page.practice_context(conn, mine.run_id, dataset_query(request))})
+
 
 @app.get("/dataset/export")
 def dataset_export(conn: Connection) -> Response:

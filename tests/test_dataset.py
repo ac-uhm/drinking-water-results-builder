@@ -195,6 +195,7 @@ def test_a_fixed_method_reaches_the_rows_marked_fixed(loaded_db: psycopg.Connect
     rows = run_dataset_rows(loaded_db, run_id, "approved")
     toc = [r for r in rows if r.analyte_printed == "Total Organic Carbon"]
     assert {(r.method, r.review_status) for r in toc} == {("HACH Method 10267", "fixed")}
+    assert all(r.fixed_by == {"method": 2} for r in toc)  # the Dataset links Fixed to item 2's decision
     assert sum(r.review_status == "fixed" for r in rows) == 2
 
 

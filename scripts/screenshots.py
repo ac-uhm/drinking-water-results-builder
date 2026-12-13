@@ -1,4 +1,4 @@
-"""Take the self-check screenshots of Review and the rulebook, at the two screen sizes the design brief names.
+"""Take the self-check screenshots of Review, the rulebook and the Dataset, at the screen sizes the design brief names.
 
 It starts nothing: run the app first, against a local database seeded by scripts/seed_local_review.py. It signs in
 as the local reviewer (tsr), the local maintainer (tsm) and the practice reviewer, with the password in
@@ -31,6 +31,19 @@ RULEBOOK = (("rulebook-rules-r4", "/rulebook?rule=R4&batch=C22A016&item=1"), ("r
             ("rulebook-changes", "/rulebook?tab=changes"),
             # Pages that share the stylesheet, to catch a change that reaches them
             ("sign-in", "/sign-in"), ("document", f"/batches/{BATCH}/documents/DOC-0041"))
+# The Dataset (slice 3). A third part, if any, is what to do before the shot: click a control, or hover over one.
+# Before a batch is approved the first is the empty state; take them again after approving, into another --out.
+DATASET = (("dataset", "/dataset", ""), ("dataset-waiting", "/dataset?reviewed=0", ""),
+           ("dataset-waiting-hover", "/dataset?reviewed=0", "hover:.mk-wait"),
+           ("dataset-filter-category", "/dataset?category=Total+organic+carbon", "click:summary:has-text('Category')"),
+           ("dataset-filter-location", "/dataset?location=1809+Papaw+Place", "click:summary:has-text('Location')"),
+           ("dataset-search", "/dataset?q=benzene", ""),
+           ("dataset-columns", "/dataset", "click:summary:has-text('Columns')"),
+           ("dataset-sorted-result", "/dataset?sort=result&dir=desc", ""),
+           ("dataset-export", "/dataset?export=1", ""), ("dataset-none-match", "/dataset?q=no+such+analyte", ""))
+# The practice reviewer answers every item in their own copy, then opens Practice finished and the preview (D-128).
+PRACTICE_END = (("review-practice-finished", f"/review/{BATCH}?tab=items&confirm=1", ""),
+                ("dataset-practice", "/dataset/practice", ""))
 
 
 def review_pages() -> list[tuple[str, str]]:
@@ -57,13 +70,32 @@ def sign_in(page: Page, base_url: str, who: str, username: str, password: str) -
         sys.exit(f"Signing in as {username or 'the practice reviewer'} failed. Is the app seeded and running?")
 
 
-def capture(page: Page, base_url: str, folder: Path, shots: list[tuple[str, str]], full_page: bool) -> int:
+def capture(page: Page, base_url: str, folder: Path, shots: list[tuple[str, ...]], full_page: bool) -> int:
     folder.mkdir(parents=True, exist_ok=True)
-    for name, path in shots:
+    for name, path, *before in shots:
         page.goto(base_url + path)
         page.wait_for_load_state("networkidle")
+        action, _, target = (before[0] if before else "").partition(":")
+        # A control that isn't on the page (the Dataset's menus before any approval) is skipped, not waited for.
+        if action == "click" and page.locator(target).count():
+            page.click(target)
+        elif action == "hover" and page.locator(target).count():
+            page.locator(target).first.hover()
         page.screenshot(path=str(folder / f"{name}.png"), full_page=full_page)
     return len(shots)
+
+
+def finish_practice(page: Page, base_url: str) -> None:
+    """Answer every item of the practice reviewer's own copy, as they would, so Practice finished opens."""
+    for n in range(1, ITEMS + 1):
+        page.request.post(f"{base_url}/review/{BATCH}/items/{n}/answer", form={"answer": "match", "note": ""})
+
+
+def shots_for(who: str, only: str) -> list[tuple[str, ...]]:
+    shots: list[tuple[str, ...]] = list(review_pages())
+    if who == "reviewer":
+        shots += [*RULEBOOK, *DATASET]
+    return [s for s in shots if only in s[0]]
 
 
 def run(browser: Browser, args: argparse.Namespace, password: str) -> int:
@@ -74,10 +106,13 @@ def run(browser: Browser, args: argparse.Namespace, password: str) -> int:
             context = browser.new_context(viewport={"width": width, "height": height}, reduced_motion="reduce")
             page = context.new_page()
             sign_in(page, args.base_url, who, username, password)
-            shots = [s for s in review_pages() if args.only in s[0]]
-            if who == "reviewer":
-                shots += [s for s in RULEBOOK if args.only in s[0]]
-            taken += capture(page, args.base_url, args.out / size / who, shots, args.full_page)
+            folder = args.out / size / who
+            taken += capture(page, args.base_url, folder, shots_for(who, args.only), args.full_page)
+            if who == "practice" and any(args.only in s[0] for s in PRACTICE_END):
+                page.goto(f"{args.base_url}/review/{BATCH}?tab=items")  # makes the practice copy, as a visit does
+                finish_practice(page, args.base_url)
+                taken += capture(page, args.base_url, folder, [s for s in PRACTICE_END if args.only in s[0]],
+                                 args.full_page)
             context.close()
     return taken
 
