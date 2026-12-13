@@ -51,11 +51,15 @@ templates = Jinja2Templates(directory=HERE / "templates")
 
 
 def connection() -> Iterator[psycopg.Connection]:
-    """One database connection per request, as the role in DATABASE_URL (results_app on Cloud Run)."""
+    """One database connection per request, as the role in DATABASE_URL (results_app on Cloud Run).
+
+    It commits each statement as it runs (writes of several rows use their own transaction). FastAPI closes a
+    dependency only after the response is sent, so a commit left to the close would land after the redirect, and
+    the next page could miss the answer just saved."""
     url = os.getenv("DATABASE_URL")
     if not url:
         raise HTTPException(status_code=503, detail="The database is not configured.")
-    with psycopg.connect(url) as conn:
+    with psycopg.connect(url, autocommit=True) as conn:
         yield conn
 
 
@@ -259,11 +263,11 @@ def sign_out() -> Response:
 @app.get("/review", response_class=HTMLResponse)
 def review_queue(request: Request, conn: Connection, who: SignedIn, tab: str = "waiting") -> Response:
     """The canvas board V1ReviewQueue."""
-    user, _ = who
-    if user is None:
+    user, session = who
+    if user is None or session is None:
         return to_sign_in(request)
     return templates.TemplateResponse(request, "queue.html", {
-        "step": "review", "user": user, **review_page.queue_context(conn, user, tab)})
+        "step": "review", "user": user, **review_page.queue_context(conn, user, tab, session.practice_run_id)})
 
 
 def batch_run(request: Request, conn: psycopg.Connection, user: User, session: sessions.Session,

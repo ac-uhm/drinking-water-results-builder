@@ -1,6 +1,7 @@
 """Sign in, the queue, Review and the rulebook, through the app (slice 2c, D-130). A scripted model prepares the
 run inside a transaction the app shares, and everything is rolled back. No real model is called."""
 
+import os
 from collections.abc import Iterator
 
 import psycopg
@@ -163,3 +164,28 @@ def test_the_rulebook_reads_docs_rulebook_md_and_links_back_to_the_item(db: psyc
     assert "Applied when the batch was read. No review item." in r9
     open_items = TestClient(app).get("/rulebook?rule=Open with the reviewer").text
     assert "R15 message wording" in open_items
+
+
+def test_the_apps_connection_commits_each_statement_as_it_runs() -> None:
+    """FastAPI closes the connection only after the response is sent, so a commit left to the close would come
+    after the redirect, and the next page could miss the answer just saved."""
+    if not os.getenv("DATABASE_URL"):
+        pytest.skip("DATABASE_URL is not set")
+    opened = connection()
+    conn = next(opened)
+    try:
+        assert conn.autocommit
+    finally:
+        opened.close()
+
+
+def test_two_practice_testers_each_get_their_own_copy(db: psycopg.Connection) -> None:
+    prepared(db)
+    first, second = TestClient(app), TestClient(app)
+    for client in (first, second):
+        client.post("/sign-in/practice")
+        client.get("/review/C22A016?tab=items")
+    for n in range(1, 10):
+        answer(first, n, "match")
+    assert "Practice finished" in first.get("/review").text
+    assert "Practice finished" not in second.get("/review").text and "0 answered" in second.get("/review").text

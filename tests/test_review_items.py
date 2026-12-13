@@ -216,24 +216,28 @@ def test_a_practice_run_is_never_approved_so_no_export_can_reach_it(loaded_db: p
                       (maintainer, source.run_id))  # a real run can be
 
 
-def test_the_practice_queue_shows_the_practice_copy_and_marks_it_finished_once_every_item_is_answered(
+def test_the_practice_queue_shows_the_testers_own_copy_and_marks_it_finished_once_every_item_is_answered(
         loaded_db: psycopg.Connection) -> None:
     source = prepared(loaded_db)
 
-    def entry() -> tuple[int, str, int, int]:
-        found = next(e for e in practice_queue(loaded_db) if e.batch_code == "C22A016")
+    def entry(mine: int | None) -> tuple[int, str, int, int]:
+        found = next(e for e in practice_queue(loaded_db, mine) if e.batch_code == "C22A016")
         return found.run_id, found.status, found.items, found.answered
 
-    assert entry() == (source.run_id, "draft", 9, 0)  # before practising, the batch to start from
+    assert entry(None) == (source.run_id, "draft", 9, 0)  # before practising, the batch to start from
     practice = copy_for_practice(loaded_db, source.run_id)
     tester = user(loaded_db, "Test practice", "practice")
     items = run_items(loaded_db, practice)
     for item in items[:8]:
         loaded_db.execute("INSERT INTO decisions (review_item_id, decided_by, choice) VALUES (%s, %s, 'confirm')",
                           (item.item_id, tester))
-    assert entry() == (practice, "practice", 9, 8)
+    assert entry(practice) == (practice, "practice", 9, 8)
     loaded_db.execute("INSERT INTO decisions (review_item_id, decided_by, choice) VALUES (%s, %s, 'confirm')",
                       (items[8].item_id, tester))
-    assert entry() == (practice, "practice_finished", 9, 9)
+    assert entry(practice) == (practice, "practice_finished", 9, 9)
+    # A second tester, with no copy yet or a copy of their own, never sees the first tester's answers.
+    assert entry(None) == (source.run_id, "draft", 9, 0)
+    second = copy_for_practice(loaded_db, source.run_id)
+    assert entry(second) == (second, "practice", 9, 0)
     real = next(e for e in review_queue(loaded_db) if e.batch_code == "C22A016")
     assert (real.run_id, real.status, real.answered) == (source.run_id, "draft", 0)  # the real run is untouched

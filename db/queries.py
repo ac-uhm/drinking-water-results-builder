@@ -153,33 +153,33 @@ def review_queue(conn: psycopg.Connection) -> list[QueueEntry]:
                        int(answered), int(cant_tell)) for code, lab, run, status, items, answered, cant_tell in rows]
 
 
-def practice_queue(conn: psycopg.Connection) -> list[QueueEntry]:
-    """The queue the practice reviewer sees: the same batches as review_queue, each shown by its latest practice run
-    once one exists. A practice run can never be approved, so when every item has an answer its status reads
-    "practice_finished" and the tester can go back to the queue and see the review was recorded (D-122)."""
-    practice = {int(source): (int(run), int(items), int(answered), int(cant_tell)) for source, run, items, answered,
-                cant_tell in conn.execute(
-        """
-        WITH latest AS (
-            SELECT DISTINCT ON (practice_of_run_id) id, practice_of_run_id FROM runs
-            WHERE practice_of_run_id IS NOT NULL ORDER BY practice_of_run_id, started_at DESC, id DESC
-        ), newest AS (
-            SELECT DISTINCT ON (review_item_id) review_item_id, choice FROM decisions ORDER BY review_item_id, id DESC
-        )
-        SELECT latest.practice_of_run_id, latest.id, count(i.id), count(newest.review_item_id),
-               count(*) FILTER (WHERE newest.choice = 'cant_tell')
-        FROM latest JOIN review_items i ON i.run_id = latest.id
-        LEFT JOIN newest ON newest.review_item_id = i.id
-        GROUP BY latest.practice_of_run_id, latest.id
-        """).fetchall()}
+def practice_queue(conn: psycopg.Connection, practice_run_id: int | None) -> list[QueueEntry]:
+    """The queue one practice reviewer sees: the same batches as review_queue, with the batch they practised on
+    shown by their own practice copy (from their sign-in cookie), never another tester's. A practice run can never
+    be approved, so when every item has an answer its status reads "practice_finished", and the tester can go back
+    to the queue and see the review was recorded (D-122)."""
+    mine = None
+    if practice_run_id is not None:
+        mine = conn.execute(
+            """
+            WITH newest AS (
+                SELECT DISTINCT ON (review_item_id) review_item_id, choice FROM decisions
+                ORDER BY review_item_id, id DESC
+            )
+            SELECT r.practice_of_run_id, count(i.id), count(newest.review_item_id),
+                   count(*) FILTER (WHERE newest.choice = 'cant_tell')
+            FROM runs r JOIN review_items i ON i.run_id = r.id LEFT JOIN newest ON newest.review_item_id = i.id
+            WHERE r.id = %s AND r.practice_of_run_id IS NOT NULL
+            GROUP BY r.practice_of_run_id
+            """, (practice_run_id,)).fetchone()
     entries = []
     for entry in review_queue(conn):
-        if entry.run_id not in practice:
+        if mine is None or practice_run_id is None or int(mine[0]) != entry.run_id:
             entries.append(entry)
             continue
-        run, items, answered, cant_tell = practice[entry.run_id]
+        items, answered, cant_tell = int(mine[1]), int(mine[2]), int(mine[3])
         status = "practice_finished" if answered == items else "practice"
-        entries.append(QueueEntry(entry.batch_code, entry.lab, run, status, items, answered, cant_tell))
+        entries.append(QueueEntry(entry.batch_code, entry.lab, practice_run_id, status, items, answered, cant_tell))
     return entries
 
 

@@ -7,6 +7,7 @@ in app/rules.py.
 
 import re
 from dataclasses import dataclass
+from datetime import timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 
@@ -36,6 +37,7 @@ from db import queries
 from db.queries import RunInfo, User
 
 ANSWER_KEYS = {key: choice for choice, key, _, _ in ANSWERS}
+HAWAII = timezone(timedelta(hours=-10), "HST")  # dates on screen are Hawaii dates; Hawaii has no daylight time
 REVIEW_TABS = [("run", "How the model read this batch"), ("items", "Review items"), ("facts", "What the model found"),
                ("rows", "Rows read")]
 
@@ -59,8 +61,11 @@ def batch_summary(rows: list[queries.RunRow]) -> dict[str, object]:
     return {"samples": len(samples), "groups": groups, "rows": len(rows)}
 
 
-def queue_context(conn: psycopg.Connection, user: User, tab: str) -> dict[str, object]:
-    entries = queries.practice_queue(conn) if user.role == "practice" else queries.review_queue(conn)
+def queue_context(conn: psycopg.Connection, user: User, tab: str, practice_run_id: int | None = None
+                  ) -> dict[str, object]:
+    """The practice reviewer sees their own practice copy, from their sign-in cookie, never another tester's."""
+    entries = (queries.practice_queue(conn, practice_run_id) if user.role == "practice"
+               else queries.review_queue(conn))
     waiting = [e for e in entries if e.status in ("draft", "practice", "practice_finished")]
     approved = [e for e in entries if e.status == "approved"]
     shown = approved if tab == "approved" else waiting
@@ -154,7 +159,7 @@ def review_context(conn: psycopg.Connection, run: RunInfo, user: User, ask: Requ
         "context_facts": [f for f in facts if f.kind == "recommendation"],
         "rows": [{"row": r, "read_as": read_as(r.value_printed or "", r.unit, r.lab_qualifier or "")} for r in rows],
         "steps": step_views(rows, steps_recorded, len(facts), len(views), int(requests[0]) if requests else 0, used),
-        "started_at": source.started_at if source else run.started_at,
+        "started_at": (source.started_at if source else run.started_at).astimezone(HAWAII),
         "cost": queries.run_cost_line(conn, run.run_id),
         "documents": [d for d in queries.batch_documents(conn, run.batch_code)
                       if d.role != "lab_report" or READ_COPY.get(run.batch_code, d.doc_code) == d.doc_code],
