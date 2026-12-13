@@ -55,7 +55,7 @@ class EvidencePage:
     img_url: str | None
     pdf_url: str
     boxes: list[Box] = field(default_factory=list)
-    row_marks: list[list[int]] = field(default_factory=list)  # for each table row, the numbers of its boxes
+    box_rows: list[int | None] = field(default_factory=list)  # for each box, the table row it shows (from 1)
 
     @property
     def title(self) -> str:
@@ -277,13 +277,15 @@ def boxes_for_terms(page: StoredPage, terms: list[str]) -> list[Box]:
     return boxes
 
 
-def row_marks(rows: list[tuple[str, str]], boxes: list[Box], spot_check: bool) -> list[list[int]]:
-    """For each table row, the numbers of the boxes that show it on the page (R-03): a box whose term the row names.
-    A spot check's one box is the printed value, its first row."""
+def box_rows(rows: list[tuple[str, str]], boxes: list[Box], spot_check: bool) -> list[int | None]:
+    """For each box on the page, the number of the table row it shows, so the page and the table carry the same
+    numbers (R-03): the first row that names the box's term. A spot check's box is its printed value, row 1. A box
+    that shows no row has no number."""
     if spot_check:
-        return [[1] if i == 0 and boxes else [] for i in range(len(rows))]
-    return [[n for n, box in enumerate(boxes, start=1) if box.term and (box.term in label or box.term in value)]
-            for label, value in rows]
+        return [1 for _ in boxes]
+    return [next((n for n, (label, value) in enumerate(rows, start=1) if box.term and (box.term in label
+                                                                                        or box.term in value)), None)
+            for box in boxes]
 
 
 NOT_ON_PAGE = re.compile(r"the (.+) printed in this fact is not on (DOC-\d{4}):p(\d+)")
@@ -411,7 +413,7 @@ def build_items(batch_code: str, items: list[RunItem], facts: list[RunFact], row
                 evidence.boxes = boxes_for_terms(page, search_terms(item, [f for f in item_facts
                                                                          if (f.doc_code, f.page_number) == (doc, page_number)]
                                                                    or item_facts))
-            evidence.row_marks = row_marks(view.rows, evidence.boxes, spot is not None)
+            evidence.box_rows = box_rows(view.rows, evidence.boxes, spot is not None)
             view.evidence.append(evidence)
         views.append(view)
     return views

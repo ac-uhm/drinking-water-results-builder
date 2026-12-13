@@ -249,3 +249,17 @@ def test_the_maintainer_sees_what_matching_would_do_and_a_flagged_fact_points_to
     assert 'class="choice' not in item and "If it matches: " in item
     facts = maintainer.get("/review/C22A016?tab=facts").text
     assert "Decide it on item 2 of Review items." in facts and 'href="/review/C22A016?tab=items&amp;item=2"' in facts
+
+
+def test_each_box_on_the_page_carries_the_number_of_the_table_row_it_shows(db: psycopg.Connection) -> None:
+    """APC's note on R-03: the page and the table use the same numbers, and a row moves the page only on click."""
+    from app.review_view import Box, box_rows
+
+    rows = [("Method as printed", "TOC by 415.3"), ("Method used", "HACH 10267"), ("Applies to", "IT01 and IT02")]
+    assert box_rows(rows, [Box(0, 0, 1, 1, "HACH"), Box(0, 2, 1, 1, "HACH"), Box(0, 4, 1, 1, "xyz")], False) == [
+        2, 2, None]
+    assert box_rows(rows[:1], [Box(0, 0, 1, 1, "HT02")], True) == [1]  # a spot check's box is its printed value
+    prepared(db)
+    page = signed_in(REVIEWER).get("/review/C22A016?tab=items&item=2").text
+    assert 'class="q-row" data-row="2" role="button"' in page and 'data-row="2" style=' in page
+    assert "mouseenter" not in page

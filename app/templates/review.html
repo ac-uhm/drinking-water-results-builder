@@ -81,7 +81,7 @@
 {% for v in members %}
 <li><a href="{{ base }}?tab=items&amp;item={{ v.n }}" class="ii" data-n="{{ v.n }}"{% if v.n == current.n %} aria-current="step"{% endif %}>
 {{ status_icon(v) }}<span class="ii-t">{{ v.label }}<span class="ii-s">{{ v.status }}{% if v.flags %}, flagged{% endif %}</span></span>
-{% if v.flags %}<span class="mk mk-flag" data-tip="Flagged by the checks" data-tip-at="left">{{ icon('note', 16) }}<span class="sr">Flagged by the checks</span></span>{% endif %}
+{% if v.flags %}<span class="mk mk-flag" data-tip="Flagged by the checks" data-tip-at="left">{{ icon('flag', 16) }}<span class="sr">Flagged by the checks</span></span>{% endif %}
 </a></li>
 {% endfor %}
 </ol>
@@ -100,7 +100,7 @@
 {% if ev.img_url %}
 <div class="pimg" role="img" aria-label="{{ ev.label }}{% if ev.boxes %}, with the line{{ 's' if ev.boxes | length > 1 }} it rests on boxed and numbered{% endif %}">
 <img src="{{ ev.img_url }}" alt="">
-{% for b in ev.boxes %}<span class="ann box show" data-n="{{ loop.index }}" style="left: {{ b.x }}%; top: {{ b.y }}%; width: {{ b.w }}%; height: {{ b.h }}%"><span class="nb">{{ loop.index }}</span></span>{% endfor %}
+{% for b in ev.boxes %}{% set r = ev.box_rows[loop.index0] if ev.box_rows else none %}<span class="ann box show"{% if r %} data-row="{{ r }}"{% endif %} style="left: {{ b.x }}%; top: {{ b.y }}%; width: {{ b.w }}%; height: {{ b.h }}%">{% if r %}<span class="nb">{{ r }}</span>{% endif %}</span>{% endfor %}
 </div>
 {% else %}
 <div class="pnone"><p>This page has no picture in the app.</p><a class="go" href="{{ ev.pdf_url }}" target="_blank" rel="noopener">Open the PDF at p. {{ ev.page_number }}</a></div>
@@ -114,9 +114,9 @@
 <p class="q-meta">Item {{ current.n }} of {{ total }} {{ status_icon(current, 16) }}<span class="mk-word">{{ current.status }}</span></p>
 <h2 id="q-h" class="q-h">{{ current.question }}</h2>
 {% if current.detail %}<p class="q-says">{{ current.detail }}</p>{% endif %}
-{% if current.rows %}<dl class="q-rows">{% for label, value in current.rows %}{% set marks = ev.row_marks[loop.index0] if ev and ev.row_marks else [] %}
-<div class="q-row"{% if marks %} data-boxes="{{ marks | join(' ') }}" tabindex="0"{% endif %}><span>{% if marks %}<span class="nb" aria-label="Box {{ marks | join(', ') }} on the page">{{ marks[0] }}</span>{% endif %}</span><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>{% endif %}
-{% for f in current.flags %}{{ alert(f.title, f.text, f.todo) }}{% endfor %}
+{% if current.rows %}<dl class="q-rows">{% for label, value in current.rows %}{% set shown = ev and loop.index in ev.box_rows %}
+<div class="q-row"{% if shown %} data-row="{{ loop.index }}" role="button" tabindex="0" aria-label="{{ label }}: show its line{{ 's' if ev.box_rows.count(loop.index) > 1 }} on the page"{% endif %}><span>{% if shown %}<span class="nb">{{ loop.index }}</span>{% endif %}</span><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>{% endif %}
+{% for f in current.flags %}{{ alert(f.title, f.text, f.todo, mark='flag') }}{% endfor %}
 
 <div class="q-section">
 {% if current.state.latest and not answer_key %}
@@ -190,7 +190,7 @@
 <h2 id="facts-h" class="sr">What the model found</h2>
 <ol class="facts-list">
 {% for f in facts %}
-<li><span class="kind">{{ f.kind }}</span><div>{{ f.fact.reason }}{% if f.flag %}{% set n = fact_item.get(f.fact.fact_id) %}{{ alert(f.flag.title, f.flag.text, ('Decide it on item ' ~ n ~ ' of Review items.') if n else 'Check the page before relying on this fact.', link=(base ~ '?tab=items&item=' ~ n) if n else '', link_label=('Go to item ' ~ n) if n else '') }}{% endif %}</div>
+<li><span class="kind">{{ f.kind }}</span><div>{{ f.fact.reason }}{% if f.flag %}{% set n = fact_item.get(f.fact.fact_id) %}{{ alert(f.flag.title, f.flag.text, ('Decide it on item ' ~ n ~ ' of Review items.') if n else 'Check the page before relying on this fact.', link=(base ~ '?tab=items&item=' ~ n) if n else '', link_label=('Go to item ' ~ n) if n else '', mark='flag') }}{% endif %}</div>
 <a class="c-docid" href="/batches/{{ run.batch_code }}/documents/{{ f.fact.doc_code }}?page={{ f.fact.page_number }}" data-tip="Open {{ f.fact.doc_code }} at page {{ f.fact.page_number }}" data-tip-at="end">{{ f.fact.doc_code }} p. {{ f.fact.page_number }}</a></li>
 {% endfor %}
 </ol>
@@ -237,18 +237,25 @@
 {% endblock %}
 {% block scripts %}
 <script>
-// The page picture: bring the first boxed line into view; pointing at a table row highlights its boxes (R-03).
+// The page picture: bring the first boxed line into view. Clicking a numbered table row (or Enter on it) moves the
+// picture to that row's boxes and highlights them for a moment; nothing moves on hover (R-03).
 document.querySelectorAll(".viewer").forEach((v) => {
   const img = v.querySelector("img");
   const go = () => { v.scrollTop = Math.max(0, Number(v.dataset.scroll) / 100 * v.scrollHeight - 140); };
   if (img && !img.complete) img.addEventListener("load", go); else go();
 });
-document.querySelectorAll(".q-row[data-boxes]").forEach((row) => {
-  const boxes = row.dataset.boxes.split(" ").map((n) => document.querySelector(`.ann.box[data-n="${n}"]`)).filter(Boolean);
-  const on = () => { boxes.forEach((b) => b.classList.add("hot")); boxes[0]?.scrollIntoView({block: "center", behavior: "smooth"}); };
-  const off = () => boxes.forEach((b) => b.classList.remove("hot"));
-  row.addEventListener("mouseenter", on); row.addEventListener("focus", on);
-  row.addEventListener("mouseleave", off); row.addEventListener("blur", off);
+const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+document.querySelectorAll(".q-row[data-row]").forEach((row) => {
+  const boxes = [...document.querySelectorAll(`.ann.box[data-row="${row.dataset.row}"]`)];
+  const viewer = document.querySelector(".viewer");
+  const show = () => {
+    if (!boxes.length || !viewer) return;
+    viewer.scrollTo({top: Math.max(0, boxes[0].offsetTop - viewer.clientHeight / 3), behavior: still ? "auto" : "smooth"});
+    boxes.forEach((b) => b.classList.add("hot"));
+    setTimeout(() => boxes.forEach((b) => b.classList.remove("hot")), 2000);
+  };
+  row.addEventListener("click", show);
+  row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(); } });
 });
 // The items list folds to a strip; the browser remembers (R-02).
 const grid = document.getElementById("rv-grid"), fold = document.getElementById("fold");

@@ -21,7 +21,7 @@
 <div class="book">
 <nav class="book-list" aria-label="Rules">
 <div class="filters" role="group" aria-label="Show">{% for key, label in filters %}<a href="/rulebook?filter={{ key }}" class="filter{% if filter == key %} on{% endif %}"{% if filter == key %} aria-current="true"{% endif %}>{{ label }} <span class="muted">{{ filter_counts[key] }}</span></a>{% endfor %}</div>
-<ol>{% for r in shown %}<li><a href="/rulebook?rule={{ r.rule_id }}&amp;filter={{ filter }}" class="ri"{% if rule and r.rule_id == rule.rule_id %} aria-current="true"{% endif %}><span class="rid">{{ r.rule_id }}</span><span class="ri-t">{{ r.title }}{% if r.status != 'approved' %}<span class="used">{{ r.status | capitalize }}</span>{% endif %}{% if open_for(r.rule_id) %}<span class="used">Open question</span>{% endif %}{% if r.rule_id in used %}<span class="used">Used in C22A016</span>{% endif %}</span>{% if open_for(r.rule_id) %}<span class="mk mk-flag" data-tip="Open question" data-tip-at="left">{{ icon('note', 16) }}<span class="sr">Open question</span></span>{% endif %}</a></li>{% else %}<li class="muted">No rules with this status.</li>{% endfor %}</ol>
+<ol>{% for r in shown %}<li><a href="/rulebook?rule={{ r.rule_id }}&amp;filter={{ filter }}" class="ri"{% if rule and r.rule_id == rule.rule_id %} aria-current="true"{% endif %}><span class="rid">{{ r.rule_id }}</span><span class="ri-t">{{ r.title }}{% if r.status != 'approved' %}<span class="used">{{ r.status | capitalize }}</span>{% endif %}{% if open_for(r.rule_id) %}<span class="used">Open question</span>{% endif %}{% if r.rule_id in used %}<span class="used">Used in C22A016</span>{% endif %}</span>{% if open_for(r.rule_id) %}<span class="mk mk-flag" data-tip="Open question" data-tip-at="left">{{ icon('question', 16) }}<span class="sr">Open question</span></span>{% endif %}</a></li>{% else %}<li class="muted">No rules with this status.</li>{% endfor %}</ol>
 </nav>
 <article class="book-text" aria-live="polite">
 {% if rule %}
@@ -33,7 +33,7 @@
 {% if rule.assumption %}<p><strong>Assumption:</strong> {{ text(rule.assumption) }}</p>{% endif %}
 {% for s in rule.subs %}<section class="sub"><h3>{{ s.title }} <span class="sub-st">{{ s.status | capitalize }}</span></h3><p>{{ text(s.text) }}</p>{% if s.evidence %}{{ sources(s.evidence) }}{% endif %}</section>{% endfor %}
 {% set questions = open_for(rule.rule_id) %}
-{% for q in questions %}<section aria-label="Open question">{{ alert('Open question: ' ~ q.heading, '', '', q.text | replace('`', ''), 'Read more') }}</section>{% endfor %}
+{% for q in questions %}<section aria-label="Open question">{{ alert('Open question: ' ~ q.heading, '', '', q.text | replace('`', ''), 'Read more', mark='question') }}</section>{% endfor %}
 {% if questions %}<p class="small"><a href="/rulebook?tab=open">All open questions</a></p>{% endif %}
 {% for plan in planned_for(rule.rule_id) %}<p class="small"><strong>Planned after the pilot:</strong> {{ plan.heading | replace(' (from ' ~ rule.rule_id ~ ')', '') }}</p>{% endfor %}
 {% if rule.rule_id in used %}<h3 class="lab">Used in C22A016</h3>{% if used[rule.rule_id] %}<ul class="sources">{% for n, label in used[rule.rule_id] %}<li><a href="/review/C22A016?tab=items&amp;item={{ n }}">Item {{ n }}: {{ label }}</a></li>{% endfor %}</ul>{% else %}<p>Applied when the batch was read. No review item.</p>{% endif %}{% endif %}
