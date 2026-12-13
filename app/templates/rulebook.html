@@ -2,45 +2,66 @@
 {# The canvas board V1Rulebook. The text is docs/rulebook.md's own, so editing the file updates this page. #}
 {% macro code(text) %}{% for part in text.split('`') %}{% if loop.index is even %}<code>{{ part }}</code>{% else %}{{ part }}{% endif %}{% endfor %}{% endmacro %}
 {% macro pills(evidence) %}{% for e in evidence %}{% set href = link(e.doc_code, e.first_page) %}{% if href %}<a class="c-docid" href="{{ href }}"{% if href.startswith('http') %} target="_blank" rel="noopener"{% endif %} data-tip="Open {{ 'the PDF of ' if href.startswith('http') }}{{ e.doc_code }}{% if e.first_page %} at page {{ e.first_page }}{% endif %}">{{ e.doc_code }} {{ e.pages or 'whole document' }}</a>{% else %}<span class="c-docid">{{ e.doc_code }} {{ e.pages or 'whole document' }}</span>{% endif %}{% endfor %}{% endmacro %}
+{% macro rule_links(ids) %}{% for r in ids %}<a href="/rulebook?rule={{ r }}">{{ r }}</a>{{ ', ' if not loop.last }}{% endfor %}{% endmacro %}
+{% set q_icon %}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"></path><path d="M12 17h.01" stroke-width="2.6"></path></svg>{% endset %}
 {% block title %}Rulebook{% endblock %}
 {% block body %}
 <main class="page tnum">
 <a href="{{ back[0] }}" class="back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>{{ back[1] }}</a>
 <h1 class="page-h1">Rulebook</h1>
-<p class="muted">The rules the app follows when it turns Zone I1 reports into rows.</p>
+<p class="muted book-intro">{{ book.intro }}</p>
 <ul class="book-facts" aria-label="Rulebook facts">
 <li><strong>{{ book.version }}</strong> <span class="muted">version</span></li>
 <li><span class="muted">Published</span> {{ book.published }}</li>
 <li><strong>{{ book.rules | length }}</strong> rules</li>
 <li><strong>{{ provisional }}</strong> provisional</li>
 </ul>
+<nav class="tabs" aria-label="Rulebook sections">
+{% for key, label in tabs %}<a href="/rulebook?tab={{ key }}" class="tab{% if tab == key %} on{% endif %}"{% if tab == key %} aria-current="page"{% endif %}>{{ label }}{% if tab_counts[key] %} <span class="muted">{{ tab_counts[key] }}</span>{% endif %}</a>{% endfor %}
+</nav>
+
+{% if tab == 'rules' %}
 <div class="book">
 <nav class="book-list" aria-label="Rules">
+<div class="filters" role="group" aria-label="Show">{% for key, label in filters %}<a href="/rulebook?filter={{ key }}" class="filter{% if filter == key %} on{% endif %}"{% if filter == key %} aria-current="true"{% endif %}>{{ label }} <span class="muted">{{ filter_counts[key] }}</span></a>{% endfor %}</div>
 <h3>Rules</h3>
-<ol>{% for r in book.rules %}<li><a href="/rulebook?rule={{ r.rule_id }}" class="ri"{% if r.rule_id == selected %} aria-current="true"{% endif %}><span class="rid">{{ r.rule_id }}</span><span><span>{{ r.title }}</span>{% if r.rule_id in used %}<span class="used">Used in C22A016</span>{% endif %}</span>{% if r.status != 'approved' %}<span class="st provisional">{{ r.status | capitalize }}</span>{% endif %}</a></li>{% endfor %}</ol>
-<h3>Also in the rulebook</h3>
-<ol>{% for s in sections %}<li><a href="/rulebook?rule={{ s | urlencode }}" class="ri"{% if s == selected %} aria-current="true"{% endif %}><span>{{ s }}</span><span class="rn">{{ book.sections[s] | length }}</span></a></li>{% endfor %}
-{% if book.changes %}<li><a href="/rulebook?rule=Changes" class="ri"{% if selected == 'Changes' %} aria-current="true"{% endif %}><span>Changes</span><span class="rn">{{ book.changes | length }}</span></a></li>{% endif %}</ol>
+<ol>{% for r in shown %}<li><a href="/rulebook?rule={{ r.rule_id }}&amp;filter={{ filter }}" class="ri"{% if rule and r.rule_id == rule.rule_id %} aria-current="true"{% endif %}><span class="rid">{{ r.rule_id }}</span><span><span>{{ r.title }}</span>{% if open_for(r.rule_id) %}<span class="used">{{ q_icon }} Open question</span>{% endif %}{% if r.rule_id in used %}<span class="used">Used in C22A016</span>{% endif %}</span>{% if r.status != 'approved' %}<span class="st provisional">{{ r.status | capitalize }}</span>{% endif %}</a></li>{% else %}<li class="muted">No rules with this status.</li>{% endfor %}</ol>
 </nav>
 <article class="book-text" aria-live="polite">
 {% if rule %}
-<p class="rule-meta"><span class="mono">{{ rule.rule_id }}</span><span class="st {{ rule.status }}">{{ rule.status | capitalize }}</span>{% for d in rule.decisions %}<span class="dec">{{ d }}</span>{% endfor %}</p>
+{% set changed = last_changed(rule.rule_id) %}
+<p class="rule-meta"><span class="mono">{{ rule.rule_id }}</span><span class="st {{ rule.status }}">{{ rule.status | capitalize }}</span>{% for d in rule.decisions %}<span class="dec">{{ d }}</span>{% endfor %}{% if changed %}<span class="muted small">Rule last changed in {{ changed[0] }} ({{ changed[1] }})</span>{% endif %}</p>
 <h2>{{ rule.title }}</h2>
 {% for p in rule.paragraphs %}<p>{{ code(p) }}</p>{% endfor %}
 {% if rule.assumption %}<div class="assume"><p class="lab">Assumption</p><p>{{ code(rule.assumption) }}</p></div>{% endif %}
+{% set questions = open_for(rule.rule_id) %}
+{% if questions %}<section class="open-box" aria-label="Open question"><p class="lab">{{ q_icon }} {{ 'Open question' if questions | length == 1 else 'Open questions' }}</p>{% for q in questions %}<p><strong>{{ q.heading }}</strong><br>{{ code(q.text) }}</p>{% endfor %}<p><a class="go" href="/rulebook?tab=open">All open questions</a></p></section>{% endif %}
+{% for plan in planned_for(rule.rule_id) %}<p class="small"><strong>Planned after the pilot:</strong> {{ plan.heading | replace(' (from ' ~ rule.rule_id ~ ')', '') }}</p>{% endfor %}
 {% for s in rule.subs %}<section class="sub"><p class="rule-meta"><strong>{{ s.title }}</strong><span class="st {{ s.status }}">{{ s.status | capitalize }}</span>{% for d in s.decisions %}<span class="dec">{{ d }}</span>{% endfor %}</p><p>{{ code(s.text) }}</p>{% if s.evidence %}<p class="facts-line"><span class="lab">Evidence</span>{{ pills(s.evidence) }}</p>{% endif %}</section>{% endfor %}
 {% if rule.evidence %}<p class="lab">Evidence</p><p class="facts-line">{{ pills(rule.evidence) }}</p>{% for e in rule.evidence if e.note %}<p class="muted">{{ e.note | capitalize }}.</p>{% endfor %}{% endif %}
 {% if rule.rule_id in used %}<p class="lab">Used in C22A016</p>{% if used[rule.rule_id] %}{% for n, label in used[rule.rule_id] %}<p><a class="go" href="/review/C22A016?tab=items&amp;item={{ n }}">Item {{ n }}: {{ label }}</a></p>{% endfor %}{% else %}<p>Applied when the batch was read. No review item.</p>{% endif %}{% endif %}
 {% if rule.decided %}<p class="lab">Decision</p><p>{{ rule.decided }}</p>{% endif %}
 <p class="book-nav">{% if prev %}<a class="pbtn" href="/rulebook?rule={{ prev }}">Previous rule</a>{% endif %}{% if next %}<a class="pbtn" href="/rulebook?rule={{ next }}">Next rule</a>{% endif %}</p>
-{% elif selected == 'Changes' %}
-<h2>Changes</h2>
-<ol class="plain">{% for v, date, change in book.changes %}<li><span class="mono">{{ v }}</span> <span class="muted">{{ date }}</span><p>{{ change }}</p></li>{% endfor %}</ol>
-{% else %}
-<h2>{{ selected }}</h2>
-<ul class="plain">{% for heading, text in book.sections[selected] %}<li><h3>{{ heading }}</h3>{% if text %}<p>{{ code(text) }}</p>{% endif %}</li>{% endfor %}</ul>
 {% endif %}
 </article>
 </div>
+{% elif tab == 'open' %}
+<article class="book-text single">
+<h2>Open questions</h2>
+<ul class="plain">{% for q in open_items %}<li><h3>{{ q.heading }}</h3><p>{{ code(q.text) }}</p><p class="small muted">{% if q.rules %}Affects {{ rule_links(q.rules) }}{% else %}Not tied to a rule yet{% endif %}</p></li>{% endfor %}</ul>
+</article>
+{% elif tab == 'answers' %}
+<article class="book-text single">
+<h2>How answers work</h2>
+<ul class="plain">{% for a in answer_items %}<li id="{{ anchor(a.heading) }}"><h3>{{ a.heading }}</h3><p>{{ code(a.text) }}</p></li>{% endfor %}</ul>
+</article>
+{% else %}
+<article class="book-text single">
+<h2>Planned, not in the pilot</h2>
+<ul class="plain">{% for p in planned %}<li><h3>{{ p.heading }}</h3></li>{% endfor %}</ul>
+<h2 class="later">Changes</h2>
+<ol class="plain">{% for v, date, change in book.changes | reverse %}<li><span class="mono">{{ v }}</span> <span class="muted">{{ date }}</span><p>{{ change }}</p></li>{% endfor %}</ol>
+</article>
+{% endif %}
 </main>
 {% endblock %}

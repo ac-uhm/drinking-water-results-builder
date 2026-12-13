@@ -263,3 +263,17 @@ a{color:#1f1f1f}a:hover{color:#000000}
 .plain li{padding:14px 0;border-bottom:1px solid #e6e6e6}
 .plain h3{margin:0 0 4px;font-size:16px;font-weight:600}
 .plain p{margin:4px 0 0 !important;font-size:15px !important}
+.book-intro{max-width:90ch;margin:6px 0 0;font-size:15px;line-height:1.5}
+.filters{display:flex;flex-wrap:wrap;gap:6px}
+.filter{display:inline-flex;align-items:center;gap:4px;min-height:34px;padding:0 10px;border:1px solid #c4c4c4;border-radius:8px;font-size:13px;text-decoration:none}
+.filter.on{border-color:#1f1f1f;background:#1f1f1f;color:#ffffff}
+.filter.on .muted{color:#e6e6e6}
+.open-box{margin:4px 0 16px;padding:12px 14px;max-width:72ch;border:1.5px solid #1f1f1f;border-radius:10px}
+.open-box .lab{display:flex;align-items:center;gap:6px;margin:0 0 6px !important}
+.open-box p{font-size:15px !important}
+.used svg{vertical-align:-2px}
+.small{font-size:14px !important}
+.book-text.single{max-width:900px;margin-top:20px}
+.later{margin-top:40px !important}
+.answer-wrap{display:flex;flex-direction:column;gap:2px}
+.what{align-self:flex-end;font-size:13px}

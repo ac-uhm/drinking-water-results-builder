@@ -155,15 +155,34 @@ def test_the_practice_reviewer_works_on_a_copy_and_finishes_without_approving(db
 
 def test_the_rulebook_reads_docs_rulebook_md_and_links_back_to_the_item(db: psycopg.Connection) -> None:
     prepared(db)
-    page = TestClient(app).get("/rulebook?rule=R4&batch=C22A016&item=1").text
+    client = TestClient(app)
+    page = client.get("/rulebook?rule=R4&batch=C22A016&item=1").text
     assert "Sample type, sampling condition, and counting homes" in page
     assert "Back to C22A016, item 1" in page and "Used in C22A016" in page
     assert "Item 1: Sample type" in page and "Item 4: Sample type not stated" in page
-    assert "#page=1" in page  # DOC-0005 p. 1 opens the public PDF at that page
-    r9 = TestClient(app).get("/rulebook?rule=R9").text
-    assert "Applied when the batch was read. No review item." in r9
-    open_items = TestClient(app).get("/rulebook?rule=Open with the reviewer").text
-    assert "R15 message wording" in open_items
+    assert "How the app builds the results dataset" in page  # the file's own intro
+    assert "Approvals that rest on" in page and "Rule last changed in v3" in page  # R4's open question
+    assert "#page=1" in page and "#page=8" in page  # DOC-0005 p. 1 and DOC-0134 p. 8 open the public PDFs
+    r9 = client.get("/rulebook?rule=R9").text
+    assert "Applied when the batch was read. No review item." in r9 and 'aria-label="Open question"' not in r9
+    r3 = client.get("/rulebook?rule=R3").text
+    assert "Planned after the pilot:</strong> QC results linked to sample results" in r3
+    only_open = client.get("/rulebook?filter=open").text
+    assert all(f'href="/rulebook?rule={r}&amp;filter=open"' in only_open
+               for r in ("R2", "R4", "R6", "R8", "R14", "R15", "R16"))
+    assert 'href="/rulebook?rule=R1&amp;filter=open"' not in only_open
+    open_tab = client.get("/rulebook?tab=open").text
+    assert "R15 message wording" in open_tab and "Not tied to a rule yet" in open_tab
+    answers = client.get("/rulebook?tab=answers").text
+    assert 'id="cant-tell"' in answers and "It needs a note saying what you would need to decide." in answers
+    plans = client.get("/rulebook?tab=changes").text
+    assert plans.index("Planned, not in the pilot") < plans.index("Changes</h2>") and "v3.1" in plans
+
+
+def test_each_answer_links_to_what_it_means(db: psycopg.Connection) -> None:
+    prepared(db)
+    page = signed_in(REVIEWER).get("/review/C22A016?tab=items&item=1").text
+    assert 'href="/rulebook?tab=answers#cant-tell"' in page and 'href="/rulebook?tab=answers#fix-the-value"' in page
 
 
 def test_the_apps_connection_commits_each_statement_as_it_runs() -> None:

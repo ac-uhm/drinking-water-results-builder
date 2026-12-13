@@ -144,7 +144,7 @@ def review_context(conn: psycopg.Connection, run: RunInfo, user: User, ask: Requ
         "run": run, "user": user, "practice": practice, "tab": tab, "tabs": REVIEW_TABS,
         "items": views, "current": current, "answered": answered, "total": len(views),
         "progress": round(answered / len(views) * 100) if views else 0,
-        "can_answer": can_answer, "answers": ANSWERS, "answer_key": answer_key,
+        "can_answer": can_answer, "answers": ANSWERS, "answer_key": answer_key, "anchor": anchor,
         "note_label": NOTE_LABEL.get(answer_key, ""),
         "can_add_context": bool(current) and user.role == "maintainer" and current is not None
         and context_problem(run.status, user.role, "x", current.state) is None,
@@ -229,7 +229,41 @@ def waiting_items(views: list[ItemView]) -> list[int]:
 
 # ---------- The rulebook ----------
 
-def rulebook_context(conn: psycopg.Connection, selected: str, batch_code: str, item: int) -> dict[str, object]:
+RULEBOOK_TABS = [("rules", "Rules"), ("open", "Open questions"), ("answers", "How answers work"),
+                 ("changes", "Changes and plans")]
+RULEBOOK_FILTERS = [("all", "All"), ("approved", "Approved"), ("provisional", "Provisional"), ("open", "Open question")]
+OPEN = "Open with the reviewer"
+PLANNED = "Planned, not in the pilot"
+ANSWERS_SECTION = "How answers work"
+# Public PDFs of documents the rulebook cites that aren't in the app's catalog: sampling plans and DOH guidance,
+# not lab batches. The links are the ones the canvas frame uses.
+CONTEXT_PDFS = {
+    "DOC-0133": "https://www.cpf.navy.mil/Portals/52/Joint-Drinking-Water-Sampling-Plan-FINAL.pdf",
+    "DOC-0134": "https://www.cpf.navy.mil/Portals/52/Downloads/JBPHH-Water-Updates/Drinking%20Water%20Sampling%20Plan%20Addendum_V6_010422_Final2.pdf",
+    "DOC-0146": "https://health.hawaii.gov/about/files/2022/02/DOHGuidanceOnApproachToAmendPublicHealthAdvisory.20220212-part-1-signed.pdf",
+    "DOC-0147": "https://health.hawaii.gov/about/files/2022/02/JP-5-DW-Screening-Level-Technical-Memo-02.12.22.pdf",
+}
+
+
+def anchor(heading: str) -> str:
+    """An id for a heading, such as "cant-tell" for "Can't tell", so Review can link to one answer's meaning."""
+    return re.sub(r"[^a-z0-9]+", "-", heading.lower().replace("'", "")).strip("-")
+
+
+def _rule_filter(book: Rulebook, chosen: str) -> list[rulebook_file.Rule]:
+    if chosen == "approved":
+        return [r for r in book.rules if r.status == "approved"]
+    if chosen == "provisional":
+        return [r for r in book.rules if r.status != "approved"]
+    if chosen == "open":
+        return [r for r in book.rules if book.items_for(OPEN, r.rule_id)]
+    return list(book.rules)
+
+
+def rulebook_context(conn: psycopg.Connection, selected: str, batch_code: str, item: int, tab: str = "rules",
+                     rule_filter: str = "all") -> dict[str, object]:
+    """The canvas board V1Rulebook: tabs for the rules, the open questions, how answers work, and changes and plans.
+    Everything on it comes from docs/rulebook.md, including which rules each open question affects."""
     book = current_rulebook()
     run = queries.review_run(conn, "C22A016")
     used: dict[str, list[tuple[int, str]]] = {rule: [] for rule in RULES_APPLIED_BY_CODE}
@@ -240,7 +274,7 @@ def rulebook_context(conn: psycopg.Connection, selected: str, batch_code: str, i
                 used.setdefault(view.rule_id, []).append((view.n, view.label))
     cited = sorted({e.doc_code for r in book.rules for e in r.evidence}
                    | {e.doc_code for r in book.rules for s in r.subs for e in s.evidence})
-    urls = queries.document_urls(conn, cited)
+    urls = {**CONTEXT_PDFS, **queries.document_urls(conn, cited)}
     in_batch = {d.doc_code for d in queries.batch_documents(conn, "C22A016")}
 
     def link(doc: str, page: int | None) -> str | None:
@@ -248,14 +282,22 @@ def rulebook_context(conn: psycopg.Connection, selected: str, batch_code: str, i
             return f"/batches/C22A016/documents/{doc}" + (f"?page={page}" if page else "")
         return f"{urls[doc]}" + (f"#page={page}" if page else "") if doc in urls else None
 
-    sections = list(book.sections)
-    known = book.rule(selected) or selected in sections or (selected == "Changes" and book.changes)
-    chosen = selected if known else (book.rules[0].rule_id if book.rules else "")
-    rule = book.rule(chosen)
+    chosen_filter = rule_filter if rule_filter in dict(RULEBOOK_FILTERS) else "all"
+    shown = _rule_filter(book, chosen_filter)
+    rule = book.rule(selected) or (shown[0] if shown else None)
     index = book.rules.index(rule) if rule else -1
+    counts = {key: len(_rule_filter(book, key)) for key, _ in RULEBOOK_FILTERS}
+    tab_counts = {"rules": len(book.rules), "open": len(book.sections.get(OPEN, [])), "answers": 0, "changes": 0}
     return {
-        "book": book, "selected": chosen, "rule": rule, "sections": sections, "link": link, "used": used,
-        "provisional": sum(1 for r in book.rules if r.status == "provisional"),
+        "book": book, "rule": rule, "link": link, "used": used,
+        "tab": tab if tab in dict(RULEBOOK_TABS) else "rules", "tabs": RULEBOOK_TABS, "tab_counts": tab_counts,
+        "filters": RULEBOOK_FILTERS, "filter": chosen_filter, "filter_counts": counts, "shown": shown,
+        "open_for": lambda rule_id: book.items_for(OPEN, rule_id),
+        "planned_for": lambda rule_id: book.items_for(PLANNED, rule_id),
+        "last_changed": book.last_changed,
+        "open_items": book.sections.get(OPEN, []), "planned": book.sections.get(PLANNED, []),
+        "answer_items": book.sections.get(ANSWERS_SECTION, []), "anchor": anchor,
+        "provisional": counts["provisional"],
         "prev": book.rules[index - 1].rule_id if index > 0 else None,
         "next": book.rules[index + 1].rule_id if 0 <= index < len(book.rules) - 1 else None,
         "back": (f"/review/{batch_code}?tab=items&item={item}", f"Back to {batch_code}, item {item}")

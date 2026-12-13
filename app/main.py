@@ -356,11 +356,11 @@ def approve(request: Request, conn: Connection, who: SignedIn, batch_code: str) 
 
 @app.get("/rulebook", response_class=HTMLResponse)
 def rulebook(request: Request, conn: Connection, who: SignedIn, rule: str = "", batch: str = "",
-             item: int = 0) -> Response:
+             item: int = 0, tab: str = "rules", filter: str = "all") -> Response:
     """The canvas board V1Rulebook, read from docs/rulebook.md."""
     user, _ = who
     return templates.TemplateResponse(request, "rulebook.html", {
-        "step": "review", "user": user, **review_page.rulebook_context(conn, rule, batch, item)})
+        "step": "review", "user": user, **review_page.rulebook_context(conn, rule, batch, item, tab, filter)})
 
 
 @app.post("/batches/prepare")
