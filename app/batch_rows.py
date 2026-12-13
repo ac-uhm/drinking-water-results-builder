@@ -22,6 +22,8 @@ READ_COPY = {"C22A016": "DOC-0041"}
 DECIDED_LIMITS: dict[tuple[str, str], tuple[Decimal | None, Decimal | None]] = {
     ("C22A016", "TOC by 415.3"): (None, Decimal("1.5")),
 }
+# Where a decided limit comes from, for the link on screen: the page and the decision.
+DECIDED_LIMIT_SOURCES = {("C22A016", "TOC by 415.3"): ("DOC-0041", 2, "D-028")}
 
 
 @dataclass(frozen=True)
@@ -53,6 +55,25 @@ def limits_for(batch_code: str, row: ResultRow, printed: dict[tuple[str, str], L
     if limit is None or limit.unit != row.unit:
         return None, None
     return _number(limit.mdl_printed), _number(limit.mrl_printed)
+
+
+def limit_pages(conn: psycopg.Connection, batch_code: str) -> dict[tuple[str, str], int]:
+    """The page of the read copy that prints each (method, analyte)'s MDL and MRL, so the Dataset links them."""
+    doc_code = READ_COPY.get(batch_code)
+    if doc_code is None:
+        return {}
+    pages: dict[tuple[str, str], int] = {}
+    for number, words in conn.execute(
+            "SELECT p.page_number, p.words FROM pages p JOIN documents d ON d.id = p.document_id "
+            "WHERE d.doc_code = %s AND p.words IS NOT NULL ORDER BY p.page_number", (doc_code,)).fetchall():
+        page = as_words(words)
+        if page_kind(page) != "limits":
+            continue
+        try:
+            pages.update({(limit.method_printed, limit.analyte_printed): int(number) for limit in read_limits(page)})
+        except LayoutError:
+            continue
+    return pages
 
 
 def read_batch_rows(conn: psycopg.Connection, batch_code: str) -> list[BatchRow]:

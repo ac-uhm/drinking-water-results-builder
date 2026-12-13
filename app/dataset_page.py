@@ -7,7 +7,7 @@ app/dataset.py and app/rules.py; this module only shows them, each value linked 
 """
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta, timezone
 from decimal import Decimal
 from typing import Any
@@ -15,6 +15,7 @@ from urllib.parse import urlencode
 
 import psycopg
 
+from app.batch_rows import DECIDED_LIMIT_SOURCES, limit_pages
 from app.dataset import DatasetRow, category, dataset, run_dataset_rows
 from app.rules import Comparison, Source, in_ug_per_l
 from db import queries
@@ -119,6 +120,7 @@ class Links:
 
     read_for: dict[str, frozenset[str]]
     urls: dict[str, str]
+    limits: dict[str, dict[tuple[str, str], int]] = field(default_factory=dict)  # batch → its limits pages
 
     def to(self, batch: str, source: Source) -> tuple[str | None, bool]:
         if source.doc_code in self.read_for.get(batch, frozenset()):
@@ -228,6 +230,22 @@ def _category(row: DatasetRow, links: Links) -> Cell:
     return Cell((links.part(row, category(row.method_printed) or NOT_GROUPED, page, tip),))
 
 
+def _limit(name: str) -> CellMaker:
+    """The MDL or MRL with the page that prints it; a limit set by a decision says so and links its statement."""
+    def cell(row: DatasetRow, links: Links) -> Cell:
+        value = getattr(row, name)
+        if value is None:
+            return plain("")
+        decided = DECIDED_LIMIT_SOURCES.get((row.batch_id, row.method_printed))
+        if decided:
+            doc, page, decision = decided
+            return Cell((links.part(row, number(value), Source(doc, page),
+                                    f"Set by decision {decision} from {doc} p. {page}"),))
+        printed = links.limits.get(row.batch_id, {}).get((row.method_printed, row.analyte_printed))
+        return Cell((links.part(row, number(value), Source(row.source_doc_id, printed) if printed else None),))
+    return cell
+
+
 def _with_page(name: str, kind: str = "") -> CellMaker:
     """A value with the page an answer took it from, when one did."""
     def cell(row: DatasetRow, links: Links) -> Cell:
@@ -292,8 +310,8 @@ COLUMNS: list[Column] = [
            _exceeds, lambda r: r.exceeds_any_level),
     Column("levels", "Levels compared", "The screening levels compared with this result, with their pages",
            _levels_in(None), lambda r: len(r.comparisons) or None),
-    Column("mdl", "MDL", "Method detection limit", _field("mdl"), lambda r: r.mdl),
-    Column("mrl", "MRL", "Method reporting limit", _field("mrl"), lambda r: r.mrl),
+    Column("mdl", "MDL", "Method detection limit", _limit("mdl"), lambda r: r.mdl),
+    Column("mrl", "MRL", "Method reporting limit", _limit("mrl"), lambda r: r.mrl),
     Column("method", "Method", "The method used", _with_page("method"), lambda r: r.method),
     Column("lab", "Lab", "", _field("lab"), lambda r: r.lab),
     Column("review", "Review", "", _review, lambda r: r.review_status),
@@ -445,7 +463,17 @@ def _links(conn: psycopg.Connection, rows: Sequence[DatasetRow]) -> Links:
     read_for = {b: frozenset(d.doc_code for d in queries.batch_documents(conn, b)) for b in batches}
     codes = sorted({s.doc_code for r in rows for s in r.sources.values()}
                    | {c.level.source.doc_code for r in rows for c in r.comparisons})
-    return Links(read_for, queries.document_urls(conn, codes))
+    return Links(read_for, queries.document_urls(conn, codes), {b: _limit_pages(conn, b) for b in batches})
+
+
+_LIMIT_PAGES: dict[str, dict[tuple[str, str], int]] = {}
+
+
+def _limit_pages(conn: psycopg.Connection, batch_code: str) -> dict[tuple[str, str], int]:
+    """Read once per batch: the stored pages never change while the app runs."""
+    if batch_code not in _LIMIT_PAGES:
+        _LIMIT_PAGES[batch_code] = limit_pages(conn, batch_code)
+    return _LIMIT_PAGES[batch_code]
 
 
 def _run_lines(conn: psycopg.Connection, runs: Sequence[DatasetRun], rows: Sequence[DatasetRow]) -> list[RunLine]:

@@ -61,6 +61,8 @@
 </div>
 {% if practice %}
 <span class="btn-off ds-export" role="button" aria-disabled="true" tabindex="0" data-tip="Practice copy: nothing is exported" data-tip-at="end">{{ icon('export', 16) }}Export</span>
+{% elif not empty and not reviewed_count %}
+<span class="btn-off ds-export" role="button" aria-disabled="true" tabindex="0" data-tip="Nothing is reviewed yet: approve a batch on Review" data-tip-at="end">{{ icon('export', 16) }}Export</span>
 {% elif not empty %}
 <a class="btn-dark ds-export" href="{{ export_href }}"><span class="btn-row">{{ icon('export', 16) }}Export</span></a>
 {% endif %}

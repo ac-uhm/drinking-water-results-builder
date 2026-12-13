@@ -76,6 +76,8 @@ def test_rows_waiting_for_review_are_marked_in_blue_only_with_reviewed_only_off(
     assert len(rows) == 332 and all(r.startswith('<tr class="waiting">') for r in rows)
     assert all("Waiting for review" in r and 'data-tip="Not reviewed yet"' in r for r in rows)
     assert 'role="switch" aria-checked="false"' in page and "waiting for review." in page
+    # Nothing is reviewed yet, so Export is off and says what to do, rather than opening a dialog that can't download
+    assert "export=1" not in page and 'data-tip="Nothing is reviewed yet: approve a batch on Review"' in page
 
 
 def test_an_approved_batch_shows_its_rows_each_value_linked_to_its_page(app_db: psycopg.Connection) -> None:
@@ -94,6 +96,11 @@ def test_an_approved_batch_shows_its_rows_each_value_linked_to_its_page(app_db: 
         assert 'href="/review/C22A016?tab=items&amp;item=2"' in row and ">Fixed<" in row
         assert re.search(r'href="/batches/C22A016/documents/DOC-0041\?page=3[89]"', row)  # its results page
     assert all('class="c-docid" href="/batches/C22A016/documents/DOC-0041?page=' in r for r in rows)
+    for row in toc:  # TOC's MRL is the HACH 10267 floor from p. 2's statement (D-028), and says so
+        assert re.search(r'data-tip="Set by decision D-028 from DOC-0041 p. 2"[^>]*>1.5<', row)
+    benzene = next(r for r in rows if "220113-I1-HT02" in r and ">Benzene<" in r)
+    assert re.search(r'href="/batches/C22A016/documents/DOC-0041\?page=\d+" data-tip="From DOC-0041 p. \d+"[^>]*>0\.',
+                     benzene)  # the MDL and MRL link to the limits page that prints them
     trip = next(r for r in rows if "220113-I1-HT01" in r)
     assert 'href="/batches/C22A016/documents/DOC-0077?page=3"' in trip and ">Trip blank<" in trip
     assert "Not mapped" in trip and "Trip blank: no location" in trip

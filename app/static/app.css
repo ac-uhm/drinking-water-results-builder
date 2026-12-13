@@ -410,7 +410,7 @@ kbd{display:inline-block;min-width:16px;padding:0 4px;border:1px solid #c4c4c4;b
 .col-grid .opt{grid-template-columns:auto 1fr}
 
 /* The table: Sample and Analyte pinned left, Source pinned right, the header pinned on top */
-.dtw{overflow:auto;max-height:calc(100vh - 150px);margin-top:16px;border:1px solid #d4d4d4;border-radius:10px}
+.dtw{overflow:auto;max-height:max(360px,calc(100vh - 330px));margin-top:16px;border:1px solid #d4d4d4;border-radius:10px}
 .dt{width:100%;min-width:2000px;border-collapse:separate;border-spacing:0;font-size:14px}
 .dt th,.dt td{padding:10px 12px;white-space:nowrap;text-align:left;border-bottom:1px solid #e6e6e6;background:#ffffff}
 .dt thead th{position:sticky;top:0;z-index:2;padding:8px 12px;background:#fafafa;border-bottom:1px solid #d4d4d4;font-size:12px;font-weight:600;color:var(--label)}
@@ -437,6 +437,8 @@ kbd{display:inline-block;min-width:16px;padding:0 4px;border:1px solid #c4c4c4;b
 .dt tr.waiting>*{background:#e3e7f4}
 .dt tr.waiting>:first-child{box-shadow:inset 3px 0 0 var(--blue)}
 .dt tbody tr.waiting:hover>*{background:#d9deef}
+/* The table's own scrollbar stays on the first screen, under the practice banner too */
+.ds:has(.practice-banner) .dtw{max-height:max(360px,calc(100vh - 430px))}
 .ds-none{margin-top:24px;padding:28px;border:1px dashed #c4c4c4;border-radius:12px;text-align:center}
 .ds-none p{margin:4px 0}
 

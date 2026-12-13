@@ -40,6 +40,8 @@ DATASET = (("dataset", "/dataset", ""), ("dataset-waiting", "/dataset?reviewed=0
            ("dataset-search", "/dataset?q=benzene", ""),
            ("dataset-columns", "/dataset", "click:summary:has-text('Columns')"),
            ("dataset-sorted-result", "/dataset?sort=result&dir=desc", ""),
+           # The D-079 demo row: TOC above the ISP, its fixed method and the Fixed mark (hovering scrolls to them)
+           ("dataset-toc-fixed", "/dataset?category=Total+organic+carbon", "hover:.mk-fixed"),
            ("dataset-export", "/dataset?export=1", ""), ("dataset-none-match", "/dataset?q=no+such+analyte", ""))
 # The practice reviewer answers every item in their own copy, then opens Practice finished and the preview (D-128).
 PRACTICE_END = (("review-practice-finished", f"/review/{BATCH}?tab=items&confirm=1", ""),
