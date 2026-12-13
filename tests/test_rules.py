@@ -5,12 +5,22 @@ the result gets a review item and neither qualifier is chosen. A source that
 applies no qualifier counts as "none". See docs/rulebook.md and docs/proposal.md.
 """
 
+import random
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from app.rules import (
+    Answer,
+    ItemState,
     QualifierComparison,
+    answer_problem,
+    approval_blockers,
     cas_is_valid,
+    choose_spot_checks,
     compare_validator_qualifiers,
+    context_problem,
+    group_facts,
+    needs_context,
     read_as,
     stored_value,
 )
@@ -64,3 +74,113 @@ def test_no_qualifier_in_either_source_counts_as_agreement() -> None:
     assert compare_validator_qualifiers(None, "") == QualifierComparison(
         qualifier=None, needs_review=False
     )
+
+
+# ---------- Review items (D-076, D-118) ----------
+
+def test_facts_group_into_one_item_per_kind_that_changes_the_data() -> None:
+    facts = [(1, "sample_type"), (2, "coverage"), (3, "sample_type"), (4, "qualifier"), (5, "limit_note"),
+             (6, "sample_type"), (7, "method_used"), (8, "recommendation"), (9, "above_screening")]
+    items = group_facts(facts)
+    assert [(i.fact_kind, i.fact_ids) for i in items] == [
+        ("sample_type", (1, 3, 6)), ("method_used", (7,)), ("qualifier", (4,))]
+    assert items[0].description == "Sample types the reports state: 3 facts"
+    assert items[1].description == "The method the reports say was used: 1 fact"
+
+
+def test_no_facts_make_no_items() -> None:
+    assert group_facts([]) == []
+    assert group_facts([(1, "coverage")]) == []
+
+
+def test_spot_checks_take_one_from_each_layout_and_fill_up_to_five() -> None:
+    candidates = [(n, "organic") for n in range(1, 331)] + [(331, "inorganic"), (332, "inorganic")]
+    for seed in range(50):
+        chosen = choose_spot_checks(candidates, random.Random(seed))
+        assert len(chosen) == 5 and len(set(chosen)) == 5
+        assert chosen == sorted(chosen)
+        assert any(result_id > 330 for result_id in chosen)  # the TOC layout is always covered
+        assert any(result_id <= 330 for result_id in chosen)
+
+
+def test_spot_checks_are_the_same_for_the_same_seed_and_a_small_batch_gets_all_it_has() -> None:
+    candidates = [(n, "organic") for n in range(1, 40)]
+    assert choose_spot_checks(candidates, random.Random(7)) == choose_spot_checks(candidates, random.Random(7))
+    assert choose_spot_checks([(1, "organic"), (2, "inorganic")], random.Random(1)) == [1, 2]
+    assert choose_spot_checks([], random.Random(1)) == []
+
+
+def test_with_more_layouts_than_checks_each_check_covers_a_different_layout() -> None:
+    candidates = [(n, f"layout {n}") for n in range(1, 8)]
+    chosen = choose_spot_checks(candidates, random.Random(3), count=3)
+    assert len(chosen) == 3
+
+
+# ---------- Answers (D-052, D-053, D-055, D-075) ----------
+
+T0 = datetime(2026, 12, 12, 9, 0)
+UNANSWERED = ItemState(1, None, None)
+
+
+def answered(choice: str, context_after: int | None = None) -> ItemState:
+    context = None if context_after is None else T0 + timedelta(minutes=context_after)
+    return ItemState(1, Answer(choice, T0), context)
+
+
+def test_an_answer_can_be_saved_and_changed_before_approval() -> None:
+    assert answer_problem("draft", False, "reviewer", "confirm", None, None, UNANSWERED) is None
+    assert answer_problem("draft", False, "reviewer", "correct", None, None, answered("confirm")) is not None
+    assert answer_problem("draft", False, "reviewer", "correct", "1.9", "p. 4 prints 1.9", answered("confirm")) is None
+
+
+def test_answers_lock_once_the_run_is_approved() -> None:
+    problem = answer_problem("approved", False, "reviewer", "confirm", None, None, answered("confirm"))
+    assert problem == "This run is approved, so its answers are locked."
+
+
+def test_fix_the_value_needs_the_corrected_value_and_a_note() -> None:
+    for value, note in [(None, "p. 4"), ("1.9", None), ("  ", "p. 4"), ("1.9", " ")]:
+        assert answer_problem("draft", False, "reviewer", "correct", value, note, UNANSWERED) is not None
+
+
+def test_an_unknown_answer_is_refused() -> None:
+    assert answer_problem("draft", False, "reviewer", "approve", None, None, UNANSWERED) is not None
+
+
+def test_a_cant_tell_item_takes_no_new_answer_until_the_maintainer_adds_context() -> None:
+    assert needs_context(answered("cant_tell"))
+    assert needs_context(answered("cant_tell", context_after=-5))  # context from before the answer doesn't count
+    assert not needs_context(answered("cant_tell", context_after=5))
+    assert not needs_context(answered("confirm"))
+    assert answer_problem("draft", False, "reviewer", "confirm", None, None, answered("cant_tell")) is not None
+    assert answer_problem("draft", False, "reviewer", "confirm", None, None, answered("cant_tell", 5)) is None
+
+
+def test_only_the_reviewer_answers_and_the_practice_reviewer_only_practises() -> None:
+    assert answer_problem("draft", False, "maintainer", "confirm", None, None, UNANSWERED) is not None
+    assert answer_problem("draft", False, "practice", "confirm", None, None, UNANSWERED) is not None
+    assert answer_problem("draft", True, "reviewer", "confirm", None, None, UNANSWERED) is not None
+    assert answer_problem("draft", True, "practice", "confirm", None, None, UNANSWERED) is None
+
+
+def test_only_the_maintainer_adds_context_and_only_to_a_cant_tell_item_before_approval() -> None:
+    cant_tell = answered("cant_tell")
+    assert context_problem("draft", "maintainer", "See p. 7.", cant_tell) is None
+    assert context_problem("draft", "reviewer", "See p. 7.", cant_tell) is not None
+    assert context_problem("draft", "maintainer", "  ", cant_tell) is not None
+    assert context_problem("draft", "maintainer", "See p. 7.", answered("confirm")) is not None
+    assert context_problem("draft", "maintainer", "See p. 7.", UNANSWERED) is not None
+    assert context_problem("approved", "maintainer", "See p. 7.", cant_tell) is not None
+
+
+def test_approval_waits_for_every_item_and_for_every_cant_tell_to_be_answered_again() -> None:
+    assert approval_blockers("draft", False, [answered("confirm"), answered("correct")]) == []
+    assert approval_blockers("draft", False, [answered("confirm"), UNANSWERED]) == ["1 item not answered."]
+    waiting = approval_blockers("draft", False, [answered("cant_tell"), answered("cant_tell", 5)])
+    assert waiting == ["1 item waiting for the maintainer's context.",
+                       "1 item with context, waiting for the reviewer to answer again."]
+
+
+def test_a_practice_run_or_a_run_that_timed_out_is_never_approved() -> None:
+    assert approval_blockers("draft", True, []) == ["A practice run is never approved."]
+    assert approval_blockers("timed_out", False, []) == ["A run that is timed out can't be approved."]

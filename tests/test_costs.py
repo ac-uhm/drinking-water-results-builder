@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from app.costs import PRICES, RequestTokens, request_cost, run_cost
+from app.costs import PRICES, RequestTokens, cost_line, dollars, request_cost, run_cost
 
 
 def test_claude_prices_uncached_input_cache_writes_reads_and_output_separately() -> None:
@@ -27,3 +27,25 @@ def test_a_run_is_the_sum_of_its_requests_and_an_unpriced_model_has_no_cost() ->
     requests = [RequestTokens(1_000, 0, 0, 100), RequestTokens(2_000, 1_000, 0, 100)]
     assert run_cost("gpt-4.1-nano", requests) == Decimal("0.000140") + Decimal("0.000165")
     assert run_cost("some-other-model", requests) is None
+
+
+def test_the_cost_line_under_one_cent_says_so_and_still_shows_the_amount() -> None:
+    line = cost_line("claude-haiku-5.5", Decimal("0.00283"), 6)
+    assert line is not None
+    assert line.text == "Estimated AI cost to read this batch's reports: $0.0028 (less than 1 cent)"
+    assert line.hover == ("Estimated from Anthropic's published prices for Claude Haiku 5.5 on 11 December 2026: "
+                          "$0.0028 for 6 requests")
+    assert line.source_url == "https://platform.claude.com/docs/en/about-claude/pricing"
+
+
+def test_the_cost_line_from_one_cent_up_has_no_plain_part_and_one_request_is_singular() -> None:
+    line = cost_line("claude-haiku-5.5", Decimal("0.0142"), 1)
+    assert line is not None
+    assert line.text == "Estimated AI cost to read this batch's reports: $0.0142"
+    assert line.hover.endswith("$0.0142 for 1 request")
+
+
+def test_a_model_with_no_price_has_no_cost_line_and_a_tiny_cost_is_never_shown_as_zero() -> None:
+    assert cost_line("some-new-model", Decimal("0.001"), 3) is None
+    assert dollars(Decimal("0.00001")) == "less than $0.0001"
+    assert dollars(Decimal(0)) == "$0"

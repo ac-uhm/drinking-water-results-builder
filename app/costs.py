@@ -25,6 +25,8 @@ class Rates:
 class Price:
     standard: Rates
     source: str
+    name: str = ""  # how the model is written on screen
+    provider: str = ""  # whose published prices these are
     long_prompt: Rates | None = None  # the rates for a request whose prompt is over long_prompt_above tokens
     long_prompt_above: int | None = None
 
@@ -34,12 +36,12 @@ PRICES = {
     "claude-haiku-5.5": Price(
         standard=Rates(Decimal("0.10"), Decimal("0.125"), Decimal("0.01"), Decimal("0.50")),
         long_prompt=Rates(Decimal("0.50"), Decimal("0.625"), Decimal("0.05"), Decimal("2.50")),
-        long_prompt_above=100_000,
+        long_prompt_above=100_000, name="Claude Haiku 5.5", provider="Anthropic",
         source="https://platform.claude.com/docs/en/about-claude/pricing"),
     # OpenAI lists no cache-write charge for this model, so a cache write costs the same as input.
     "gpt-4.1-nano": Price(
         standard=Rates(Decimal("0.10"), Decimal("0.10"), Decimal("0.025"), Decimal("0.40")),
-        source="https://developers.openai.com/api/docs/models/gpt-4.1-nano"),
+        name="GPT-4.1 nano", provider="OpenAI", source="https://developers.openai.com/api/docs/models/gpt-4.1-nano"),
 }
 
 
@@ -67,3 +69,38 @@ def run_cost(model: str, requests: list[RequestTokens]) -> Decimal | None:
     if price is None:
         return None
     return sum((request_cost(price, tokens) for tokens in requests), Decimal(0))
+
+
+@dataclass(frozen=True)
+class CostLine:
+    """What Review shows about a run's cost (D-113, D-117): the line, the hover label, and the page it links to."""
+
+    text: str
+    hover: str
+    source_url: str
+
+
+def dollars(cost: Decimal) -> str:
+    """A cost to four decimal places, such as $0.0028; below that it says so, so a cost is never shown as $0."""
+    if cost <= 0:
+        return "$0"
+    if cost < Decimal("0.0001"):
+        return "less than $0.0001"
+    return f"${cost:.4f}"
+
+
+def cost_line(model: str, cost: Decimal, requests: int) -> CostLine | None:
+    """The cost wording of D-117, or None for a model with no price in the table. Under one cent the plain part
+    reads "less than 1 cent"; the exact amount is always shown."""
+    price = PRICES.get(model)
+    if price is None:
+        return None
+    amount = dollars(cost)
+    plain = " (less than 1 cent)" if cost < Decimal("0.01") else ""
+    day = PRICES_AS_OF
+    unit = "request" if requests == 1 else "requests"
+    return CostLine(
+        text=f"Estimated AI cost to read this batch's reports: {amount}{plain}",
+        hover=(f"Estimated from {price.provider}'s published prices for {price.name} on {day.day} {day:%B %Y}: "
+               f"{amount} for {requests} {unit}"),
+        source_url=price.source)
