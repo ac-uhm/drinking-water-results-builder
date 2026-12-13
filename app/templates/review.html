@@ -52,7 +52,7 @@
 <main class="run tnum{% if replay %} replaying{% endif %}">
 <h2 id="run-h">How the model read this batch</h2>
 <p class="run-sub">Recorded run of {{ started_at.day }} {{ started_at.strftime('%b %Y') }}, replayed: no new reading and no new cost.</p>
-{% if not replay %}{{ summary_card() }}{% endif %}
+{{ summary_card() }}
 <ol class="steps-list" aria-labelledby="run-h">
 {% for s in steps %}
 <li class="step-row" style="--i: {{ loop.index }}">
@@ -62,7 +62,6 @@
 </li>
 {% endfor %}
 </ol>
-{% if replay %}{{ summary_card() }}{% endif %}
 </main>
 {% endif %}
 
@@ -81,7 +80,7 @@
 <ol>
 {% for v in members %}
 <li><a href="{{ base }}?tab=items&amp;item={{ v.n }}" class="ii" data-n="{{ v.n }}"{% if v.n == current.n %} aria-current="step"{% endif %}>
-{{ status_icon(v) }}<span class="ii-t">{{ v.label }}<span class="ii-s">{{ v.status }}</span></span>
+{{ status_icon(v) }}<span class="ii-t">{{ v.label }}<span class="ii-s">{{ v.status }}{% if v.flags %}, flagged{% endif %}</span></span>
 {% if v.flags %}<span class="mk mk-flag" data-tip="Flagged by the checks" data-tip-at="left">{{ icon('note', 16) }}<span class="sr">Flagged by the checks</span></span>{% endif %}
 </a></li>
 {% endfor %}
@@ -154,8 +153,9 @@
 {% endfor %}
 </div>
 <a class="how" href="/rulebook?tab=answers">{{ icon('book', 15) }}How answers work</a>
-{% elif not current.state.latest %}
-<p class="answered"><span class="muted">Not answered yet.</span>{% if user.role == 'maintainer' %} Reviewers answer each item.{% endif %}</p>
+{% else %}
+{% if not current.state.latest %}<p class="answered"><span class="muted">Not answered yet.</span>{% if user.role == 'maintainer' %} Reviewers answer each item.{% endif %}</p>{% endif %}
+<p class="if-line">If it matches: {{ current.if_match }}</p>
 {% endif %}
 
 {% if can_add_context %}
@@ -190,7 +190,7 @@
 <h2 id="facts-h" class="sr">What the model found</h2>
 <ol class="facts-list">
 {% for f in facts %}
-<li><span class="kind">{{ f.kind }}</span><div>{{ f.fact.reason }}{% if f.flag %}{{ alert(f.flag.title, f.flag.text) }}{% endif %}</div>
+<li><span class="kind">{{ f.kind }}</span><div>{{ f.fact.reason }}{% if f.flag %}{% set n = fact_item.get(f.fact.fact_id) %}{{ alert(f.flag.title, f.flag.text, ('Decide it on item ' ~ n ~ ' of Review items.') if n else 'Check the page before relying on this fact.', link=(base ~ '?tab=items&item=' ~ n) if n else '', link_label=('Go to item ' ~ n) if n else '') }}{% endif %}</div>
 <a class="c-docid" href="/batches/{{ run.batch_code }}/documents/{{ f.fact.doc_code }}?page={{ f.fact.page_number }}" data-tip="Open {{ f.fact.doc_code }} at page {{ f.fact.page_number }}" data-tip-at="end">{{ f.fact.doc_code }} p. {{ f.fact.page_number }}</a></li>
 {% endfor %}
 </ol>

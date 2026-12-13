@@ -238,3 +238,14 @@ def test_two_practice_testers_each_get_their_own_copy(db: psycopg.Connection) ->
         answer(first, n, "match")
     assert "Practice finished" in first.get("/review").text
     assert "Practice finished" not in second.get("/review").text and "0 answered" in second.get("/review").text
+
+
+def test_the_maintainer_sees_what_matching_would_do_and_a_flagged_fact_points_to_its_item(
+        db: psycopg.Connection) -> None:
+    """With no answer choices, "If it matches" still shows; a flag on the Facts tab says where to decide it."""
+    prepared(db)
+    maintainer = signed_in(MAINTAINER)
+    item = maintainer.get("/review/C22A016?tab=items&item=1").text
+    assert 'class="choice' not in item and "If it matches: " in item
+    facts = maintainer.get("/review/C22A016?tab=facts").text
+    assert "Decide it on item 2 of Review items." in facts and 'href="/review/C22A016?tab=items&amp;item=2"' in facts

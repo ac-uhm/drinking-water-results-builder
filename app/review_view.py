@@ -99,6 +99,7 @@ class ItemView:
     blocks: bool
     notes: list[ContextNote]
     evidence: list[EvidencePage] = field(default_factory=list)
+    fact_ids: tuple[int, ...] = ()  # the facts the item asks about
 
     @property
     def group(self) -> str:
@@ -397,7 +398,7 @@ def build_items(batch_code: str, items: list[RunItem], facts: list[RunFact], row
             state=item.state, latest_label=ANSWER_LABEL.get(latest.choice) if latest else None,
             latest_note=item.latest_note, latest_fix=item.latest_corrected_value, latest_by=item.decided_by,
             blocks=needs_context(item.state) or bool(latest and latest.choice == "cant_tell"),
-            notes=notes.get(item.item_id, []))
+            notes=notes.get(item.item_id, []), fact_ids=item.fact_ids)
         for doc, page_number in evidence_pages(item, item_facts, spot, rows):
             page = load_page(doc, page_number)
             label = f"{roles.get(doc, '').replace('_', ' ').capitalize() or 'Document'}, {doc}, p. {page_number}"

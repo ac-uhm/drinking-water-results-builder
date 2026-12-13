@@ -164,6 +164,7 @@ def review_context(conn: psycopg.Connection, run: RunInfo, user: User, ask: Requ
     return {
         "run": run, "user": user, "practice": practice, "tab": tab, "tabs": REVIEW_TABS,
         "items": views, "groups": _groups(views), "current": current, "answered": answered, "total": len(views),
+        "fact_item": {fact_id: v.n for v in views for fact_id in v.fact_ids},
         "replay": ask.replay, "requests": int(requests[0]) if requests else 0,
         "progress": round(answered / len(views) * 100) if views else 0,
         "can_answer": can_answer, "answers": ANSWERS, "answer_key": answer_key, "anchor": anchor,

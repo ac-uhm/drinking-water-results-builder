@@ -27,9 +27,10 @@
 {%- endmacro %}
 
 {# The inline alert (R-04): the Note icon, a short title, one plain sentence, and what to do. #}
-{% macro alert(title, text, todo='', more='', more_label='Read more', kind='') -%}
+{% macro alert(title, text, todo='', more='', more_label='Read more', kind='', link='', link_label='') -%}
 <div class="alert{% if kind %} {{ kind }}{% endif %}" role="note">{{ icon('note', 18) }}<div>
 <p class="alert-t">{{ title }}</p>{% if text %}<p>{{ text }}</p>{% endif %}{% if todo %}<p class="todo">{{ todo }}</p>{% endif %}
+{%- if link %}<p class="todo"><a href="{{ link }}">{{ link_label }}</a></p>{% endif %}
 {%- if more %}<details><summary>{{ more_label }}</summary><p>{{ more }}</p></details>{% endif %}
 </div></div>
 {%- endmacro %}
