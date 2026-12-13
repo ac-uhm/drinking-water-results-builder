@@ -22,7 +22,7 @@ from pathlib import Path
 from playwright.sync_api import Browser, Page, sync_playwright
 
 DEFAULT_OUT = Path(r"F:\ac-uhm\red-hill-drinking-water-results-builder\docs\_internal\polish\screenshots\auto")
-SIZES = ((1440, 900), (1600, 1000))
+SIZES = ((900, 800), (1440, 900), (1600, 1000))  # 900: a narrow editor pane, where the rulebook once overlapped
 BATCH = "C22A016"
 ITEMS = 9
 PEOPLE = (("reviewer", "tsr"), ("maintainer", "tsm"), ("practice", ""))
