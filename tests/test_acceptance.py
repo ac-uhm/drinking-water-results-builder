@@ -1,17 +1,17 @@
 """The proposal's acceptance criteria (docs/proposal.md, "Three acceptance criteria"). No real model is called."""
 
-import importlib
 from datetime import UTC, datetime
 
 import psycopg
 from fastapi.testclient import TestClient
 
-import app.main
+from app import review_page
 from app.export import build_export
+from app.main import app, connection
 from app.prepare import prepare
 from db.dataset_queries import dataset_runs
 from tests.agent_scripts import TOC_J, TRIP_BLANKS, call, final, scripted, slow_after
-from tests.test_dataset import approved_run, files, without_an_approved_c22a016
+from tests.test_dataset import approved_run, files
 
 
 def test_c22a016_draft_shows_trip_blanks_and_toc_j(loaded_db: psycopg.Connection) -> None:
@@ -49,7 +49,7 @@ def test_timeout_keeps_draft_out_of_export(loaded_db: psycopg.Connection) -> Non
     """3. Given a C22A016 draft with rule-read rows, when the model times out, then the run says so, and the draft
     and its source links stay so they can be reopened. Its rows are left out of the export."""
     model = slow_after(lambda info: [call("read_page", doc_id="DOC-0077", page=1)], seconds=5)
-    without_an_approved_c22a016(loaded_db)
+    approved = approved_run(loaded_db)  # an earlier approved version, which stays in the export
     outcome = prepare(loaded_db, "C22A016", "claude-haiku-5.5", model=model, timeout=1)
 
     assert outcome.status == "timed_out"
@@ -59,25 +59,26 @@ def test_timeout_keeps_draft_out_of_export(loaded_db: psycopg.Connection) -> Non
     kept = loaded_db.execute("SELECT count(*) FROM results r JOIN pages p ON p.id = r.page_id WHERE r.run_id = %s",
                              (outcome.run_id,)).fetchone()
     assert kept == (332,)
-    # The export leaves its rows out: a timed-out run is never one the Dataset reads, and C22A016 has no approved run.
-    assert outcome.run_id not in [r.run_id for r in dataset_runs(loaded_db)]
-    exported = files(build_export(loaded_db, "v3.1", datetime.now(UTC)))["results.csv"]
-    assert [r for r in exported if r["batch_id"] == "C22A016"] == []
+    # The export leaves its rows out, and the earlier approved run stays in it (docs/proposal.md, one failure case).
+    runs = [r.run_id for r in dataset_runs(loaded_db) if r.batch_code == "C22A016"]
+    assert runs == [approved]
+    exported = files(build_export(loaded_db, "v3.1", datetime.now(UTC)))
+    assert len([r for r in exported["results.csv"] if r["batch_id"] == "C22A016"]) == 332
+    assert {r["review_status"] for r in exported["results.csv"]} <= {"approved", "fixed"}
 
 
 def test_approved_batch_survives_restart_and_exports(loaded_db: psycopg.Connection) -> None:
     """2. Given an approved C22A016 batch, when the app restarts and a user reopens and exports it, then the saved
     results and decisions are there and the CSV contains the approved rows with their source links."""
     run_id = approved_run(loaded_db)
-    # The restart: the app module is loaded again, so nothing it held in memory survives; everything comes back from
-    # the database.
-    restarted = importlib.reload(app.main)
-    restarted.app.dependency_overrides[restarted.connection] = lambda: loaded_db
+    # The restart: a new client, and nothing the app keeps in memory (the rulebook it read); everything else comes
+    # back from the database.
+    review_page._cached_rulebook.cache_clear()
+    app.dependency_overrides[connection] = lambda: loaded_db
     try:
-        client = TestClient(restarted.app)
-        exported = client.get("/dataset/export")
+        exported = TestClient(app).get("/dataset/export")
     finally:
-        restarted.app.dependency_overrides.clear()
+        app.dependency_overrides.clear()
     assert exported.status_code == 200 and exported.headers["content-type"] == "application/zip"
     out = files(exported.content)
     rows = [r for r in out["results.csv"] if r["batch_id"] == "C22A016"]

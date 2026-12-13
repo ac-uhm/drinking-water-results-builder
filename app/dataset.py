@@ -14,6 +14,7 @@ from app.rules import (
     Changes,
     Comparison,
     FactRef,
+    FixedReading,
     ItemAnswer,
     Level,
     Reviewed,
@@ -23,6 +24,7 @@ from app.rules import (
     compare,
     detected,
     final_qualifier,
+    read_fixed_value,
 )
 from db import dataset_queries, queries
 from db.dataset_queries import BaseRow, DatasetRun
@@ -99,19 +101,20 @@ def item_answers(conn: psycopg.Connection, run_id: int) -> list[ItemAnswer]:
 
 
 def number_in(text: str) -> Decimal | None:
-    """The first number in a reviewer's fixed value, such as 0.82 in "0.82 µg/L"; None if it gives none."""
-    match = re.search(r"-?\d+(?:\.\d+)?", text.replace(",", ""))
+    """The first number in a printed value, such as 1.00 in "1.00"; None if it gives none."""
+    match = re.search(r"\d+(?:\.\d+)?", text.replace(",", ""))
     try:
         return Decimal(match.group(0)) if match else None
     except InvalidOperation:
         return None
 
 
-def _reviewed_value(row: BaseRow, fix: Reviewed | None) -> tuple[Decimal | None, bool]:
-    """The value shown: the reviewer's fix from a spot check, else the value as read (R9: blank for a non-detect)."""
+def _as_read(row: BaseRow, fix: Reviewed | None) -> FixedReading:
+    """The lab's value, printed number and qualifier: as the code read them, or, after a spot check the reviewer
+    fixed, as the reviewer read the page. The fix replaces the whole reading, so a value and a U never sit together."""
     if fix is None or fix.value is None:
-        return row.value, False
-    return number_in(fix.value), True
+        return FixedReading(row.value, row.value_printed, row.lab_qualifier)
+    return read_fixed_value(fix.value)
 
 
 def _levels_for(row: BaseRow, levels: dict[str, list[Level]]) -> list[Level]:
@@ -126,10 +129,10 @@ def _flag(comparisons: list[Comparison], above: bool) -> str | None:
     return "yes" if any(hits) else "no"
 
 
-def _limit(row: BaseRow, is_detected: str) -> Decimal | None:
+def _limit(row: BaseRow, lab: FixedReading, is_detected: str) -> Decimal | None:
     """R15: the MDL, or for a non-detect the limit it was reported at (its printed number, R9)."""
     if is_detected == "no":
-        return number_in(row.value_printed or "") or row.mrl
+        return number_in(lab.value_printed or "") or row.mrl
     return row.mdl
 
 
@@ -158,13 +161,18 @@ def dataset_row(row: BaseRow, changes: Changes, status: str, levels: dict[str, l
     out: dict[str, object] = {"sample_type": row.sample_type, "method": row.method_used or row.method_printed,
                               "validator_qualifier": row.validator_qualifier}
     _apply(row, changes, out, sources, fixed)
-    value, value_fixed = _reviewed_value(row, changes.values.get(row.result_id))
-    if value_fixed:
+    fix = changes.values.get(row.result_id)
+    lab = _as_read(row, fix)
+    if fix is not None:
         fixed.add("value")
+        if fix.source:
+            sources["value"] = fix.source
+    value = lab.value
     validator = out["validator_qualifier"]
-    final = final_qualifier(row.lab_qualifier, None if validator is None else str(validator))
+    final = final_qualifier(lab.qualifier, None if validator is None else str(validator))
     is_detected = detected(final, value)
-    comparisons = compare(value, row.unit, is_detected == "yes", _limit(row, is_detected), _levels_for(row, levels))
+    comparisons = compare(value, row.unit, is_detected == "yes", _limit(row, lab, is_detected),
+                          _levels_for(row, levels))
     stage = VALIDATION_STAGE.get(row.batch_code)
     if stage:
         sources["validation_stage"] = stage[1]
@@ -172,8 +180,8 @@ def dataset_row(row: BaseRow, changes: Changes, status: str, levels: dict[str, l
         sources["location"] = Source(row.location_doc, row.location_page)
     return DatasetRow(
         sample_id=row.sample_code, batch_id=row.batch_code, analyte=row.analyte, analyte_printed=row.analyte_printed,
-        cas_number=row.cas_number, value=value, value_printed=row.value_printed, unit=row.unit,
-        final_qualifier=final, lab_qualifier=row.lab_qualifier,
+        cas_number=row.cas_number, value=value, value_printed=lab.value_printed, unit=row.unit,
+        final_qualifier=final, lab_qualifier=lab.qualifier,
         validator_qualifier=None if validator is None else str(validator), bias=bias(final), detected=is_detected,
         mdl=row.mdl, mrl=row.mrl, method=str(out["method"]), method_printed=row.method_printed,
         collected_date=row.collected_on.isoformat() if row.collected_on else None,

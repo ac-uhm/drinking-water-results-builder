@@ -14,6 +14,7 @@ from app.export import DICTIONARY, RESULT_COLUMNS, build_export
 from app.review_items import copy_for_practice
 from app.rules import (
     FactRef,
+    FixedReading,
     ItemAnswer,
     Level,
     Source,
@@ -24,10 +25,11 @@ from app.rules import (
     final_qualifier,
     parse_fix,
     qualifier_from_fix,
+    read_fixed_value,
     sample_type_code,
 )
 from db.dataset_queries import dataset_runs
-from db.queries import approve_run, run_items, save_answer
+from db.queries import approve_run, item_result_ids, run_items, save_answer
 from tests.test_review_items import prepared, user
 
 P3 = Source("DOC-0077", 3)
@@ -92,6 +94,12 @@ def test_jt01s_type_stays_blank_when_its_item_matches() -> None:
     typed = changes_from_answers([ItemAnswer("unstated_value", "correct", "Sample type: Not stated → Trip blank",
                                              sample_code="220113-I1-JT01")])
     assert typed.sample_types["220113-I1-JT01"].value == "trip_blank"
+
+
+def test_r09_a_fixed_spot_check_is_read_the_way_review_writes_values() -> None:
+    assert read_fixed_value("Not detected (U) at 1.00 µg/L") == FixedReading(None, "1.00", "U")
+    assert read_fixed_value("0.82 µg/L (J)") == FixedReading(Decimal("0.82"), "0.82", "J")
+    assert read_fixed_value("2.28") == FixedReading(Decimal("2.28"), "2.28", None)
 
 
 def test_qualifier_from_a_fix_reads_the_final_qualifier() -> None:
@@ -188,6 +196,27 @@ def test_a_fixed_method_reaches_the_rows_marked_fixed(loaded_db: psycopg.Connect
     toc = [r for r in rows if r.analyte_printed == "Total Organic Carbon"]
     assert {(r.method, r.review_status) for r in toc} == {("HACH Method 10267", "fixed")}
     assert sum(r.review_status == "fixed" for r in rows) == 2
+
+
+def test_a_fixed_sample_type_and_a_fixed_spot_check_reach_their_rows(loaded_db: psycopg.Connection) -> None:
+    """The trip blanks are already stored as trip blanks, so only a fix shows the answer reaching the row."""
+    outcome = prepared(loaded_db)
+    spot = run_items(loaded_db, outcome.run_id)[4]
+    result = item_result_ids(loaded_db, outcome.run_id)[spot.item_id]
+    reviewer = user(loaded_db, "tsr", "reviewer")
+    answer_all(loaded_db, outcome.run_id, reviewer, {1: "220113-I1-HT01: Trip blank → Normal",
+                                                     5: "Read by the code: as read → 0.82 µg/L (J)"})
+    approve_run(loaded_db, outcome.run_id, reviewer)
+    rows = run_dataset_rows(loaded_db, outcome.run_id, "approved")
+    ht01 = [r for r in rows if r.sample_id == "220113-I1-HT01"]
+    assert {(r.sample_type, r.review_status) for r in ht01} == {("normal", "fixed")}
+    assert all(r.sources["sample_type"] == P3 for r in ht01)
+    assert {r.sample_type for r in rows if r.sample_id == "220113-I1-IT05"} == {"trip_blank"}
+    checked = loaded_db.execute("SELECT s.sample_code, x.analyte_printed FROM results x JOIN samples s ON s.id = "
+                                "x.sample_id WHERE x.id = %s", (result,)).fetchone()
+    [row] = [r for r in rows if checked == (r.sample_id, r.analyte_printed)]
+    assert (row.value, row.lab_qualifier, row.final_qualifier, row.detected, row.review_status) == (
+        Decimal("0.82"), "J", "J", "yes", "fixed")
 
 
 def test_drafts_show_only_with_reviewed_only_off(loaded_db: psycopg.Connection) -> None:

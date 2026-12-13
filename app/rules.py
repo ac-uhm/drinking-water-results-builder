@@ -363,6 +363,27 @@ def changes_from_answers(items: Sequence[ItemAnswer]) -> Changes:
     return changes
 
 
+@dataclass(frozen=True)
+class FixedReading:
+    """A spot check's fixed value, read the way read_as writes one (R9)."""
+
+    value: Decimal | None
+    value_printed: str | None
+    qualifier: str | None
+
+
+def read_fixed_value(text: str) -> FixedReading:
+    """The reviewer's reading of a lab page in a fixed spot check, written as Review shows values (read_as):
+    "Not detected (U) at 1.00 µg/L" is a non-detect at 1.00; "0.82 µg/L (J)" is 0.82 qualified J; "0.82" is 0.82 with
+    no qualifier. A non-detect keeps no value (R9)."""
+    numbers = re.findall(r"\d+(?:\.\d+)?", text.replace(",", ""))
+    printed = numbers[-1] if numbers else None
+    marked = re.search(r"\(([A-Z][A-Z+\-−]*)\)", text)
+    if "not detected" in text.lower():
+        return FixedReading(None, printed, marked.group(1) if marked else "U")
+    return FixedReading(None if printed is None else Decimal(printed), printed, marked.group(1) if marked else None)
+
+
 def final_qualifier(lab: str | None, validator: str | None) -> str | None:
     """R6: the validator's qualifier when there is one, otherwise the lab's."""
     return _qualifier_or_none(validator) or _qualifier_or_none(lab)
