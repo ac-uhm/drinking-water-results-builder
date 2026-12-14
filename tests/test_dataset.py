@@ -195,6 +195,7 @@ def test_a_fixed_method_reaches_the_rows_marked_fixed(loaded_db: psycopg.Connect
     rows = run_dataset_rows(loaded_db, run_id, "approved")
     toc = [r for r in rows if r.analyte_printed == "Total Organic Carbon"]
     assert {(r.method, r.review_status) for r in toc} == {("HACH Method 10267", "fixed")}
+    assert all(r.fixed_by == {"method": 2} for r in toc)  # the Dataset links Fixed to item 2's decision
     assert sum(r.review_status == "fixed" for r in rows) == 2
 
 
@@ -267,6 +268,7 @@ def test_the_export_has_four_files_with_the_approved_rows_and_who_approved_them(
     assert all(r["source_url"].endswith("#page=" + r["source_page"]) for r in mine)
     it02 = next(r for r in mine if r["sample_id"] == "220113-I1-IT02" and r["analyte"] == "Total Organic Carbon")
     assert (it02["value"], it02["unit"], it02["final_qualifier"], it02["exceeds_any_level"]) == ("2.28", "mg/L", "J", "yes")
+    assert it02["category"] == "Total organic carbon"  # D-152
     assert next(r for r in mine if r["sample_id"] == "220113-I1-HT02")["exceeds_any_level"] == ""  # no level loaded
     comparisons = [c for c in out["level_comparisons.csv"] if c["batch_id"] == "C22A016"]
     assert len(comparisons) == 2 and {c["level_basis"] for c in comparisons} == {"ISP"}

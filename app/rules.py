@@ -236,6 +236,7 @@ class Reviewed:
     value: str | None
     source: Source | None
     fixed: bool = False
+    item: int | None = None  # the review item (from 1) whose answer set it, so the Dataset links to the decision
 
 
 @dataclass(frozen=True)
@@ -262,6 +263,7 @@ class ItemAnswer:
     sample_code: str | None = None  # unstated_value: the sample whose value no page states
     result_id: int | None = None  # transcription_check: the result checked
     source: Source | None = None  # the page the item is shown beside
+    n: int | None = None  # the item's number in its run, from 1
 
 
 @dataclass
@@ -308,14 +310,15 @@ def _sample_type_changes(item: ItemAnswer, fixes: dict[str, str], changes: Chang
         if fact.sample_code:
             fixed = fact.sample_code in fixes
             value = sample_type_code(fixes[fact.sample_code] if fixed else fact.reason)
-            changes.sample_types[fact.sample_code] = Reviewed(value, fact.source, fixed)
+            changes.sample_types[fact.sample_code] = Reviewed(value, fact.source, fixed, item.n)
 
 
 def _method_changes(item: ItemAnswer, fixes: dict[str, str], changes: Changes) -> None:
     for fact in item.facts:
         if fact.analyte:
             fixed = "Method used" in fixes
-            changes.methods[fact.analyte.lower()] = Reviewed(fixes.get("Method used", fact.method), fact.source, fixed)
+            changes.methods[fact.analyte.lower()] = Reviewed(fixes.get("Method used", fact.method), fact.source,
+                                                          fixed, item.n)
 
 
 def _qualifier_changes(item: ItemAnswer, fixes: dict[str, str], changes: Changes) -> None:
@@ -324,7 +327,8 @@ def _qualifier_changes(item: ItemAnswer, fixes: dict[str, str], changes: Changes
             label = f"{fact.sample_code}, {fact.analyte}"
             fixed = label in fixes
             value = qualifier_from_fix(fixes[label]) if fixed else fact.qualifier
-            changes.validator_qualifiers[(fact.sample_code, fact.analyte.lower())] = Reviewed(value, fact.source, fixed)
+            changes.validator_qualifiers[(fact.sample_code, fact.analyte.lower())] = Reviewed(
+                value, fact.source, fixed, item.n)
 
 
 FACT_CHANGES = {"sample_type": _sample_type_changes, "method_used": _method_changes, "qualifier": _qualifier_changes}
@@ -334,14 +338,15 @@ def _unstated_changes(item: ItemAnswer, fixes: dict[str, str], changes: Changes)
     """JT01's item (D-108, D-112): Matches leaves the type blank; Fix the value sets the type the reviewer gives."""
     if item.sample_code:
         fixed = "Sample type" in fixes
-        changes.sample_types[item.sample_code] = Reviewed(sample_type_code(fixes.get("Sample type")), item.source, fixed)
+        changes.sample_types[item.sample_code] = Reviewed(sample_type_code(fixes.get("Sample type")),
+                                                           item.source, fixed, item.n)
 
 
 def _spot_check_changes(item: ItemAnswer, fixes: dict[str, str], changes: Changes) -> None:
     """A spot check changes its result only when fixed: the value the reviewer reads on the page."""
     value = fixes.get("Read by the code") or fixes.get("Printed on the page")
     if item.result_id is not None and value:
-        changes.values[item.result_id] = Reviewed(value, item.source, True)
+        changes.values[item.result_id] = Reviewed(value, item.source, True, item.n)
 
 
 def changes_from_answers(items: Sequence[ItemAnswer]) -> Changes:

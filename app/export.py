@@ -24,7 +24,7 @@ HAWAII = timezone(timedelta(hours=-10), "HST")
 # (batch, analyte as printed, CAS number, printed method, lab and validator qualifiers, a link to the page).
 # The same columns whatever the table on screen shows, so scripts that read the file keep working (D-137).
 RESULT_COLUMNS = [
-    "sample_id", "batch_id", "analyte", "analyte_printed", "cas_number", "value", "value_printed", "unit",
+    "sample_id", "batch_id", "analyte", "analyte_printed", "category", "cas_number", "value", "value_printed", "unit",
     "final_qualifier", "lab_qualifier", "validator_qualifier", "bias", "detected", "mdl", "mrl", "method",
     "method_printed", "collected_date", "location_id", "location", "location_type", "location_status", "latitude",
     "longitude", "coordinate_source", "sample_type", "sampling_condition", "flushing_stage", "validation_stage",
@@ -51,6 +51,9 @@ DICTIONARY = [
     ("batch_id", "Batch", "text", "Lab batch (sample delivery group) the result was reported in", "Never"),
     ("analyte", "Analyte", "text", "Standard analyte name: the lab's printed name (D-109)", "Never"),
     ("analyte_printed", "Analyte as printed", "text", "Analyte name exactly as printed on the source page", "Never"),
+    ("category", "Category", "text", ("The app's grouping, by the method the lab printed on the results page (D-147): "
+     "Volatile organic compounds for EPA 524.2, Total organic carbon for TOC by 415.3. Not printed in the reports"),
+     "The printed method is not grouped"),
     ("cas_number", "CAS number", "text", "CAS registry number printed on the page, after its check digit passes",
      "Not printed, or the check digit fails"),
     ("value", "Result", "number", ("Result in unit. For a non-detect the value is blank and the printed number is "

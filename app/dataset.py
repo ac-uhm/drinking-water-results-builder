@@ -35,6 +35,20 @@ VALIDATION_STAGE = {"C22A016": ("Stage 2A", Source("DOC-0077", 3))}
 
 REVIEW_STATUS = {"approved": "approved", "draft": "waiting", "practice": "practice"}
 
+# D-147: the Dataset's Category, by the method the lab printed on the row's results page, never the method an answer
+# set. DOC-0041 heads its VOC pages "Organic Analysis" with EPA 524.2 under it (pp. 4-18) and prints "TOC by 415.3" on
+# its TOC rows (pp. 38-39). APC asks ETC to confirm the labels. A method not listed stays ungrouped: nothing is guessed.
+CATEGORIES = {"EPA 524.2": "Volatile organic compounds", "TOC by 415.3": "Total organic carbon"}
+
+
+# The short names the reports print for each category, so a search for either finds its rows: DOC-0077 p. 1's
+# "Requested Analyses" column lists C22A016's samples as "VOCs" and "TOC".
+CATEGORY_SHORT = {"Volatile organic compounds": "VOCs", "Total organic carbon": "TOC"}
+
+
+def category(method_printed: str) -> str | None:
+    return CATEGORIES.get(" ".join(method_printed.split()))
+
 
 @dataclass
 class DatasetRow:
@@ -44,6 +58,7 @@ class DatasetRow:
     batch_id: str
     analyte: str
     analyte_printed: str
+    category: str | None  # D-147, D-152: by the method printed on the results page
     cas_number: str | None
     value: Decimal | None
     value_printed: str | None
@@ -81,6 +96,7 @@ class DatasetRow:
     # Not exported: the page each reviewed value comes from, for the links on screen, and its comparisons.
     sources: dict[str, Source] = field(default_factory=dict)
     fixed: set[str] = field(default_factory=set)
+    fixed_by: dict[str, int] = field(default_factory=dict)  # each fixed value's review item, from 1
     comparisons: list[Comparison] = field(default_factory=list)
 
 
@@ -90,13 +106,13 @@ def item_answers(conn: psycopg.Connection, run_id: int) -> list[ItemAnswer]:
     facts = {f.fact_id: f for f in queries.run_facts(conn, run_id)}
     spot = queries.item_result_ids(conn, run_id)
     answers = []
-    for item in queries.run_items(conn, run_id):
+    for n, item in enumerate(queries.run_items(conn, run_id), start=1):
         refs = tuple(FactRef(f.kind, f.sample_code, f.analyte, f.method, f.qualifier, f.reason,
                              Source(f.doc_code, f.page_number))
                      for f in (facts[i] for i in item.fact_ids if i in facts))
         answers.append(ItemAnswer(item.kind, item.state.latest.choice if item.state.latest else None,
                                   item.latest_corrected_value, refs, item.sample_code, spot.get(item.item_id),
-                                  Source(item.doc_code, item.page_number)))
+                                  Source(item.doc_code, item.page_number), n))
     return answers
 
 
@@ -136,8 +152,10 @@ def _limit(row: BaseRow, lab: FixedReading, is_detected: str) -> Decimal | None:
     return row.mdl
 
 
-def _apply(row: BaseRow, changes: Changes, out: dict[str, object], sources: dict[str, Source], fixed: set[str]) -> None:
-    """Put the answers' changes on one row: sample type (R4), method used (R14) and validator qualifier (R6)."""
+def _apply(row: BaseRow, changes: Changes, out: dict[str, object], sources: dict[str, Source],
+           fixed: dict[str, int | None]) -> None:
+    """Put the answers' changes on one row: sample type (R4), method used (R14) and validator qualifier (R6). A fixed
+    value is kept with the item that fixed it."""
     for name, reviewed in (("sample_type", changes.sample_types.get(row.sample_code)),
                            ("method", changes.methods.get(row.analyte_printed.lower())
                             or changes.methods.get(row.analyte.lower())),
@@ -150,21 +168,21 @@ def _apply(row: BaseRow, changes: Changes, out: dict[str, object], sources: dict
         if reviewed.source:
             sources[name] = reviewed.source
         if reviewed.fixed:
-            fixed.add(name)
+            fixed[name] = reviewed.item
 
 
 def dataset_row(row: BaseRow, changes: Changes, status: str, levels: dict[str, list[Level]]) -> DatasetRow:
     """One row with its run's answers applied (D-136), its final qualifier, detected and bias (R6, R8, R9) and its
     comparisons with every screening level for its analyte (R11, R15)."""
     sources: dict[str, Source] = {}
-    fixed: set[str] = set()
+    fixed: dict[str, int | None] = {}
     out: dict[str, object] = {"sample_type": row.sample_type, "method": row.method_used or row.method_printed,
                               "validator_qualifier": row.validator_qualifier}
     _apply(row, changes, out, sources, fixed)
     fix = changes.values.get(row.result_id)
     lab = _as_read(row, fix)
     if fix is not None:
-        fixed.add("value")
+        fixed["value"] = fix.item
         if fix.source:
             sources["value"] = fix.source
     value = lab.value
@@ -180,7 +198,7 @@ def dataset_row(row: BaseRow, changes: Changes, status: str, levels: dict[str, l
         sources["location"] = Source(row.location_doc, row.location_page)
     return DatasetRow(
         sample_id=row.sample_code, batch_id=row.batch_code, analyte=row.analyte, analyte_printed=row.analyte_printed,
-        cas_number=row.cas_number, value=value, value_printed=lab.value_printed, unit=row.unit,
+        category=category(row.method_printed), cas_number=row.cas_number, value=value, value_printed=lab.value_printed, unit=row.unit,
         final_qualifier=final, lab_qualifier=lab.qualifier,
         validator_qualifier=None if validator is None else str(validator), bias=bias(final), detected=is_detected,
         mdl=row.mdl, mrl=row.mrl, method=str(out["method"]), method_printed=row.method_printed,
@@ -194,7 +212,8 @@ def dataset_row(row: BaseRow, changes: Changes, status: str, levels: dict[str, l
         exceeds_any_level=_flag(comparisons, above=True), limit_above_any_level=_flag(comparisons, above=False),
         review_status="fixed" if fixed and status == "approved" else REVIEW_STATUS.get(status, status),
         source_doc_id=row.doc_code, source_page=row.page_number, source_url=f"{row.pdf_url}#page={row.page_number}",
-        sources=sources, fixed=fixed, comparisons=comparisons)
+        sources=sources, fixed=set(fixed), fixed_by={k: n for k, n in fixed.items() if n is not None},
+        comparisons=comparisons)
 
 
 def run_dataset_rows(conn: psycopg.Connection, run_id: int, status: str,

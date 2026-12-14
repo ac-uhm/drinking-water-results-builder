@@ -218,6 +218,7 @@
 <dl class="summary-dl"><dt>Rows that {{ 'would move' if practice else 'move' }} to the Dataset</dt><dd>{{ rows | length }}</dd>{% if not practice %}<dt>Approved by</dt><dd>{{ user.initials }}</dd>{% endif %}</dl>
 {% if practice %}
 <a class="btn-dark wide" href="/review">Back to the queue</a>
+<a class="btn-light wide" href="/dataset/practice">See what the Dataset would look like</a>
 <a class="btn-light wide" href="{{ base }}?tab=items">Keep reviewing</a>
 {% else %}
 <form method="post" action="{{ base }}/approve"><button type="submit" class="btn-dark wide">Approve batch<span class="btn-sub">Answers lock after approval</span></button></form>
