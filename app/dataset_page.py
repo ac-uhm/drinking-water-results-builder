@@ -17,6 +17,7 @@ import psycopg
 
 from app.batch_rows import DECIDED_LIMIT_SOURCES, limit_pages
 from app.dataset import CATEGORY_SHORT, DatasetRow, dataset, run_dataset_rows
+from app.peek import Find, peek_url
 from app.rules import Comparison, Source, in_ug_per_l
 from db import queries
 from db.dataset_queries import DatasetRun, answered_count
@@ -106,12 +107,16 @@ class Part:
     href: str | None = None
     tip: str = ""
     outside: bool = False  # opens the public PDF, not a page of the app
+    peek: str = ""  # the peek pop-up's address (D-156): a click shows the page here, with the value's line boxed
 
 
 @dataclass(frozen=True)
 class Cell:
     parts: tuple[Part, ...]
     kind: str = ""  # muted, mono, qual, strong, src, approved, fixed, waiting, practice
+
+
+NOTHING = Find()  # a link whose peek boxes nothing
 
 
 @dataclass(frozen=True)
@@ -128,11 +133,26 @@ class Links:
         url = self.urls.get(source.doc_code)
         return (f"{url}#page={source.page_number}", True) if url else (None, False)
 
-    def part(self, row: DatasetRow, text: str, source: Source | None, tip: str = "") -> Part:
+    def part(self, row: DatasetRow, text: str, source: Source | None, tip: str = "", find: Find = NOTHING,
+             label: str = "") -> Part:
+        """A value linked to its page; a click peeks at the page with find boxed and label as the caption."""
         if source is None:
             return Part(text, tip=tip)
         href, outside = self.to(row.batch_id, source)
-        return Part(text, href, tip or f"From {source.doc_code} p. {source.page_number}", outside)
+        if href and not outside and find.sample and find.analyte:  # the document page opens with that row found
+            href += "&" + urlencode([("sample", find.sample), ("analyte", find.analyte)])
+        return Part(text, href, tip or f"From {source.doc_code} p. {source.page_number}", outside,
+                    peek_url(source.doc_code, source.page_number, row.batch_id, find, label))
+
+
+def row_find(row: DatasetRow) -> Find:
+    """The row of the results page a value was read from."""
+    return Find(sample=row.sample_id, analyte=row.analyte_printed)
+
+
+def printed_as(row: DatasetRow) -> str:
+    """Such as "Total Organic Carbon, TOC by 415.3": the analyte and the method as the results page prints them."""
+    return f"{row.analyte_printed}, {row.method_printed}"
 
 
 CellMaker = Callable[[DatasetRow, Links], Cell]
@@ -152,7 +172,8 @@ def _result(row: DatasetRow, links: Links) -> Cell:
         return Cell((Part("Not detected", tip=limit),), "muted")
     text = row.value_printed or number(row.value)
     if "value" in row.fixed:
-        return Cell((links.part(row, text, row.sources.get("value"), "Fixed by the reviewer"),), "strong")
+        return Cell((links.part(row, text, row.sources.get("value"), "Fixed by the reviewer", row_find(row),
+                                f"Result for {row.sample_id}, {printed_as(row)}"),), "strong")
     return plain(text)
 
 
@@ -165,22 +186,31 @@ def _qualifier(row: DatasetRow, links: Links) -> Cell:
     if not row.final_qualifier:
         return plain("")
     by_validator = row.validator_qualifier is not None and row.final_qualifier == row.validator_qualifier
-    tip = "From the validation report" if by_validator else "From the lab report"
-    source = row.sources.get("validator_qualifier") if by_validator else None
-    return Cell((links.part(row, row.final_qualifier, source, tip),), "qual")
+    if by_validator:
+        return Cell((links.part(row, row.final_qualifier, row.sources.get("validator_qualifier"),
+                                "From the validation report", Find(terms=(row.sample_id,), across=True),
+                                f"Validator's qualifier {row.final_qualifier} for {row.sample_id}"),), "qual")
+    return Cell((links.part(row, row.final_qualifier, Source(row.source_doc_id, row.source_page), "From the lab report",
+                            row_find(row), f"Lab qualifier {row.final_qualifier} for {printed_as(row)}"),), "qual")
 
 
 def _location(row: DatasetRow, links: Links) -> Cell:
     if not row.location:
         return Cell((Part(NOT_MAPPED, tip=WHY_NOT_MAPPED.get(row.location_status, words(row.location_status))),),
                     "muted")
-    return Cell((links.part(row, row.location, row.sources.get("location")),))
+    return Cell((links.part(row, row.location, row.sources.get("location"), "",
+                            Find(terms=(row.sample_id, row.location_id or "", row.location)),
+                            f"{row.location} for {row.sample_id}"),))
 
 
 def _sample_type(row: DatasetRow, links: Links) -> Cell:
+    # A trip blank is stated in a sentence ("... are identified as trip blank samples"): box the sentence
+    find = Find(terms=("trip blank",), whole=True) if row.sample_type == "trip_blank" else Find(terms=(row.sample_id,))
     if not row.sample_type:
-        return Cell((links.part(row, "Not stated", row.sources.get("sample_type"), "No report states it"),), "muted")
-    return Cell((links.part(row, SAMPLE_TYPES.get(row.sample_type, row.sample_type), row.sources.get("sample_type")),))
+        return Cell((links.part(row, "Not stated", row.sources.get("sample_type"), "No report states it", find,
+                                f"Sample type for {row.sample_id}"),), "muted")
+    text = SAMPLE_TYPES.get(row.sample_type, row.sample_type)
+    return Cell((links.part(row, text, row.sources.get("sample_type"), "", find, f"{text} for {row.sample_id}"),))
 
 
 # D-153: why a result has no screening level, read from DOC-0005 (the levels' only source in v1), per analyte.
@@ -204,12 +234,18 @@ NO_LEVEL_WHY: dict[tuple[str, str], tuple[str, Source, str]] = {
 }
 
 
+# The names DOC-0005 prints for those analytes, so the peek boxes DOC-0005's row (verified 2026-12-13)
+DOC5_NAMES = {"m,p-xylenes": "m,p-Xylene", "o-xylene": "o-Xylene", "ethyl benzene": "Ethylbenzene",
+              "tetrachloroethene": "Tetrachloroethene (PCE)", "trichloroethene": "Trichloroethene (TCE)"}
+
+
 def _no_level(row: DatasetRow, links: Links) -> Cell:
     why = NO_LEVEL_WHY.get((row.batch_id, row.analyte.lower()))
     if why is None:
         return Cell((Part("No level loaded", tip=NO_LEVEL),), "muted")
     text, page, tip = why
-    return Cell((links.part(row, text, page, tip),), "muted")
+    name = DOC5_NAMES.get(row.analyte.lower(), row.analyte)
+    return Cell((links.part(row, text, page, tip, Find(level=name), f"Screening level for {name}"),), "muted")
 
 
 def _exceeds(row: DatasetRow, links: Links) -> Cell:
@@ -229,7 +265,8 @@ def _levels_in(doc: str | None) -> CellMaker:
             amount = f"{number(level.value)} {unit_text(level.unit)}"
             parts.append(links.part(row, f"{amount} {level.basis}", level.source,
                                     f"{level.basis} {amount}, printed in {level.source.doc_code} "
-                                    f"p. {level.source.page_number}"))
+                                    f"p. {level.source.page_number}", Find(level=row.analyte),
+                                    f"{level.basis} {amount} for {row.analyte}"))
         return Cell(tuple(parts)) if parts else _no_level(row, links)
     return cell
 
@@ -248,15 +285,17 @@ def _review(row: DatasetRow, links: Links) -> Cell:
 
 
 def _source(row: DatasetRow, links: Links) -> Cell:
-    href, outside = links.to(row.batch_id, Source(row.source_doc_id, row.source_page))
-    return Cell((Part(f"{row.source_doc_id} p. {row.source_page}", href or row.source_url,
-                      f"Open {row.source_doc_id} at page {row.source_page}", outside or href is None),), "src")
+    part = links.part(row, f"{row.source_doc_id} p. {row.source_page}", Source(row.source_doc_id, row.source_page),
+                      f"Open {row.source_doc_id} at page {row.source_page}", row_find(row), printed_as(row))
+    if part.href is None:  # a document not in the catalog: its own link
+        part = Part(part.text, row.source_url, part.tip, True, part.peek)
+    return Cell((part,), "src")
 
 
 def _category(row: DatasetRow, links: Links) -> Cell:
     page = Source(row.source_doc_id, row.source_page)
     tip = f"Printed as {row.method_printed}, {row.source_doc_id} p. {row.source_page}"
-    return Cell((links.part(row, row.category or NOT_GROUPED, page, tip),))
+    return Cell((links.part(row, row.category or NOT_GROUPED, page, tip, row_find(row), printed_as(row)),))
 
 
 def _limit(name: str) -> CellMaker:
@@ -265,13 +304,18 @@ def _limit(name: str) -> CellMaker:
         value = getattr(row, name)
         if value is None:
             return plain("")
+        label = f"{name.upper()} {number(value)} {unit_text(row.unit)}"
         decided = DECIDED_LIMIT_SOURCES.get((row.batch_id, row.method_printed))
         if decided:
             doc, page, decision = decided
             return Cell((links.part(row, number(value), Source(doc, page),
-                                    f"Set by decision {decision} from {doc} p. {page}"),))
+                                    f"Set by decision {decision} from {doc} p. {page}",
+                                    Find(terms=(f"{number(value)} {row.unit}",)),
+                                    f"{label}, set by {decision}"),))
         printed = links.limits.get(row.batch_id, {}).get((row.method_printed, row.analyte_printed))
-        return Cell((links.part(row, number(value), Source(row.source_doc_id, printed) if printed else None),))
+        return Cell((links.part(row, number(value), Source(row.source_doc_id, printed) if printed else None, "",
+                                Find(method=row.method_printed, analyte=row.analyte_printed),
+                                f"{label} for {printed_as(row)}"),))
     return cell
 
 
@@ -279,7 +323,11 @@ def _with_page(name: str, kind: str = "") -> CellMaker:
     """A value with the page an answer took it from, when one did."""
     def cell(row: DatasetRow, links: Links) -> Cell:
         value = getattr(row, name)
-        return Cell((links.part(row, number(value), row.sources.get(name)),), kind)
+        # A qualifier such as J is too short to find on its own: the validator's page is boxed at the sample's line
+        find = (Find(terms=(row.sample_id,), across=True) if name == "validator_qualifier"
+                else Find(terms=(number(value),)))
+        return Cell((links.part(row, number(value), row.sources.get(name), "", find,
+                                f"{number(value)} for {row.sample_id}"),), kind)
     return cell
 
 

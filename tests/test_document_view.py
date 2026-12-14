@@ -3,7 +3,13 @@
 import json
 from pathlib import Path
 
-from app.document_view import document_context, rows_on_page, start_heading, tab_label
+from app.document_view import (
+    document_context,
+    rows_on_page,
+    selected_row,
+    start_heading,
+    tab_label,
+)
 from db.queries import BatchDocument, StoredPage
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -42,7 +48,8 @@ def test_a_results_page_shows_its_rows_with_numbered_boxes_in_percent_of_the_pag
     assert isinstance(rows, list) and len(rows) == 22
     first, second = rows[0], rows[1]
     assert (first.n, first.side, first.analyte, first.read_as) == (1, "", "Vinyl chloride", "Not detected (U) at 1.00 µg/L")
-    assert second.side == "rt"
+    # Not "rt": Review's rows table owns that class (width 100%), which stretched every even badge across its row
+    assert second.side == "nb-right"
     assert 3 < first.x < 6 and 30 < first.y < 34 and 85 < first.w < 95  # the board draws this row at 4.4, 32.6, 86.1
     assert (context["section"], context["heading"]) == ("EPA 524.2", "Results for 220113-I1-HT01")
     assert context["row_count"] == "22 rows read from this page"
@@ -58,3 +65,11 @@ def test_a_page_with_no_picture_links_to_the_pdf_instead() -> None:
     assert context["img_url"] is None
     assert context["is_empty"] is True
     assert context["heading"] == "p. 35"
+
+
+def test_a_row_named_by_its_sample_and_analyte_is_selected() -> None:
+    rows = rows_on_page("C22A016", stored(4))
+    assert selected_row(rows, "220113-I1-HT01", "Vinyl chloride") == 1
+    assert selected_row(rows, "220113-I1-HT01", "Toluene") == 12
+    assert selected_row(rows, "220113-I1-HT02", "Toluene") is None
+    assert selected_row(rows, "", "") is None

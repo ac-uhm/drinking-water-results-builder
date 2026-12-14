@@ -42,7 +42,8 @@
 <h2 id="from-h">{{ heading }}</h2>
 {% if rows %}
 <p class="from-count">{{ row_count }}</p>
-<table class="nm">
+<p class="from-hint">Select a row to find it on the page</p>
+<table class="nm pick"{% if selected %} data-selected="{{ selected }}"{% endif %}>
 <thead><tr><th scope="col"><span class="sr">Line</span></th><th scope="col">Chemical</th><th scope="col">Read as</th></tr></thead>
 <tbody>{% for row in rows %}<tr data-n="{{ row.n }}" tabindex="0"><td><span class="nb">{{ row.n }}</span></td><td>{{ row.analyte }}</td><td>{{ row.read_as }}</td></tr>{% endfor %}</tbody>
 </table>
@@ -55,14 +56,33 @@
 {% endblock %}
 {% block scripts %}
 <script>
-// Hovering or focusing a row shows its numbered box on the page.
-document.querySelectorAll("tr[data-n]").forEach((row) => {
-  const box = document.querySelector(`.ann.box[data-n="${row.dataset.n}"]`);
-  const on = () => { row.classList.add("on"); if (box) box.classList.add("show"); };
-  const off = () => { row.classList.remove("on"); if (box) box.classList.remove("show"); };
-  row.addEventListener("mouseenter", on); row.addEventListener("mouseleave", off);
-  row.addEventListener("focus", on); row.addEventListener("blur", off);
-});
+// D-159: a row finds its numbered box on click or Enter, never on hover. The page moves to the box, which pulses once
+// with a green ring so it reads apart from the yellow source boxes; the row stays chosen until another is.
+(() => {
+  const rows = [...document.querySelectorAll("tr[data-n]")];
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let timer;
+  function find(row) {
+    rows.forEach((r) => r.classList.toggle("on", r === row));
+    document.querySelectorAll(".ann.box").forEach((b) => b.classList.remove("show", "hot"));
+    const box = document.querySelector(`.ann.box[data-n="${row.dataset.n}"]`);
+    if (!box) return;
+    box.classList.add("show");
+    box.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+    void box.offsetWidth;  // starts the pulse again when the same row is chosen twice
+    box.classList.add("hot");
+    clearTimeout(timer);
+    timer = setTimeout(() => box.classList.remove("hot"), 2000);
+  }
+  rows.forEach((row) => {
+    row.addEventListener("click", () => find(row));
+    row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); find(row); } });
+  });
+  // A link that named a row (such as "Open the page" in a peek) opens with that row found
+  const start = document.querySelector("[data-selected]");
+  const first = start && rows.find((r) => r.dataset.n === start.dataset.selected);
+  if (first) find(first);
+})();
 // Typing a page number opens that page.
 document.querySelectorAll(".pform input").forEach((input) => input.addEventListener("change", () => input.form.submit()));
 </script>

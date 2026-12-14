@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
-from app import dataset_page, export, review_page, sessions
+from app import dataset_page, export, peek, review_page, sessions
 from app.document_view import document_context, rows_on_page, start_heading
 from app.passwords import verify_password
 from app.review_items import copy_for_practice
@@ -198,8 +198,9 @@ def index() -> str:
 
 @app.get("/batches/{batch_code}/documents/{doc_code}", response_class=HTMLResponse)
 def document_page(request: Request, conn: Connection, batch_code: str, doc_code: str,
-                  page: int | None = None) -> Response:
-    """One document read for a batch, at one page, with the rows read from that page (canvas board V1Document)."""
+                  page: int | None = None, sample: str = "", analyte: str = "") -> Response:
+    """One document read for a batch, at one page, with the rows read from that page (canvas board V1Document).
+    A link that names a row's sample and analyte opens the page with that row found."""
     documents = queries.batch_documents(conn, batch_code)
     document = next((d for d in documents if d.doc_code == doc_code), None)
     if document is None:
@@ -210,7 +211,8 @@ def document_page(request: Request, conn: Connection, batch_code: str, doc_code:
     stored = queries.document_page(conn, doc_code, page)
     if stored is None:
         raise HTTPException(status_code=404, detail="That page is not in the document.")
-    context = document_context(batch_code, documents, document, stored, rows_on_page(batch_code, stored))
+    context = document_context(batch_code, documents, document, stored, rows_on_page(batch_code, stored),
+                               sample, analyte)
     return templates.TemplateResponse(request, "document.html", {"step": "explore", **context})
 
 
@@ -221,6 +223,17 @@ def page_picture(conn: Connection, doc_code: str, page_number: int) -> Response:
     if data is None:
         raise HTTPException(status_code=404, detail="That page has no picture.")
     return Response(content=data, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/peek/{doc_code}/{page_number}", response_class=HTMLResponse)
+def peek_page(request: Request, conn: Connection, doc_code: str, page_number: int) -> Response:
+    """The peek pop-up's content (D-156): the page with the value's line boxed, fetched by static/peek.js."""
+    params = request.query_params
+    batch_code, find, label = peek.ask_from({name: params.getlist(name) for name in params})
+    context = peek.peek_context(conn, doc_code, page_number, batch_code, find, label)
+    if context is None:
+        raise HTTPException(status_code=404, detail="That document is not in the catalog.")
+    return templates.TemplateResponse(request, "_peek_body.html", context)
 
 
 @app.get("/sign-in", response_class=HTMLResponse)

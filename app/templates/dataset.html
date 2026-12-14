@@ -7,9 +7,9 @@
 {% macro cell(c, at) -%}
 {%- if c.kind == 'waiting' %}{% set p = c.parts[0] %}<a class="mk-wait" href="{{ p.href }}" data-tip="{{ p.tip }}" data-tip-at="{{ at }}">{{ p.text }}</a>
 {%- elif c.kind == 'fixed' %}{% set p = c.parts[0] %}<a class="mk-fixed" href="{{ p.href }}" data-tip="{{ p.tip }}" data-tip-at="{{ at }}">{{ icon('fix', 15) }}<span>{{ p.text }}</span></a>
-{%- elif c.kind == 'src' %}{% set p = c.parts[0] %}<a class="c-docid" href="{{ p.href }}"{% if p.outside %} target="_blank" rel="noopener"{% endif %} data-tip="{{ p.tip }}" data-tip-at="left">{{ p.text }}</a>
+{%- elif c.kind == 'src' %}{% set p = c.parts[0] %}<a class="c-docid" href="{{ p.href }}"{% if p.outside %} target="_blank" rel="noopener"{% endif %}{% if p.peek %} data-peek="{{ p.peek }}"{% endif %} data-tip="{{ p.tip }}" data-tip-at="left">{{ p.text }}</a>
 {%- else %}{% for p in c.parts %}{% if not loop.first %}, {% endif %}
-{%- if p.href %}<a href="{{ p.href }}"{% if p.outside %} target="_blank" rel="noopener"{% endif %}{% if p.tip %} data-tip="{{ p.tip }}" data-tip-at="{{ at }}"{% endif %}>{{ p.text }}{% if p.outside %}<span class="pdf-i">{{ icon('pdf', 12) }}<span class="sr"> (PDF)</span></span>{% endif %}</a>
+{%- if p.href %}<a href="{{ p.href }}"{% if p.outside %} target="_blank" rel="noopener"{% endif %}{% if p.peek %} data-peek="{{ p.peek }}"{% endif %}{% if p.tip %} data-tip="{{ p.tip }}" data-tip-at="{{ at }}"{% endif %}>{{ p.text }}{% if p.outside and not p.peek %}<span class="pdf-i">{{ icon('pdf', 12) }}<span class="sr"> (PDF)</span></span>{% endif %}</a>
 {%- elif p.tip %}<span data-tip="{{ p.tip }}" data-tip-at="{{ at }}">{{ p.text }}</span>
 {%- else %}{{ p.text }}{% endif %}{% endfor %}{% endif %}
 {%- endmacro %}
@@ -193,6 +193,7 @@
 {% endblock %}
 
 {% block scripts %}
+{% include "_peek.html" %}
 <script>
 // D-157: the Dataset works the way people expect. The search filters rows as you type; ticking a filter applies it
 // at once; menus close on a click outside or Escape; the page's address keeps up, so a refresh or a shared link
