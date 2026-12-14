@@ -73,7 +73,7 @@ a{color:#1f1f1f}a:hover{color:#000000}
 .ann.box{display:none;background:rgba(255,200,0,.38);border:2.5px solid #c2410c;border-radius:3px;box-shadow:0 0 0 2px rgba(255,255,255,.9)}
 .ann.box.show{display:block}
 .ann.box .nb{position:absolute;top:50%;left:-21px;transform:translateY(-50%)}
-.ann.box .nb.rt{left:auto;right:-21px}
+.ann.box .nb.nb-right{left:auto;right:-21px}
 
 /* Shared by the review pages (V1SignIn, V1ReviewQueue, V1Review, V1Rulebook) */
 .page{max-width:1400px;margin:0 auto;padding:22px 24px 56px;box-sizing:border-box}
@@ -470,3 +470,34 @@ kbd{display:inline-block;min-width:16px;padding:0 4px;border:1px solid #c4c4c4;b
 .ex-files li{display:grid;grid-template-columns:190px minmax(0,1fr);gap:12px;align-items:baseline;padding:10px 2px;border-bottom:1px solid var(--line)}
 .ex-btns{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}
 .ex-btns .btn-off{display:inline-flex;align-items:center;gap:8px;cursor:not-allowed}
+
+/* ---------- Added 2026-12-14: the clicked box, the document page's rows, and the peek pop-up ---------- */
+/* The clicked box (D-159): a row clicked to find its box pulses it once with a 3 px Manoa green ring, outside a white
+   gap, so it reads apart from the yellow source boxes. Shared with Review; this later rule wins over the one above. */
+.ann.box.hot{background:rgba(255,200,0,.38);box-shadow:0 0 0 2px #ffffff,0 0 0 5px #024731;animation:box-ring 1.2s ease-out 1}
+@keyframes box-ring{0%{box-shadow:0 0 0 2px #ffffff,0 0 0 5px #024731,0 0 0 5px rgba(2,71,49,.5)}100%{box-shadow:0 0 0 2px #ffffff,0 0 0 5px #024731,0 0 0 18px rgba(2,71,49,0)}}
+@media (prefers-reduced-motion:reduce){.ann.box.hot{animation:none}}
+
+/* The document page: rows show they can be clicked; nothing moves on hover (D-159) */
+.from-hint{margin:4px 0 0;font-size:13px;color:#5f5f5f}
+.doc .nm.pick tbody tr{cursor:pointer}
+.doc .nm.pick tbody tr:hover td{background:#f4f4f4}
+.doc .nm.pick tbody tr.on td{background:#fff1bf}
+.doc .nm.pick tbody tr:focus{outline:0}
+.doc .nm.pick tbody tr:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
+
+/* The peek pop-up (D-156): centred, the page with the line boxed, a one-line caption */
+dialog.peek{width:min(1000px,calc(100vw - 48px));max-width:none;max-height:calc(100vh - 48px);margin:auto;padding:0;border:0;border-radius:16px;background:#ffffff;color:#1f1f1f;box-shadow:0 24px 64px rgba(0,0,0,.28);overflow:hidden}
+dialog.peek::backdrop{background:rgba(31,31,31,.45)}
+.peek-in{display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 48px);padding:18px 24px 22px;box-sizing:border-box}
+.peek-top{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.peek-cap{margin:0;min-width:0;font-size:16px;font-weight:600;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.peek-code{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13px;font-weight:500;color:#4a4a4a}
+.peek-x{flex:none;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border:0;border-radius:10px;background:transparent;color:#1f1f1f;cursor:pointer}
+.peek-x:hover{background:#f2f2f2}
+.peek-view{min-height:0;max-height:65vh;overflow:auto;border:1px solid #d4d4d4;border-radius:8px;background:#fafafa;scrollbar-color:#bdbdbd transparent}
+.peek-view .peek-page{min-width:100%;border:0;border-radius:0}
+.peek-view .peek-page img{border-radius:0}
+.peek-note{margin:0;font-size:13px;color:#5f5f5f}
+.peek-foot{display:flex;justify-content:flex-end;gap:12px}
+.peek-foot .btn-row{display:inline-flex;align-items:center;gap:8px}

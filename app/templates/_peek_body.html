@@ -1,0 +1,21 @@
+{% from "_icons.html" import icon %}
+{# The peek pop-up's content (D-156), served by GET /peek/{doc}/{page} and shown by static/peek.js in the dialog
+   of _peek.html: a one-line caption, the page with the value's line boxed, and a way to open the whole page. #}
+<div class="peek-top">
+<h2 class="peek-cap" id="peek-h"><span class="peek-code">{{ code }}</span>{% if label %}: {{ label }}{% endif %}</h2>
+<button type="button" class="peek-x" data-peek-close aria-label="Close">{{ icon('clear', 20) }}</button>
+</div>
+{% if img_url %}
+<div class="peek-view" tabindex="0" role="region" aria-label="{{ code }}">
+<div class="peek-page pimg" style="width: {{ width_px }}px" data-fx="{{ focus[0] }}" data-fy="{{ focus[1] }}" role="img" aria-label="{{ alt }}">
+<img src="{{ img_url }}" alt="">
+{% for b in boxes %}<span class="ann box show" style="left: {{ b.x }}%; top: {{ b.y }}%; width: {{ b.w }}%; height: {{ b.h }}%"></span>{% endfor %}
+</div>
+</div>
+{% if not_placed %}<p class="peek-note">The app can't place this value on the page, so nothing is boxed.</p>{% endif %}
+{% else %}
+<p class="peek-note">This page has no picture in the app.</p>
+{% endif %}
+<div class="peek-foot">
+<a class="btn-light" href="{{ open_href }}" target="_blank" rel="noopener"><span class="btn-row">{% if is_pdf %}{{ icon('pdf', 16) }}{% endif %}{{ open_label }}{% if not is_pdf %}{{ icon('open', 16) }}{% endif %}</span><span class="sr"> (opens a new tab)</span></a>
+</div>

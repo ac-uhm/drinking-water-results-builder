@@ -1,0 +1,5 @@
+{# The peek pop-up (D-156), one shared component. Include this once on a page; then any link with
+   data-peek="{{ peek_url }}" opens its page in the pop-up instead of leaving the page. The link's own href stays the
+   page itself, for a new tab (Ctrl or middle click) and for browsers without scripts. #}
+<dialog class="peek" id="peek" aria-labelledby="peek-h"><div class="peek-in"></div></dialog>
+<script src="/static/peek.js" defer></script>

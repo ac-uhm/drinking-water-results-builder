@@ -24,7 +24,7 @@ BOX_PADDING = 1.5  # points added around a row's words, so the box doesn't touch
 @dataclass(frozen=True)
 class RowView:
     n: int
-    side: str  # "rt" puts the number on the right; numbers alternate sides so neighbours never overlap
+    side: str  # "nb-right" puts the number on the right; numbers alternate sides so neighbours never overlap
     analyte: str
     read_as: str
     x: float  # the box, in percent of the page
@@ -65,7 +65,7 @@ def row_views(rows: list[ResultRow], width: float, height: float) -> list[RowVie
     for n, row in enumerate(rows, start=1):
         _, y0, _, y1 = row.box
         views.append(RowView(
-            n=n, side="rt" if n % 2 == 0 else "", analyte=row.analyte_printed,
+            n=n, side="nb-right" if n % 2 == 0 else "", analyte=row.analyte_printed,
             read_as=read_as(row.value_printed, row.unit, row.qualifier_printed),
             x=round((x0 - BOX_PADDING) / width * 100, 2), y=round((y0 - BOX_PADDING) / height * 100, 2),
             w=round((x1 - x0 + 2 * BOX_PADDING) / width * 100, 2), h=round((y1 - y0 + 2 * BOX_PADDING) / height * 100, 2)))
@@ -86,9 +86,17 @@ def plural(count: int, one: str, many: str) -> str:
     return f"{count} {one if count == 1 else many}"
 
 
+def selected_row(rows: list[ResultRow], sample: str, analyte: str) -> int | None:
+    """The number of the row a link asked for (its sample and analyte as printed), so the page opens with it found."""
+    if not sample or not analyte:
+        return None
+    return next((n for n, row in enumerate(rows, start=1)
+                 if row.sample_code == sample and row.analyte_printed == analyte), None)
+
+
 def document_context(batch_code: str, documents: list[BatchDocument], document: BatchDocument,
-                     page: StoredPage, rows: list[ResultRow]) -> dict[str, object]:
-    """Everything the document template needs for one page."""
+                     page: StoredPage, rows: list[ResultRow], sample: str = "", analyte: str = "") -> dict[str, object]:
+    """Everything the document template needs for one page; sample and analyte name a row to open with found."""
     number = page.page_number
     base = f"/batches/{batch_code}/documents/{document.doc_code}"
     views = row_views(rows, page.width, page.height) if page.width and page.height else []
@@ -112,6 +120,7 @@ def document_context(batch_code: str, documents: list[BatchDocument], document: 
         "section": section,
         "heading": heading,
         "rows": views,
+        "selected": selected_row(rows, sample, analyte) if views else None,
         "row_count": plural(len(views), "row", "rows") + " read from this page",
         "is_scanned": page.has_text is False,
         "is_empty": not views,

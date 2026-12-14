@@ -97,12 +97,14 @@ def test_an_approved_batch_shows_its_rows_each_value_linked_to_its_page(app_db: 
     for row in toc:
         assert 'href="/batches/C22A016/documents/DOC-0041?page=2"' in row and "HACH Method 10267" in row
         assert 'href="/review/C22A016?tab=items&amp;item=2"' in row and ">Fixed<" in row
-        assert re.search(r'href="/batches/C22A016/documents/DOC-0041\?page=3[89]"', row)  # its results page
+        # its results page, opening with its row found
+        assert re.search(r'href="/batches/C22A016/documents/DOC-0041\?page=3[89]&amp;sample=220113-I1-IT0[12]&amp;'
+                         r'analyte=Total\+Organic\+Carbon"', row)
     assert all('class="c-docid" href="/batches/C22A016/documents/DOC-0041?page=' in r for r in rows)
     for row in toc:  # TOC's MRL is the HACH 10267 floor from p. 2's statement (D-028), and says so
         assert re.search(r'data-tip="Set by decision D-028 from DOC-0041 p. 2"[^>]*>1.5<', row)
     benzene = next(r for r in rows if "220113-I1-HT02" in r and ">Benzene<" in r)
-    assert re.search(r'href="/batches/C22A016/documents/DOC-0041\?page=\d+" data-tip="From DOC-0041 p. \d+"[^>]*>0\.',
+    assert re.search(r'href="/batches/C22A016/documents/DOC-0041\?page=\d+"[^>]* data-tip="From DOC-0041 p. \d+"[^>]*>0\.',
                      benzene)  # the MDL and MRL link to the limits page that prints them
     trip = next(r for r in rows if "220113-I1-HT01" in r)
     assert 'href="/batches/C22A016/documents/DOC-0077?page=3"' in trip and ">Trip blank<" in trip
@@ -119,6 +121,8 @@ def test_a_screening_level_links_to_the_page_that_prints_it(app_db: psycopg.Conn
     links = Links({"C22A016": frozenset({"DOC-0041"})}, {"DOC-0005": "https://example.org/doc-0005.pdf"})
     [level] = BY_KEY["levels"].cell(it02, links).parts
     assert (level.text, level.href, level.outside) == ("2000 ppb ISP", "https://example.org/doc-0005.pdf#page=1", True)
+    # D-156: a click peeks at DOC-0005's row for the analyte
+    assert level.peek.startswith("/peek/DOC-0005/1?batch=C22A016&level=Total+Organic+Carbon&label=ISP+2000+ppb")
     assert BY_KEY["exceeds"].cell(it02, links).parts[0].text == "Yes"
     assert BY_KEY["result_ug"].cell(it02, links).parts[0].text == "2280"
 
@@ -215,3 +219,20 @@ def test_no_level_says_why_for_its_analyte(app_db: psycopg.Connection) -> None:
     assert "None printed" in tca and "DOC-0005 p. 1 prints no level for it (--)" in tca
     ethyl = next(r for r in rows if ">Ethyl benzene<" in r)
     assert "Waiting for ETC" in ethyl and "Ethylbenzene" in ethyl
+
+def test_every_value_link_peeks_at_its_page_with_what_to_box(app_db: psycopg.Connection) -> None:
+    """D-156: each value link and the Source chip open the peek pop-up, which is told what to box on the page; the
+    link's own address stays the page, for a new tab. Links that peek no longer carry the small PDF icon."""
+    approved_run(app_db)
+    page = TestClient(app).get("/dataset", params={"q": "220113-I1-IT02"}).text
+    assert 'id="peek"' in page and 'src="/static/peek.js"' in page
+    toc = next(r for r in c22a016_rows(page) if "Total Organic Carbon" in r)
+    peeks = re.findall(r'data-peek="([^"]+)"', toc)
+    source = ("/peek/DOC-0041/39?batch=C22A016&amp;sample=220113-I1-IT02&amp;analyte=Total+Organic+Carbon"
+              "&amp;label=Total+Organic+Carbon%2C+TOC+by+415.3")
+    assert source in peeks  # the Source chip: the results row, captioned as the page prints it
+    assert any(p.startswith("/peek/DOC-0041/2?batch=C22A016&amp;term=1.5+mg%2FL") for p in peeks)  # D-028's floor
+    assert any(p.startswith("/peek/DOC-0005/1?batch=C22A016&amp;term=220113-I1-IT02&amp;term=I1-") for p in peeks)
+    assert 'class="pdf-i"' not in page
+    benzene = next(r for r in c22a016_rows(page) if ">Benzene<" in r)
+    assert re.search(r'data-peek="/peek/DOC-0041/\d+\?batch=C22A016&amp;analyte=Benzene&amp;method=EPA\+524.2', benzene)
