@@ -23,6 +23,17 @@ def test_gpt_nano_has_no_cache_write_charge() -> None:
     assert request_cost(PRICES["gpt-4.1-nano"], tokens) == Decimal("0.000168")
 
 
+def test_gpt_6_luna_prices_from_the_openai_page_with_its_own_date() -> None:
+    tokens = RequestTokens(input=10_000, cache_read=6_000, cache_write=3_000, output=500)
+    # Short: 1,000 x 0.10 + 3,000 x 0.125 + 6,000 x 0.01 + 500 x 0.50 = 100 + 375 + 60 + 250 = 785 per million
+    assert request_cost(PRICES["gpt-6-luna"], tokens) == Decimal("0.000785")
+    long = RequestTokens(input=272_001, cache_read=0, cache_write=0, output=1_000)
+    assert request_cost(PRICES["gpt-6-luna"], long) == (Decimal(272001) * Decimal("0.20")
+                                                        + Decimal(1000) * Decimal("0.75")) / 1_000_000
+    line = cost_line("gpt-6-luna", Decimal("0.002"), 4)
+    assert line is not None and "GPT-6 Luna on 14 December 2026" in line.hover
+
+
 def test_a_run_is_the_sum_of_its_requests_and_an_unpriced_model_has_no_cost() -> None:
     requests = [RequestTokens(1_000, 0, 0, 100), RequestTokens(2_000, 1_000, 0, 100)]
     assert run_cost("gpt-4.1-nano", requests) == Decimal("0.000140") + Decimal("0.000165")

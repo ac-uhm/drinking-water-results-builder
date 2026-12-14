@@ -23,6 +23,6 @@ def test_pytest_collects_only_the_project_tests() -> None:
     assert config["tool"]["pytest"]["ini_options"]["testpaths"] == ["tests"]
 
 
-def test_mypy_checks_the_app_and_loader_packages() -> None:
+def test_mypy_checks_the_app_loader_and_evals_packages() -> None:
     config = load_pyproject()
-    assert config["tool"]["mypy"]["files"] == ["app", "loader"]
+    assert config["tool"]["mypy"]["files"] == ["app", "loader", "evals"]
