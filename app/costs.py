@@ -29,6 +29,7 @@ class Price:
     provider: str = ""  # whose published prices these are
     long_prompt: Rates | None = None  # the rates for a request whose prompt is over long_prompt_above tokens
     long_prompt_above: int | None = None
+    as_of: date = PRICES_AS_OF  # the day these prices were read from the source
 
 
 PRICES = {
@@ -42,6 +43,14 @@ PRICES = {
     "gpt-4.1-nano": Price(
         standard=Rates(Decimal("0.10"), Decimal("0.10"), Decimal("0.025"), Decimal("0.40")),
         name="GPT-4.1 nano", provider="OpenAI", source="https://developers.openai.com/api/docs/models/gpt-4.1-nano"),
+    # The eval's changed factor (docs/EVALUATIONS.md); Standard speed. Cache writes are the 30-minute rate, the
+    # default for automatic caching. Long context starts above 272K input tokens, as the page says under its
+    # Ultrafast table.
+    "gpt-6-luna": Price(
+        standard=Rates(Decimal("0.10"), Decimal("0.125"), Decimal("0.01"), Decimal("0.50")),
+        long_prompt=Rates(Decimal("0.20"), Decimal("0.25"), Decimal("0.02"), Decimal("0.75")),
+        long_prompt_above=272_000, name="GPT-6 Luna", provider="OpenAI",
+        source="https://developers.openai.com/api/docs/pricing", as_of=date(2026, 12, 14)),
 }
 
 
@@ -98,7 +107,7 @@ def cost_line(model: str, cost: Decimal, requests: int) -> CostLine | None:
         return None
     amount = dollars(cost)
     plain = " (less than 1 cent)" if cost < Decimal("0.01") else ""
-    day = PRICES_AS_OF
+    day = price.as_of
     unit = "request" if requests == 1 else "requests"
     return CostLine(
         text=f"Estimated AI cost to read this batch's reports: {amount}{plain}",

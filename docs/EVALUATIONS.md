@@ -109,8 +109,13 @@ Every run saves these settings, the commit, and the library versions in its `sum
 
 **The agent's model:** GPT-6 Luna in place of Claude Haiku 5.5, with every other setting the same, on the same
 cases. The two are compared on cases passed, required facts found, invented qualifiers, the judge's share of
-supported facts, and cost. *To fill in: the model ID the gateway uses for it, and its price source (the app's cost
-table has no price for it yet, so its cost is reported as "no price" until one is added).*
+supported facts, and cost. The gateway calls it `gpt-6-luna`. Its published prices are the same as Claude Haiku
+5.5's per million tokens ($0.10 input, $0.50 output, $0.01 cached input; [OpenAI pricing](https://developers.openai.com/api/docs/pricing),
+read 2026-12-14), so a difference in cost comes from the tokens and requests each model uses.
+
+OpenAI's GPT-6 guide says GPT-6 Luna supports function calling in Chat Completions only with reasoning effort
+`none`. The app's agent uses tools through Chat Completions for OpenAI models, so this needs checking before the
+run. *To fill in: how it was settled.*
 
 ### Running them
 
@@ -119,7 +124,7 @@ table has no price for it yet, so its cost is reported as "no price" until one i
 $env:EVALS_DATABASE_URL = "postgres://postgres:<password>@localhost:55432/<database>"
 uv run python -m evals.run --dry-run                 # FunctionModels only: checks the plumbing, no model call
 uv run python -m evals.run --model claude-haiku-5.5  # the baseline
-uv run python -m evals.run --model <GPT-6 Luna ID>   # the changed factor
+uv run python -m evals.run --model gpt-6-luna        # the changed factor
 ```
 
 Each run writes `evals/results/<date>-<model>/`: `report.txt` (the Pydantic Evals table with reasons),
