@@ -1627,6 +1627,24 @@ wheels = [
 ]
 
 [[package]]
+name = "pydantic-evals"
+version = "2.78.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "anyio" },
+    { name = "logfire-api" },
+    { name = "opentelemetry-api" },
+    { name = "pydantic" },
+    { name = "pydantic-ai-slim" },
+    { name = "pyyaml" },
+    { name = "rich" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/5e/47/fb0cd4d122862588b331605afe9b89014add48568abcfd56ff9ce58e2dae/pydantic_evals-2.78.0.tar.gz", hash = "sha256:157f748cf22c0901f945f965da6115c30bd4b29a1c922cc7d12b76a6b5845940", size = 109702, upload-time = "2026-12-02T17:49:56.783Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a2/41/5ca7444986d85601fef63683fd4d38d5e989a7ddede3ef37480e152873ca/pydantic_evals-2.78.0-py3-none-any.whl", hash = "sha256:c0bd6da02091a00c397540ef8ffb293b186032697f2ce951d54aba7732da034f", size = 125639, upload-time = "2026-12-02T17:49:46.288Z" },
+]
+
+[[package]]
 name = "pydantic-extra-types"
 version = "2.11.1"
 source = { registry = "https://pypi.org/simple" }
@@ -1818,6 +1836,7 @@ dependencies = [
 dev = [
     { name = "mypy" },
     { name = "playwright" },
+    { name = "pydantic-evals" },
     { name = "pymupdf" },
     { name = "pytest" },
     { name = "ruff" },
@@ -1836,6 +1855,7 @@ requires-dist = [
 dev = [
     { name = "mypy", specifier = ">=2.4.1" },
     { name = "playwright", specifier = ">=1.66.0" },
+    { name = "pydantic-evals", specifier = ">=2.78.0" },
     { name = "pymupdf", specifier = ">=2.2" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "ruff", specifier = ">=0.17.6" },

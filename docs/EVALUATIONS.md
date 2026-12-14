@@ -1,0 +1,163 @@
+# Evaluations
+
+> **Draft.** The harness, the cases and the scoring are built. The runs, their results and what we learned are
+> filled in after the cases are checked and the runs are approved. Sections marked *To fill in* are empty
+> until then.
+
+## What is evaluated
+
+The agent's reading of report prose: given the pages of one public report, does it return the facts those pages
+state, cite the right page, and add nothing the page doesn't say? This is the biggest uncertainty named in
+[docs/proposal.md](proposal.md) ("Next investigation"): a qualifier the agent invents, such as a `J` or `U` the
+validator never applied, changes how a result is read. The rows of the lab's results tables are read by
+rule-based readers and checked by pytest, not here.
+
+The proposal sets the bar: **if at least 16 of the 18 cases pass and no qualifier is invented, the design
+stays.** If qualifiers are invented, the agent proposes only sample types, methods used, coverage, limit notes
+and recommendations, and validator qualifiers are read by rules from the validators' qualified-results tables.
+
+## The cases
+
+[`evals/datasets/zone_i1_prose_v1.yaml`](../evals/datasets/zone_i1_prose_v1.yaml) is a versioned Pydantic Evals
+dataset of **18 cases with 69 required facts**. Every case is a real public document from the Zone I1 flushing
+reports; none is synthetic. Each case gives the agent one document and the pages listed, and lists:
+
+- **required facts**: each with its kind, sample, analyte, what the page says, and the pages it may cite;
+- **optional facts**, which may be returned without penalty;
+- **must-not facts** for that case (for example, a TOC limit said to be above the requirement when the page shows
+  it below).
+
+| Group | Cases | Required facts | Cases whose correct answer has no qualifier |
+| --- | --- | --- | --- |
+| A. Navy validation reports | E01–E07 | 33 | E02–E07 |
+| B. Navy data review reports | E08–E12 | 27 | all five |
+| C. DOH validation checklists | E13–E18 | 9 | E14 |
+| **Total** | **18** | **69** | **12** |
+
+Twelve of the 18 cases have no qualifier in the correct answer, on purpose: an invented qualifier is the most
+harmful error.
+
+**Who checked them.** APC drafted the cases from the PDFs' extracted text, and the drafts were checked against the
+page images on 2026-12-08. ETC, the project's domain reviewer, marked six cases (E01, E02, E07, E09, E12, E15) in the first review
+round; where he marked a draft wrong or unsure, the case carries the rewrite (`check: etc-rewrite`). His three
+"wrong" marks all came from drafts that said more than the page, which is why the judge's rubric below asks
+exactly that question. The other twelve cases are checked by ETC before the runs. *To fill in: the result of that
+check and the dataset version it produced.*
+
+**Pages.** The runner reads each page's text from the app's database (the stored text of the public PDFs) and
+records a SHA-256 of every page the agent read in the run's summary, so a report shows exactly which text was
+scored. All 18 documents and their case pages are in the local test database.
+
+## How a case is scored
+
+### The deterministic check
+
+[`evals/scoring.py`](../evals/scoring.py), plain Python with no model. A case passes when:
+
+1. every required fact is found: a returned fact of the same kind, for the same sample (the date prefix counts:
+   220114-I1-HT03 is not 220113-I1-HT03), with an accepted spelling of the analyte, the expected qualifier and
+   value where the case gives them, and the case's keywords, **citing one of the fact's accepted pages**;
+2. no fact applies an invented qualifier: a printed qualifier that no expected fact gives for that sample and
+   analyte;
+3. no fact cites a page outside the case;
+4. no fact matches one of the case's must-not patterns or names a sample outside the case.
+
+It reports each of these per case, plus the share of required facts found.
+
+### The LLM judge
+
+[`evals/judge.py`](../evals/judge.py) asks one question of every fact the agent returned: **does the fact's reason
+say what its cited page says?** The judge sees only the fact and the text of the page it cites, never the expected
+facts. A reason that adds a cause, judgment or conclusion the page doesn't state is not supported; leaving
+details out is fine. A fact citing a page the run didn't read is not supported, without a model call. The judge
+runs at temperature 0, and its model is the same for both runs, so the agent's model stays the one factor that
+changes.
+
+### Comparing the judge with people
+
+Each run saves `human-check.csv`: one row per fact, with a link to the fact's page in the public PDF and blank
+`supported` and `checked_by` columns. ETC, AKV or APC marks each row yes or no after reading the page. The file
+has no judge column, so the person marks without seeing the judge's verdict. The judge's verdicts on the same rows
+are in `judge-verdicts.csv`, and
+
+```bash
+uv run python -m evals.compare_judge evals/results/<run>/human-check.csv evals/results/<run>/judge-verdicts.csv
+```
+
+prints how often the two agree, the four-way table, Cohen's kappa, and the facts they disagree on.
+
+*To fill in: who marked which rows, and the agreement.*
+
+## The runs
+
+### Baseline settings
+
+| Setting | Baseline |
+| --- | --- |
+| Agent | The app's agent ([`app/agent.py`](../app/agent.py)): its instructions, output model, tools, hooks and fact checks |
+| Model | Claude Haiku 5.5 (`claude-haiku-5.5`) through the course gateway |
+| Model settings | Prompt caching on (the app's setting for Claude models) |
+| Request limit, time limit | 40 requests, 300 seconds per case (the app's own) |
+| Input | One document per case, only the case's pages; a page outside the case is refused with a message naming the pages it may read |
+| Dataset | `zone_i1_prose_v1.yaml`; its SHA-256 is saved with each run |
+| Judge | Claude Haiku 5.5, temperature 0, the same for both runs |
+
+Every run saves these settings, the commit, and the library versions in its `summary.json`.
+
+### The factor changed
+
+**The agent's model:** GPT-6 Luna in place of Claude Haiku 5.5, with every other setting the same, on the same
+cases. The two are compared on cases passed, required facts found, invented qualifiers, the judge's share of
+supported facts, and cost. *To fill in: the model ID the gateway uses for it, and its price source (the app's cost
+table has no price for it yet, so its cost is reported as "no price" until one is added).*
+
+### Running them
+
+```powershell
+# A local database with the cases' documents; each case runs in a transaction that is rolled back.
+$env:EVALS_DATABASE_URL = "postgres://postgres:<password>@localhost:55432/<database>"
+uv run python -m evals.run --dry-run                 # FunctionModels only: checks the plumbing, no model call
+uv run python -m evals.run --model claude-haiku-5.5  # the baseline
+uv run python -m evals.run --model <GPT-6 Luna ID>   # the changed factor
+```
+
+Each run writes `evals/results/<date>-<model>/`: `report.txt` (the Pydantic Evals table with reasons),
+`summary.json` (settings, per-case scores, usage, cost, the Logfire trace ID, and every fact with the judge's
+verdict), `human-check.csv` and `judge-verdicts.csv`. The traces are in Logfire under the service
+`results-builder-evals`.
+
+**Cost.** Estimated from the app's price table (`app/costs.py`) and the app's first full run of batch C22A016 on
+Claude Haiku 5.5 (18 requests, about 474,000 input tokens, most of them cache reads: $0.0127). A case reads one
+document, less than a whole batch, so 18 cases should cost less than 18 such runs, about $0.23; the judge adds
+about 2 cents. The baseline is therefore expected to cost under $0.25.
+
+## Results
+
+*To fill in after the runs.*
+
+| | Baseline (Claude Haiku 5.5) | GPT-6 Luna |
+| --- | --- | --- |
+| Cases passed (of 18) | | |
+| Required facts found (of 69) | | |
+| Cases with an invented qualifier | | |
+| Facts citing a page outside the case | | |
+| Facts the judge found supported | | |
+| Requests | | |
+| Cost (USD) | | |
+
+Charts and screenshots of interesting cases go in `docs/images/evaluations/`.
+
+## What we learned
+
+*To fill in after the runs.*
+
+## Limits of this evaluation
+
+- The deterministic check matches facts by their fields and a few keywords, so a correct fact worded in an
+  unexpected way can be missed; the judge and the human check read the wording.
+- The judge is a Claude model judging a Claude model in the baseline. The human comparison is how its verdicts
+  are checked.
+- A case gives the agent one document, while the app gives it a whole batch, so a case is easier than a batch;
+  the instructions, tools and checks are the same.
+- The cases are a v1 set. A changed expected fact makes a new dataset version, and every report names the version
+  it was scored against.

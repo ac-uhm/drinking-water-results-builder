@@ -1,0 +1,2 @@
+# Dry runs check the plumbing; only real runs are kept.
+results/*-dry-run/
