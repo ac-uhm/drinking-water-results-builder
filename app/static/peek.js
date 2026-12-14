@@ -7,14 +7,12 @@
   const inner = dialog.querySelector(".peek-in");
   let opener = null;
 
-  // The view scrolls so the boxed line sits in its middle, once the page picture has its size
+  // The page fits the pop-up's width; the view scrolls down so the boxed line sits in its middle
   function centre() {
     const view = inner.querySelector(".peek-view");
     const page = inner.querySelector(".peek-page");
     if (!view || !page) return;
-    const x = (parseFloat(page.dataset.fx) / 100) * page.offsetWidth;
     const y = (parseFloat(page.dataset.fy) / 100) * page.offsetHeight;
-    view.scrollLeft = Math.max(0, x - view.clientWidth / 2);
     view.scrollTop = Math.max(0, y - view.clientHeight / 2);
   }
 

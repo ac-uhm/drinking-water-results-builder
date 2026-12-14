@@ -21,8 +21,6 @@ from app.readers.philis import read_limits
 from db import queries
 from db.queries import StoredPage
 
-ZOOM = 1.5  # the page is shown at 1.5 pixels per PDF point, so a landscape table stays readable; the view scrolls
-
 
 @dataclass(frozen=True)
 class Find:
@@ -135,12 +133,39 @@ def level_boxes(page: StoredPage, name: str) -> list[Box]:
                       max(b[3] for b in cells)), page)]
 
 
+def _pattern(term: str) -> re.Pattern[str]:
+    return re.compile(rf"(?<![\w.-]){re.escape(term)}(?![\w-])", re.IGNORECASE)
+
+
+def _wrapped(words: list[Word], pattern: re.Pattern[str]) -> list[Extent]:
+    """A term the page prints over two lines of one cell, such as "1502 Buttonwood" above "Place": only its words."""
+    blocks: dict[int, list[Word]] = {}
+    for word in words:
+        blocks.setdefault(word[5], []).append(word)
+    found = []
+    for block in blocks.values():
+        starts, text = [], ""
+        for word in block:
+            starts.append(len(text))
+            text += word[4] + " "
+        for match in pattern.finditer(text):
+            hit = [w for w, at in zip(block, starts, strict=True) if match.start() <= at < match.end()]
+            if hit:
+                found.append(_around(hit))
+    return found
+
+
 def term_boxes(page: StoredPage, terms: tuple[str, ...], across: bool = False, whole: bool = False) -> list[Box]:
     """Each line that prints one of the terms as whole words, such as a sample ID or "HACH Method 10267"; across
-    widens it to its table row, whole takes its paragraph."""
+    widens it to its table row, whole takes its paragraph. A term no single line prints is looked for across the
+    lines of each cell, and only its own words are boxed."""
     words = as_words(page.words)
-    patterns = [re.compile(rf"(?<![\w.-]){re.escape(t)}(?![\w-])", re.IGNORECASE) for t in terms if t]
-    found = [box for text, box in _lines(words, whole) if any(p.search(text) for p in patterns)]
+    lines = _lines(words, whole)
+    found: list[Extent] = []
+    for term in filter(None, terms):
+        pattern = _pattern(term)
+        hits = [box for text, box in lines if pattern.search(text)] or _wrapped(words, pattern)
+        found += [box for box in hits if box not in found]
     return [_percent(_along(words, box) if across else box, page) for box in found]
 
 
@@ -182,12 +207,27 @@ def peek_context(conn: psycopg.Connection, doc_code: str, page_number: int, batc
         "alt": f"{code}" + (", with the line boxed" if boxes else ""),
         "boxes": boxes,
         "not_placed": has_picture and bool(find.pairs()) and not boxes,
-        "width_px": round((page.width or 612) * ZOOM) if page is not None else 0,
         "focus": _centre(boxes),
+        "crop": crop(page, boxes) if page is not None else (0.0, 100.0),
         "open_href": open_href,
         "open_label": open_label,
         "is_pdf": open_label == "Open the PDF",
     }
+
+
+CROP = 60.0  # a wide page shows this share of its width around the boxes, so its small print stays readable
+
+
+def crop(page: StoredPage, boxes: list[Box]) -> tuple[float, float]:
+    """The part of the page's width the pop-up shows, as (left, width) in percent; it fills the pop-up's width, so
+    there is never a sideways scrollbar. A tall page shows all of its width; a wide one, such as DOC-0005's tables,
+    the 60% around its boxes; a wide page with no box, all of it."""
+    if not boxes or not page.width or not page.height or page.width <= page.height:
+        return (0.0, 100.0)
+    x0, x1 = min(b.x for b in boxes), max(b.x + b.w for b in boxes)
+    width = min(100.0, max(CROP, x1 - x0 + 10))
+    left = min(max(0.0, (x0 + x1) / 2 - width / 2), 100.0 - width)
+    return (round(left, 2), round(width, 2))
 
 
 def _centre(boxes: list[Box]) -> tuple[float, float]:

@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app, connection
-from app.peek import Find, ask_from, boxes_for, peek_url
+from app.peek import Box, Find, ask_from, boxes_for, crop, peek_url
 from db import queries
 
 
@@ -37,6 +37,17 @@ def test_the_address_reads_back_what_it_writes() -> None:
         key, value = pair.split("=", 1)
         query.setdefault(key, []).append(value.replace("+", " ").replace("%2C", ","))
     assert ask_from(query) == ("C22A016", find, "Total Organic Carbon, TOC by 415.3")
+
+
+def test_a_wide_page_is_cropped_around_its_boxes_and_a_tall_one_shows_its_width() -> None:
+    """The pop-up never scrolls sideways: a tall page fits its width; a wide table shows the 60% around the boxes."""
+    tall = queries.StoredPage(1, 612.0, 792.0, True, [], True)
+    wide = queries.StoredPage(1, 1224.0, 792.0, True, [], True)
+    column = [Box(42.0, 30.0, 5.0, 2.0), Box(41.0, 36.0, 6.0, 2.0)]
+    assert crop(tall, column) == (0.0, 100.0)
+    assert crop(wide, column) == (14.0, 60.0)  # centred on the sample's column
+    assert crop(wide, [Box(15.0, 50.0, 12.0, 1.0)]) == (0.0, 60.0)  # a level row near the left edge
+    assert crop(wide, []) == (0.0, 100.0)
 
 
 # ---------- Boxes placed from the stored words ----------
@@ -80,6 +91,24 @@ def test_a_validators_row_runs_through_its_qualifier_and_a_trip_blank_boxes_its_
     [sentence] = boxes_for("C22A016", p3, Find(terms=("trip blank",), whole=True))
     [last_line] = boxes_for("C22A016", p3, Find(terms=("trip blank",)))
     assert sentence.h > 2 * last_line.h  # "Samples: 220113-I1-HT01, ... are identified as trip blank samples."
+
+
+def test_an_address_printed_over_two_lines_is_boxed(loaded_db: psycopg.Connection) -> None:
+    """DOC-0005 p. 1 prints "1502 Buttonwood" above "Place"; p. 8 prints "1839 Madrona Place" on one line."""
+    [address] = boxes_for("C22A016", page(loaded_db, "DOC-0005", 1), Find(terms=("1502 Buttonwood Place",)))
+    [line] = boxes_for("C22A016", page(loaded_db, "DOC-0005", 8), Find(terms=("1839 Madrona Place",)))
+    assert address.h > 1.5 * line.h and address.w < 10  # both lines of the cell, and only the address's words
+    assert boxes_for("C22A016", page(loaded_db, "DOC-0005", 1), Find(terms=("1502 Buttonwood Lane",))) == []
+
+
+def test_the_fixed_methods_statement_is_boxed_as_its_heading_and_paragraph(loaded_db: psycopg.Connection) -> None:
+    """D-028's p. 2: the heading, and the paragraph that says the samples were analyzed by HACH Method 10267 and that
+    it is equally effective to EPA 415.3; not the closing line about how the lab performs it."""
+    from app.dataset_page import METHOD_STATEMENTS
+
+    find = Find(terms=METHOD_STATEMENTS[("C22A016", "HACH Method 10267")], whole=True)
+    heading, paragraph = boxes_for("C22A016", page(loaded_db, "DOC-0041", 2), find)
+    assert heading.y < paragraph.y and paragraph.h > 2 * heading.h
 
 
 # ---------- The route ----------
