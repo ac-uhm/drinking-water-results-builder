@@ -75,7 +75,7 @@
         <a class="report-docid" href="{{ hit.doc_href }}" data-tip="{{ hit.title }}" data-tip-at="start">{{ hit.doc_code }}</a>
         {% if author %}<a class="report-fact" href="{{ hit.url }}#page=1" data-peek="{{ hit.cover_peek }}" data-tip="Author on the cover page" data-tip-at="start">{{ author }}</a>{% endif %}
         {% if date %}<a class="report-fact" href="{{ hit.url }}#page=1" data-peek="{{ hit.cover_peek }}" data-tip="{{ 'Report date on the cover page' if printed else 'Archive listing date' }}" data-tip-at="start">{{ date }}</a>{% endif %}
-        <a class="report-fact report-batch" href="{{ '/batches/' ~ hit.batch if batch_pages else '/search?batch=' ~ hit.batch }}" data-tip="Batch (sample delivery group)" data-tip-at="start">{{ hit.batch }}</a>
+        <a class="report-fact report-batch" href="/batches/{{ hit.batch | urlencode }}" data-tip="Batch (sample delivery group)" data-tip-at="start">{{ hit.batch }}</a>
       </header>
       <ol aria-label="Passages in {{ hit.doc_code }}">
       {% for result in group.passages %}

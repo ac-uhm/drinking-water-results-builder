@@ -104,6 +104,8 @@ def test_search_filters_by_batch_from_url_and_links_a_boxed_passage(
     monkeypatch.setattr(report_search, "query_vector", embed)
     monkeypatch.setitem(app.dependency_overrides, connection, lambda: loaded_db)
     with TestClient(app) as client:
+        assert 'href="/search">Search reports</a>' in client.get("/").text
+        assert 'href="/search?batch=C22A016"' in client.get("/batches/C22A016").text
         empty = client.get("/search?batch=C22A016")
         assert 'value="C22A016" checked' in empty.text and "holding times" in empty.text and not calls
         found = client.get("/search", params={"q": "method blank not analyzed TOC", "batch": "C22A016"})

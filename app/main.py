@@ -386,9 +386,8 @@ def search_reports(request: Request, conn: Connection, who: SignedIn, q: str = "
 
     search = report_search.ask_from(q, limit, match, request.query_params.getlist)
     user, _ = who
-    batch_pages = any(getattr(route, "path", "") == "/batches/{batch_code}" for route in app.routes)
     return templates.TemplateResponse(request, "report_search.html", {
-        "user": user, "batch_pages": batch_pages, **report_search.page_context(conn, search)})
+        "user": user, **report_search.page_context(conn, search)})
 
 
 @app.get("/documents/{doc_code}/pages/{page_number}/thumbnail.jpg")
