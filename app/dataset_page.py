@@ -319,13 +319,25 @@ def _limit(name: str) -> CellMaker:
     return cell
 
 
+# A method fixed in review comes from a statement on its page: its heading and the sentence that says which method was
+# used, boxed as paragraphs. DOC-0041 p. 2 (D-028): "TOC EPA 415.3 COMPARISON TO HACH METHOD 10267", then "...the
+# samples were analyzed by HACH Method 10267. The HACH method is equally effective ... to SM 5310-C and EPA 415.3."
+METHOD_STATEMENTS = {("C22A016", "HACH Method 10267"): ("COMPARISON TO HACH METHOD 10267",
+                                                        "analyzed by HACH Method 10267")}
+
+
 def _with_page(name: str, kind: str = "") -> CellMaker:
     """A value with the page an answer took it from, when one did."""
     def cell(row: DatasetRow, links: Links) -> Cell:
         value = getattr(row, name)
         # A qualifier such as J is too short to find on its own: the validator's page is boxed at the sample's line
-        find = (Find(terms=(row.sample_id,), across=True) if name == "validator_qualifier"
-                else Find(terms=(number(value),)))
+        statement = METHOD_STATEMENTS.get((row.batch_id, number(value))) if name == "method" else None
+        if name == "validator_qualifier":
+            find = Find(terms=(row.sample_id,), across=True)
+        elif statement:
+            find = Find(terms=statement, whole=True)
+        else:
+            find = Find(terms=(number(value),))
         return Cell((links.part(row, number(value), row.sources.get(name), "", find,
                                 f"{number(value)} for {row.sample_id}"),), kind)
     return cell

@@ -68,6 +68,7 @@ def test_rows_find_their_boxes_on_click_never_on_hover() -> None:
     assert "Select a row to find it on the page" in page and 'class="nm pick"' in page
     assert "mouseenter" not in page and "mouseleave" not in page
     assert 'row.addEventListener("click"' in page and 'e.key === "Enter"' in page
+    assert 'data-tip="Select to find it on the page"' in page  # a hover label nudges to the rows, too
     assert 'class="nb nb-right"' in page and 'class="nb rt"' not in page  # even badges stay badge-sized
 
 

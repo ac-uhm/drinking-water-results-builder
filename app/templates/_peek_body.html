@@ -7,7 +7,7 @@
 </div>
 {% if img_url %}
 <div class="peek-view" tabindex="0" role="region" aria-label="{{ code }}">
-<div class="peek-page pimg" style="width: {{ width_px }}px" data-fx="{{ focus[0] }}" data-fy="{{ focus[1] }}" role="img" aria-label="{{ alt }}">
+<div class="peek-page pimg" style="width: {{ (10000 / crop[1]) | round(2) }}%; margin-left: -{{ (crop[0] * 100 / crop[1]) | round(2) }}%" data-fx="{{ focus[0] }}" data-fy="{{ focus[1] }}" role="img" aria-label="{{ alt }}">
 <img src="{{ img_url }}" alt="">
 {% for b in boxes %}<span class="ann box show" style="left: {{ b.x }}%; top: {{ b.y }}%; width: {{ b.w }}%; height: {{ b.h }}%"></span>{% endfor %}
 </div>

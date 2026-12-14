@@ -45,7 +45,7 @@
 <p class="from-hint">Select a row to find it on the page</p>
 <table class="nm pick"{% if selected %} data-selected="{{ selected }}"{% endif %}>
 <thead><tr><th scope="col"><span class="sr">Line</span></th><th scope="col">Chemical</th><th scope="col">Read as</th></tr></thead>
-<tbody>{% for row in rows %}<tr data-n="{{ row.n }}" tabindex="0"><td><span class="nb">{{ row.n }}</span></td><td>{{ row.analyte }}</td><td>{{ row.read_as }}</td></tr>{% endfor %}</tbody>
+<tbody>{% for row in rows %}<tr data-n="{{ row.n }}" tabindex="0" data-tip="Select to find it on the page"><td><span class="nb">{{ row.n }}</span></td><td>{{ row.analyte }}</td><td>{{ row.read_as }}</td></tr>{% endfor %}</tbody>
 </table>
 {% endif %}
 {% if is_scanned %}<p><span class="snote" data-tip="Find can't search the words on this page">Scanned image</span></p>{% endif %}
