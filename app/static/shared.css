@@ -8,6 +8,15 @@
 [data-tip]:hover,[data-tip]:focus-visible{z-index:30}
 [data-tip=""]::after{display:none !important}
 
+/* With scripts, static/tips.js draws the same label in a layer above the page instead, so no scrolling box cuts it
+   off and long labels wrap (APC's notes, 2026-12-14). */
+.tips-on [data-tip]::after{display:none !important}
+.tip{position:fixed;z-index:1000;max-width:min(360px,calc(100vw - 16px));padding:5px 9px;border-radius:6px;background:#1f1f1f;color:#ffffff;font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:500;line-height:1.35;white-space:normal;overflow-wrap:break-word;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+.tip[hidden]{display:none}
+
+/* Scrollbars everywhere: thin, with transparent tracks, so only the bar shows (APC's notes, 2026-12-14) */
+*{scrollbar-width:thin;scrollbar-color:#b0b0b0 transparent}
+
 /* Where a box edge would cut the label off, data-tip-at moves it: start, end, below, left or right. */
 [data-tip-at="start"]::after{left:0;transform:none}
 [data-tip-at="end"]::after{left:auto;right:0;transform:none}
