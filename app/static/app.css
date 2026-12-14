@@ -246,13 +246,13 @@ kbd{display:inline-block;min-width:16px;padding:0 4px;border:1px solid #c4c4c4;b
 .q-says{margin:10px 0 0;font-size:15px;line-height:1.5;color:var(--ink2)}
 .q-rows{margin:14px 0 0;border-top:1px solid var(--line)}
 .q-row{display:grid;grid-template-columns:22px minmax(0,.9fr) minmax(0,1.2fr);gap:4px 10px;align-items:baseline;padding:9px 4px;border-bottom:1px solid var(--line);border-radius:4px}
-.q-row[data-row]{cursor:pointer}
-.q-row[data-row]:hover{background:#fafafa}
+/* A row with boxes is one target: pointer, a light tint, and the hint saying where it finds them */
+.q-row[data-row]{position:relative;cursor:pointer}
+.q-row[data-row]:hover{background:#f4f4f4}
 .q-row dt{font-size:14px;color:var(--ink2)}
 .q-row dd{margin:0;font-size:15px;font-weight:600;overflow-wrap:anywhere}
 .q-row .nb{align-self:center}
-.q-row .nb-go{position:relative;background:#ffffff;color:#c2410c;box-shadow:inset 0 0 0 1.5px #c2410c;text-decoration:none}
-.q-row .nb-go:hover{background:#fff1e8;color:#c2410c}
+.q-row .nb-out{background:#ffffff;color:#c2410c;box-shadow:inset 0 0 0 1.5px #c2410c}  /* its boxes are on another page tab */
 .q-checked{margin:8px 0 0;font-size:14px;color:var(--ink2)}
 .q-checked a{color:var(--ink)}
 /* Previous and next: quiet buttons at the panel's foot; J and K do the same */

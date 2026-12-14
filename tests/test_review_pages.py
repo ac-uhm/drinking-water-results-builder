@@ -261,7 +261,9 @@ def test_each_box_on_the_page_carries_the_number_of_the_table_row_it_shows(db: p
     """APC's note on R-03: the page and the table use the same numbers, and a row moves the page only on click."""
     prepared(db)
     page = signed_in(REVIEWER).get("/review/C22A016?tab=items&item=2").text
-    assert 'class="q-row" id="row-2" data-row="2" role="button"' in page and 'data-rows="2" style=' in page
+    assert 'class="q-row" id="row-2" data-row="2" tabindex="0" role="button"' in page and 'data-rows="2" style=' in page
+    # APC's note: the whole row is the target, and its hover label says it can be selected, as on the document page.
+    assert 'data-tip="Select to find it on the page" data-tip-at="start" aria-label="Method used: find it on the page"' in page
     assert "mouseenter" not in page and '.ann.box[data-rows~="${row.dataset.row}"]' in page
 
 
@@ -279,7 +281,7 @@ def test_item_1s_split_sample_id_keeps_its_number_on_both_lines(db: psycopg.Conn
     assert trip.evidence[0].box_rows.count([1, 2]) == 1 and trip.evidence[0].box_rows.count([2, 3]) == 1
     assert trip.evidence[0].boxes_for(2) == 3
     page = signed_in(REVIEWER).get("/review/C22A016?tab=items&item=1").text
-    assert 'data-rows="1 2"' in page and 'data-rows="2 3"' in page and "show its lines on the page" in page
+    assert 'data-rows="1 2"' in page and 'data-rows="2 3"' in page and 'aria-label="220113-I1-IT05: find it on the page"' in page
 
 
 def test_item_2_boxes_the_paragraph_and_both_results_rows_and_says_what_the_answer_decides(
@@ -297,7 +299,10 @@ def test_item_2_boxes_the_paragraph_and_both_results_rows_and_says_what_the_answ
     assert "your answer decides Method" in method.detail and "Method as printed stays TOC by 415.3" in method.detail
     client = signed_in(REVIEWER)
     page = client.get("/review/C22A016?tab=items&item=2").text
-    assert 'href="/review/C22A016?tab=items&amp;item=2&amp;page=1#row-1"' in page  # row 1 leads to p. 38
+    # Rows 1 and 3 have their boxes on p. 38: the whole row opens that tab and finds them, and says so on hover.
+    assert ('role="link" data-go="/review/C22A016?tab=items&amp;item=2&amp;page=1#row-1" '
+            'data-tip="Select to find it on Lab report, p. 38"') in page
+    assert 'class="nb nb-out">1<' in page and "<a class=\"nb" not in page
     assert 'class="sr">Lab report, p. 2, DOC-0041</h2>' in page  # the tabs name the pages; no repeated title
     p38 = client.get("/review/C22A016?tab=items&item=2&page=1").text
     assert 'data-rows="1 3"' in p38 and 'data-tip="Open DOC-0041 at page 38"' in p38 and "Open the PDF</a>" not in p38

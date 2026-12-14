@@ -129,8 +129,9 @@
 <h2 id="q-h" class="q-h">{{ current.question }}</h2>
 {% if current.detail %}<p class="q-says">{{ current.detail }}</p>{% endif %}
 {% if current.checked %}<p class="q-checked">Checked: {% for name, link, peek_at in current.checked %}<a href="{{ link }}"{% if peek_at %} data-peek="{{ peek_at }}"{% elif link.startswith('http') %} target="_blank" rel="noopener"{% endif %}>{{ name }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
-{% if current.rows %}<dl class="q-rows">{% for label, value in current.rows %}{% set shown = ev and loop.index in ev.rows_shown %}{% set elsewhere = none if shown else current.page_of(loop.index) %}
-<div class="q-row"{% if shown %} id="row-{{ loop.index }}" data-row="{{ loop.index }}" role="button" tabindex="0" aria-label="{{ label }}: show its line{{ 's' if ev.boxes_for(loop.index) > 1 }} on the page"{% endif %}><span>{% if shown %}<span class="nb">{{ loop.index }}</span>{% elif elsewhere is not none %}{% set there = current.evidence[elsewhere] %}<a class="nb nb-go" href="{{ base }}?tab=items&amp;item={{ current.n }}&amp;page={{ elsewhere }}{% if answer_key %}&amp;answer={{ answer_key }}{% endif %}#row-{{ loop.index }}" data-tip="On {{ there.title }}" data-tip-at="right">{{ loop.index }}<span class="sr">: {{ label }}, on {{ there.title }}</span></a>{% endif %}</span><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>{% endif %}
+{% if current.rows %}<dl class="q-rows">{% for label, value in current.rows %}{% set shown = ev and loop.index in ev.rows_shown %}{% set elsewhere = none if shown else current.page_of(loop.index) %}{% set there = none if elsewhere is none else current.evidence[elsewhere] %}{% set where = 'the page' if shown else (there.title if there else '') %}
+{# The whole row finds its boxes, on this page or on another page tab (APC's note): the hint says where. #}
+<div class="q-row"{% if shown or there %} id="row-{{ loop.index }}" data-row="{{ loop.index }}" tabindex="0" role="{{ 'button' if shown else 'link' }}"{% if there %} data-go="{{ base }}?tab=items&amp;item={{ current.n }}&amp;page={{ elsewhere }}{% if answer_key %}&amp;answer={{ answer_key }}{% endif %}#row-{{ loop.index }}"{% endif %} data-tip="Select to find it on {{ where }}" data-tip-at="start" aria-label="{{ label }}: find it on {{ where }}"{% endif %}><span>{% if shown %}<span class="nb">{{ loop.index }}</span>{% elif there %}<span class="nb nb-out">{{ loop.index }}</span>{% endif %}</span><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>{% endif %}
 {% for f in current.flags %}{{ alert(f.title, f.text, f.todo, mark='flag') }}{% endfor %}
 
 <div class="q-section">
@@ -286,9 +287,10 @@ document.querySelectorAll(".q-row[data-row]").forEach((row) => {
     boxes.forEach((b) => b.classList.add("hot"));
     setTimeout(() => boxes.forEach((b) => b.classList.remove("hot")), 2000);
   };
-  row.addEventListener("click", show);
-  row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(); } });
-  if (location.hash === `#row-${row.dataset.row}`) {  // arrived from a row number on another page tab
+  const go = () => { if (row.dataset.go) window.location.href = row.dataset.go; else show(); };  // another tab: open it
+  row.addEventListener("click", go);
+  row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+  if (!row.dataset.go && location.hash === `#row-${row.dataset.row}`) {  // arrived from a row on another page tab
     const img = document.querySelector(".viewer img");
     if (img && !img.complete) img.addEventListener("load", show); else show();
   }
