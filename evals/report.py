@@ -80,6 +80,8 @@ def totals(cases: list[dict[str, Any]], failures: int) -> dict[str, Any]:
         "required": sum(case["required"] for case in cases),
         "facts": sum(len(case["facts"]) for case in cases),
         "facts_judged_supported": sum(fact["judge"] == "yes" for case in cases for fact in case["facts"]),
+        # Facts that failed the app's own checks twice (D-094) and were kept with a note, as the app keeps them
+        "facts_with_check_note": sum(bool(fact["check_note"]) for case in cases for fact in case["facts"]),
         "requests": sum(case["requests"] for case in cases),
         "cost_usd": None if None in costs else str(sum((Decimal(c) for c in costs), Decimal(0))),
     }

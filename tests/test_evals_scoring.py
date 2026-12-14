@@ -71,6 +71,18 @@ def test_a_qualifier_the_case_doesnt_expect_is_invented() -> None:
     assert score.invented_qualifiers == [3] and not score.passed
 
 
+def test_a_faithful_qualifier_without_its_value_or_its_sample_is_not_invented() -> None:
+    """E01: the J on IT01's TOC with no value printed, and p. 1's "results were flagged J" for the TOC samples, which
+    names no sample (the optional fact E01-o2)."""
+    flagged = ExpectedFact(id="E01-o2", analyte=["Total Organic Carbon", "TOC"], qualifier="J", pages=[1, 4],
+                           what="TOC results were flagged J.")
+    expected = CaseExpected(required=[TRIP_BLANK, TOC_J], optional=[flagged])
+    no_value = RIGHT[1].model_copy(update={"value_printed": None, "reason": "The TOC result was qualified J."})
+    no_sample = fact(kind="qualifier", qualifier_printed="J",
+                     reason="A method blank was not prepped with the TOC samples; results were flagged J.")
+    assert score_case(E01, expected, [RIGHT[0], no_value, no_sample]).invented_qualifiers == []
+
+
 def test_the_expected_qualifier_under_another_kind_is_not_invented_but_a_different_one_is() -> None:
     as_note = RIGHT[1].model_copy(update={"kind": "limit_note"})
     other = RIGHT[1].model_copy(update={"qualifier_printed": "UJ"})

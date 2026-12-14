@@ -12,8 +12,9 @@ from pydantic_evals.evaluators import (
     EvaluatorOutput,
 )
 
+from app.agent import Fact
 from evals.cases import CaseInput, CaseMeta, CaseResult, expected_of, output_of
-from evals.judge import judge_fact
+from evals.judge import Verdict, judge_fact
 from evals.scoring import score_case
 
 
@@ -49,11 +50,18 @@ class ReasonsMatchPages(Evaluator[CaseInput, CaseResult, CaseMeta]):
     that changes."""
 
     model: Model | str
+    at_once: int = 4  # judge requests in flight at a time, so a case with 20 facts doesn't hit the gateway's rate limit
 
     async def evaluate(self, ctx: EvaluatorContext[CaseInput, CaseResult, CaseMeta]) -> EvaluatorOutput:
         output = output_of(ctx.output)
         facts = output.facts
-        verdicts = await asyncio.gather(*(judge_fact(self.model, fact, output.pages_read) for fact in facts))
+        limit = asyncio.Semaphore(self.at_once)
+
+        async def judge(fact: Fact) -> Verdict:
+            async with limit:
+                return await judge_fact(self.model, fact, output.pages_read)
+
+        verdicts = await asyncio.gather(*(judge(fact) for fact in facts))
         results: dict[str, EvaluationReason | float] = {
             f"judge fact {n:02d}": EvaluationReason("supported" if v.supported else "not supported", v.explanation)
             for n, v in enumerate(verdicts, 1)}

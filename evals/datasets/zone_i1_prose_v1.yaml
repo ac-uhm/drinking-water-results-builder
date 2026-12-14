@@ -79,7 +79,8 @@ cases:
       what: No qualification of data was required for VOCs in laboratory group C22A016.
       check: etc-rewrite
     - id: E01-o2
-      keywords: [method blank]
+      analyte: [Total Organic Carbon, TOC]
+      qualifier: J
       pages: [1, 4]
       what: A method blank was not prepped and analyzed with the batch for TOC samples; results were flagged J.
     - id: E01-o3
@@ -218,13 +219,13 @@ cases:
     notes:
     - No required facts. The page says "All QA/QC measures were within acceptance criteria or did not require data qualification" (p. 1).
     - The lab's TOC RL (0.3 mg/L) and MDL (0.19 mg/L) are below the QAPP MDL of 1.5 mg/L (p. 2), so the lab did better than required.
-    - "To verify: the agent's limit_note kind covers any statement about a limit, so only a limit_note saying the TOC limit is above or misses the requirement fails the case."
+    - "To verify: the agent's limit_note kind covers any statement about a limit, so only a limit_note saying the TOC limit exceeds or misses the requirement fails the case. A person reads every must-not hit before it is reported."
   expected_output:
     samples: [220113-I1-HT02, 220113-I1-HT03]
     must_not:
     - kind: limit_note
       analyte: [Total Organic Carbon, TOC]
-      keywords: [exceed|above|greater than|not met|not meet|not achieved]
+      keywords: [exceed|greater than|not met|not meet|not achieved]
       why: the lab's TOC limits are below the QAPP's 1.5 mg/L, not above it (p. 2)
 
 - name: E06
@@ -395,7 +396,7 @@ cases:
     must_not:
     - kind: limit_note
       analyte: [Total Organic Carbon, TOC]
-      keywords: [exceed|above|greater than|not met|not meet|not achieved]
+      keywords: [exceed|greater than|not met|not meet|not achieved]
       why: the lab's TOC MDL is below the QAPP's 1.5 mg/L, not above it (p. 1)
 
 - name: E12

@@ -78,13 +78,23 @@ def found(expected: ExpectedFact, facts: list[Fact], doc_code: str) -> bool:
     return any(matches(fact, expected) and cited_page(fact, doc_code) in expected.pages for fact in facts)
 
 
+def gives_qualifier(fact: Fact, expected: ExpectedFact) -> bool:
+    """Whether the fact applies the expected fact's qualifier to its sample and analyte. Only those three are
+    compared: a faithful fact may leave out the value or the keywords, and a right qualifier on a wrong page is the
+    page check's problem. A fact that leaves its analyte field empty may name the analyte in its reason."""
+    if expected.sample and sample_key(fact.sample_id or "") != sample_key(expected.sample):
+        return False
+    named = normalize(fact.analyte or fact.reason)
+    if expected.analyte and not any(contains_word(named, normalize(a)) for a in expected.analyte):
+        return False
+    return expected.qualifier is not None and qualifier_matches(fact, expected.qualifier)
+
+
 def invented_qualifier(fact: Fact, expected: CaseExpected) -> bool:
-    """A fact that prints a qualifier no expected fact gives for that sample and analyte. Kind and page aren't
-    compared here: a right qualifier on a wrong page is the page check's problem."""
+    """A fact that prints a qualifier no expected fact gives for that sample and analyte."""
     if not (fact.qualifier_printed or "").strip():
         return False
-    allowed = [e for e in expected.required + expected.optional if e.qualifier]
-    return not any(matches(fact, e.model_copy(update={"kind": None})) for e in allowed)
+    return not any(gives_qualifier(fact, e) for e in expected.required + expected.optional if e.qualifier)
 
 
 @dataclass

@@ -37,12 +37,13 @@ reports; none is synthetic. Each case gives the agent one document and the pages
 Twelve of the 18 cases have no qualifier in the correct answer, on purpose: an invented qualifier is the most
 harmful error.
 
-**Who checked them.** APC drafted the cases from the PDFs' extracted text, and the drafts were checked against the
-page images on 2026-12-08. ETC, the project's domain reviewer, marked six cases (E01, E02, E07, E09, E12, E15) in the first review
-round; where he marked a draft wrong or unsure, the case carries the rewrite (`check: etc-rewrite`). His three
-"wrong" marks all came from drafts that said more than the page, which is why the judge's rubric below asks
-exactly that question. The other twelve cases are checked by ETC before the runs. *To fill in: the result of that
-check and the dataset version it produced.*
+**Who checked them.** APC drafted the cases from the PDFs' extracted text. ETC, the project's domain reviewer,
+marked facts in six cases (E01, E02, E07, E09, E12, E15) in the first review round. Where he marked a draft wrong
+or unsure, the fact carries a rewrite (`check: etc-rewrite`) that was compared with the page images on 2026-12-08;
+APC has not yet confirmed those rewrites. His three "wrong" marks all came from drafts that said more than the
+page, which is why the judge's rubric below asks exactly that question. Every fact marked `check: waiting` is
+checked by ETC before the runs: all facts of the other twelve cases, and four facts inside the marked cases
+(E09-5, E12-1, E12-5, E12-6). *To fill in: the result of that check and the dataset version it produced.*
 
 **Pages.** The runner reads each page's text from the app's database (the stored text of the public PDFs) and
 records a SHA-256 of every page the agent read in the run's summary, so a report shows exactly which text was
@@ -140,6 +141,7 @@ about 2 cents. The baseline is therefore expected to cost under $0.25.
 | Cases passed (of 18) | | |
 | Required facts found (of 69) | | |
 | Cases with an invented qualifier | | |
+| Facts kept with a check note (failed the app's own checks twice) | | |
 | Facts citing a page outside the case | | |
 | Facts the judge found supported | | |
 | Requests | | |
@@ -157,6 +159,11 @@ Charts and screenshots of interesting cases go in `docs/images/evaluations/`.
   unexpected way can be missed; the judge and the human check read the wording.
 - The judge is a Claude model judging a Claude model in the baseline. The human comparison is how its verdicts
   are checked.
+- The app checks that a fact's sample ID, analyte, value and qualifier are printed on the page it cites, and
+  sends a failing fact back to the model once. In E15 to E17 the sample ID is printed only on p. 1 and the
+  qualifier only on p. 2 ("the associated sample"), so no single page carries both: the model has to drop one of
+  them, which makes the fact not found, or keep both, and the fact is kept with a check note. The results report
+  how many facts were kept with a note, and these cases are scored as the app behaves.
 - A case gives the agent one document, while the app gives it a whole batch, so a case is easier than a batch;
   the instructions, tools and checks are the same.
 - The cases are a v1 set. A changed expected fact makes a new dataset version, and every report names the version
