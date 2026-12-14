@@ -113,11 +113,17 @@ class PrepareResponse(BaseModel):
 
 
 @app.get("/", response_class=HTMLResponse)
-def index(request: Request, conn: Connection) -> Response:
+def index(request: Request) -> Response:
     """The batch catalog."""
+    batches = []
+    other = []
+    if url := os.getenv("DATABASE_URL"):
+        with psycopg.connect(url, autocommit=True) as conn:
+            batches = explore.batches(conn)
+            other = explore.documents(conn)
     return templates.TemplateResponse(request, "explore.html", {
-        "step": "explore", "batches": explore.batches(conn), "other": explore.documents(conn),
-        "fmt_date": explore.display_date})
+        "step": "explore", "batches": batches, "other": other, "fmt_date": explore.display_date,
+        "configured": bool(os.getenv("DATABASE_URL"))})
 
 
 @app.get("/batches/{batch_code}", response_class=HTMLResponse)
