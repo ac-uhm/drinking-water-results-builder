@@ -1848,6 +1848,7 @@ source = { virtual = "." }
 dependencies = [
     { name = "fastapi", extra = ["standard"] },
     { name = "logfire", extra = ["fastapi", "psycopg"] },
+    { name = "openai" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic-ai-slim", extra = ["anthropic", "openai"] },
     { name = "python-dotenv" },
@@ -1862,6 +1863,7 @@ dev = [
     { name = "pymupdf" },
     { name = "pytest" },
     { name = "ruff" },
+    { name = "tiktoken" },
     { name = "types-openpyxl" },
 ]
 
@@ -1869,6 +1871,7 @@ dev = [
 requires-dist = [
     { name = "fastapi", extras = ["standard"], specifier = ">=0.165.1" },
     { name = "logfire", extras = ["fastapi", "psycopg"], specifier = ">=6.2.0" },
+    { name = "openai", specifier = ">=3.63.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.10" },
     { name = "pydantic-ai-slim", extras = ["anthropic", "openai"], specifier = ">=2.78.0" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
@@ -1883,6 +1886,7 @@ dev = [
     { name = "pymupdf", specifier = ">=2.2" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "ruff", specifier = ">=0.17.6" },
+    { name = "tiktoken", specifier = ">=0.14.0" },
     { name = "types-openpyxl", specifier = ">=3.1.5.20261204" },
 ]
 

@@ -375,3 +375,25 @@ def dataset_export(conn: Connection) -> Response:
 def prepare_batch(request: PrepareRequest) -> PrepareResponse:
     """Prepare or re-run a batch. Returns a fixed placeholder for now."""
     return PrepareResponse(batch_id=request.batch_id, status="placeholder")
+
+
+# ---------- Report search (D-170) ----------
+
+@app.get("/search", response_class=HTMLResponse)
+def search_reports(request: Request, conn: Connection, who: SignedIn, q: str = "",
+                   match: str = "all", limit: int = 10) -> Response:
+    from app import report_search
+
+    search = report_search.ask_from(q, limit, match, request.query_params.getlist)
+    user, _ = who
+    batch_pages = any(getattr(route, "path", "") == "/batches/{batch_code}" for route in app.routes)
+    return templates.TemplateResponse(request, "report_search.html", {
+        "user": user, "batch_pages": batch_pages, **report_search.page_context(conn, search)})
+
+
+@app.get("/documents/{doc_code}/pages/{page_number}/thumbnail.jpg")
+def report_page_thumbnail(conn: Connection, doc_code: str, page_number: int) -> Response:
+    data = queries.page_image(conn, doc_code, page_number, "thumbnail")
+    if data is None:
+        raise HTTPException(status_code=404, detail="That page has no thumbnail.")
+    return Response(data, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})

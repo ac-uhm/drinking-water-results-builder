@@ -18,6 +18,8 @@ from app.document_view import BOX_PADDING, PHILIS_BATCHES, row_views, rows_on_pa
 from app.readers import LayoutError, Word, as_words
 from app.readers.levels import BASES, NUMBER
 from app.readers.philis import read_limits
+from app.report_passages import passage_text
+from app.report_tables import printed_rows
 from db import queries
 from db.queries import StoredPage
 
@@ -36,10 +38,13 @@ class Find:
     terms: tuple[str, ...] = ()
     across: bool = False
     whole: bool = False
+    passage: int | None = None
 
     def pairs(self) -> list[tuple[str, str]]:
         named = [("sample", self.sample), ("analyte", self.analyte), ("method", self.method), ("level", self.level)]
         flags = [("across", "1")] * self.across + [("whole", "1")] * self.whole
+        if self.passage is not None:
+            flags.append(("passage", str(self.passage)))
         return [(k, v) for k, v in named if v] + [("term", t) for t in self.terms if t] + flags
 
 
@@ -63,8 +68,10 @@ def ask_from(params: dict[str, list[str]]) -> tuple[str, Find, str]:
         return (params.get(name) or [""])[-1].strip()
 
     terms = tuple(t.strip() for t in params.get("term", []) if t.strip())
+    passage = one("passage")
     return one("batch"), Find(one("sample"), one("analyte"), one("method"), one("level"), terms,
-                              one("across") == "1", one("whole") == "1"), one("label")
+                              one("across") == "1", one("whole") == "1",
+                              int(passage) if re.fullmatch(r"[1-9][0-9]{0,5}", passage) else None), one("label")
 
 
 # ---------- Placing boxes from the page's stored words ----------
@@ -181,6 +188,33 @@ def boxes_for(batch_code: str, page: StoredPage, find: Find) -> list[Box]:
     return term_boxes(page, find.terms, find.across, find.whole)
 
 
+def report_boxes(page: StoredPage, passage: str) -> list[Box]:
+    """Place a stored excerpt only where its full word sequence occurs once on the page."""
+    tokens = re.findall(r"\w+", passage.casefold())
+    if not tokens or not page.words or not page.width or not page.height:
+        return []
+    words = as_words(page.words)
+    rows = [row for row in printed_rows(words) if row.text == passage]
+    if len(rows) == 1:
+        return [_percent(_around(rows[0].words), page)]
+    indexed = [(token, w) for w in words for token in re.findall(r"\w+", w[4].casefold())]
+    text = " " + " ".join(token for token, _ in indexed) + " "
+    needle = " " + " ".join(tokens) + " "
+    start = text.find(needle)
+    if start < 0 or text.find(needle, start + 1) >= 0:
+        return []
+    index = text.count(" ", 0, start)
+    words = list(dict.fromkeys(word for _, word in indexed[index:index + len(tokens)]))
+    return [_percent(box, page) for _, box in _lines(words, whole=True)]
+
+
+def _peek_boxes(conn: psycopg.Connection, doc: str, number: int, batch: str, page: StoredPage,
+                find: Find) -> list[Box]:
+    if find.passage is not None:
+        return report_boxes(page, passage_text(conn, doc, number, find.passage))
+    return boxes_for(batch, page, find)
+
+
 # ---------- The pop-up ----------
 
 def peek_context(conn: psycopg.Connection, doc_code: str, page_number: int, batch_code: str, find: Find,
@@ -192,7 +226,7 @@ def peek_context(conn: psycopg.Connection, doc_code: str, page_number: int, batc
     page = queries.document_page(conn, doc_code, page_number)
     read_for_batch = bool(batch_code) and any(d.doc_code == doc_code for d in queries.batch_documents(conn, batch_code))
     has_picture = page is not None and page.has_image
-    boxes = boxes_for(batch_code, page, find) if page is not None and has_picture else []
+    boxes = _peek_boxes(conn, doc_code, page_number, batch_code, page, find) if page is not None and has_picture else []
     if read_for_batch and has_picture:
         row = [("sample", find.sample), ("analyte", find.analyte)] if find.sample and find.analyte else []
         open_href, open_label = (f"/batches/{batch_code}/documents/{doc_code}?"
@@ -204,9 +238,11 @@ def peek_context(conn: psycopg.Connection, doc_code: str, page_number: int, batc
         "code": code,
         "label": label,
         "img_url": f"/documents/{doc_code}/pages/{page_number}.jpg" if has_picture else None,
-        "alt": f"{code}" + (", with the line boxed" if boxes else ""),
+        "alt": f"{code}, with the source boxed" if boxes else code,
         "boxes": boxes,
         "not_placed": has_picture and bool(find.pairs()) and not boxes,
+        "source_kind": "passage" if find.passage is not None else "value",
+        "pdf_preview": open_href if find.passage is not None and not has_picture else "",
         "focus": _centre(boxes),
         "crop": crop(page, boxes) if page is not None else (0.0, 100.0),
         "open_href": open_href,

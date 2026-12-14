@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from app.aliases import ALIASES, CONFIRMED, names_for, phrase_pattern
 from app.document_view import row_views, rows_on_page
 from app.peek import Find, peek_url
 from app.readers.philis import ResultRow
@@ -37,11 +38,8 @@ ITEM_RULES = {"sample_type": ("R4", "sample type"), "unstated_value": ("R4", "sa
 RULES_APPLIED_BY_CODE = ("R9",)  # applied when the rows were read, with no review item: non-detects (read_as)
 BOX_PADDING = 1.5  # points around the words boxed on a page, as on the document page
 
-# Two names for one analyte that the reports themselves print together, so a fact written with either name counts
-# as printed on a page that prints the other (D-154, D-162). Read at render time: the stored flag stays on the
-# fact, and no run is redone. Sources: DOC-0041 p. 38 prints "Total Organic Carbon" on the row whose method is
-# "TOC by 415.3"; DOC-0077 p. 1 prints "Total Organic Carbon (TOC)". The full alias list replaces this (D-160).
-SAME_NAMES = {"Total Organic Carbon": "TOC"}
+# For displays that need one short form. A stored flag is settled at render time using all confirmed names.
+SAME_NAMES = {row.analyte: names_for(row.analyte)[0] for row in ALIASES if row.status in CONFIRMED}
 # The pages checked for a sample whose type no page states (D-108): the lab report lists 220113-I1-JT01 on p. 3,
 # the validation report's p. 3 lists it without naming it a trip blank, and DOC-0005 doesn't list it at all.
 CHECKED_FOR_TYPE: dict[str, tuple[tuple[str, int | None], ...]] = {
@@ -451,17 +449,17 @@ def initials_on_page(names: list[str], page: StoredPage | None) -> str:
     """The short form a page prints for a name, such as TOC for Total Organic Carbon, or "" if it prints none."""
     printed = {re.sub(r"\W", "", str(w[4])) for w in page.words} if page else set()
     for name in names:
-        short_form = "".join(part[0] for part in name.split() if part[:1].isalpha()).upper()
+        short_form = SAME_NAMES.get(name) or "".join(part[0] for part in name.split() if part[:1].isalpha()).upper()
         if len(short_form) > 1 and short_form in printed:
             return short_form
     return ""
 
 
 def printed_as_same_name(written: list[str], page: StoredPage | None) -> bool:
-    """True when the page prints every written name under the other name of a pair the reports print together
-    (SAME_NAMES), such as TOC for Total Organic Carbon."""
-    printed = {re.sub(r"\W", "", str(w[4])) for w in page.words} if page else set()
-    return bool(written) and all(name in SAME_NAMES and SAME_NAMES[name] in printed for name in written)
+    """True when the page prints another confirmed form of every written name."""
+    printed = " ".join(str(w[4]) for w in page.words) if page else ""
+    return bool(written) and all(any(re.search(phrase_pattern(other), printed, re.IGNORECASE)
+                                     for other in names_for(name)) for name in written)
 
 
 def plain_flag(fact: RunFact, role: str, page: StoredPage | None) -> Flag | None:
@@ -587,7 +585,7 @@ def _qualifier_reason(facts: list[RunFact], find_page: PageFinder | None,
     phrase = f"flagged {fact.qualifier}"
     number = find_page(fact.doc_code, phrase)
     page = load_page(fact.doc_code, number) if number else None
-    names = [n for n in (fact.analyte, SAME_NAMES.get(fact.analyte or "")) if n]
+    names = [fact.analyte, *names_for(fact.analyte)] if fact.analyte else []
     found = sentence_box(page, phrase, names) if page else None
     return (fact.doc_code, page, found[0], found[1]) if page and found else None
 

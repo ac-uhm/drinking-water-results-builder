@@ -90,8 +90,9 @@
 {% if not ask.reviewed_only %}<input type="hidden" name="reviewed" value="0">{% endif %}
 
 <div class="ds-search">
-<label class="sr" for="rows-q">Filter rows</label>
-{{ icon('search', 18) }}<input id="rows-q" class="field" type="search" name="q" value="{{ ask.q }}" placeholder="Filter rows, for example benzene, TOC, IT02 or Papaw Place" autocomplete="off">
+<label class="sr" for="rows-q">Search analytes or samples</label>
+{{ icon('search', 18) }}<input id="rows-q" class="field" type="search" name="q" value="{{ ask.q }}" placeholder="Search analytes or samples" autocomplete="off" list="row-suggestions">
+<datalist id="row-suggestions"></datalist>
 {# The form's first submit button, so Enter never presses the Reviewed only switch. The page filters as you type;
    without scripts, Enter sends the search. #}
 <button type="submit" class="sr" tabindex="-1" aria-hidden="true">Search</button>
@@ -142,7 +143,7 @@
 {% for h in headers %}<th scope="col" class="c-{{ h.column.key }}" aria-sort="{{ h.sort }}"><a href="{{ h.href }}" data-sort{% if h.column.tip %} data-tip="{{ h.column.tip }}" data-tip-at="below"{% endif %}>{{ h.column.label }}<span class="sort-i" aria-hidden="true">{% if h.sort == 'ascending' %}{{ icon('sort-up', 14) }}{% elif h.sort == 'descending' %}{{ icon('sort-down', 14) }}{% else %}{{ icon('sort', 14) }}{% endif %}</span>{% if h.sort != 'none' %}<span class="sr">, sorted {{ h.sort }}</span>{% endif %}</a></th>{% endfor %}
 </tr></thead>
 <tbody>
-{% for r in rows %}<tr{% if r.waiting %} class="waiting"{% endif %} data-cat="{{ r.category }}" data-loc="{{ r.location }}" data-text="{{ r.text }}"{% if not r.shown %} hidden{% endif %}>
+{% for r in rows %}<tr{% if r.waiting %} class="waiting"{% endif %} data-cat="{{ r.category }}" data-loc="{{ r.location }}" data-text="{{ r.text }}" data-sample="{{ r.sample }}" data-names='{{ r.names | tojson }}'{% if not r.shown %} hidden{% endif %}>
 {%- for c in r.cells %}{% set col = columns[loop.index0] %}{% set at = 'right' if loop.index0 < (r.cells | length) // 2 else 'left' %}
 {%- if col.key == 'analyte' %}<th scope="row" class="c c-analyte">{{ cell(c, at) }}</th>
 {%- elif col.key == 'sample' and r.waiting %}<td class="c c-sample k-mono">{{ cell(c, at) }}<span class="wait-tag">{{ icon('waiting', 14) }}Waiting</span></td>
@@ -226,6 +227,31 @@
     && (skip === "category" || !s.category.size || s.category.has(row.dataset.cat))
     && (skip === "location" || !s.location.size || s.location.has(row.dataset.loc));
   const keyOf = { category: "cat", location: "loc" };
+  const suggestions = document.getElementById("row-suggestions");
+  const candidates = rows.map((row) => {
+    const [name, ...aliases] = JSON.parse(row.dataset.names);
+    return { row, names: [[name, name], ...aliases.map((alias) => [alias, `${name} (${alias})`]),
+                           [row.dataset.sample, row.dataset.sample]] };
+  });
+  function suggest(s) {
+    const scope = { ...s, q: "" };
+    const available = candidates.filter(({ row }) => keeps(row, scope, ""));
+    const matches = new Map();
+    for (const { names } of available) {
+      for (const [value, label] of names) {
+        if (s.q && value.toLowerCase().includes(s.q)) matches.set(value, label);
+      }
+    }
+    const options = [...matches].sort(([a], [b]) => a.localeCompare(b))
+      .slice(0, 12).map(([value, label]) => {
+        const n = available.filter(({ row }) => row.dataset.text.includes(value.toLowerCase())).length;
+        const option = document.createElement("option");
+        option.value = value;
+        option.label = `${label}, ${n} ${n === 1 ? "row" : "rows"}`;
+        return option;
+      });
+    suggestions.replaceChildren(...options);
+  }
   function sync(url, s) {
     ["q", "category", "location"].forEach((k) => url.searchParams.delete(k));
     if (s.raw) url.searchParams.set("q", s.raw);
@@ -236,6 +262,7 @@
   function apply() {
     const s = { raw: search.value.trim(), q: search.value.trim().toLowerCase(),
                 category: chosen("category"), location: chosen("location") };
+    suggest(s);
     let n = 0;
     rows.forEach((r) => { const on = keeps(r, s, ""); r.hidden = !on; if (on) n += 1; });
     for (const name of ["category", "location"]) {
@@ -256,6 +283,8 @@
     document.querySelectorAll("a[data-sort], a.btn-dark.ds-export").forEach((a) => { a.href = sync(new URL(a.href), s).toString(); });
   }
   search.addEventListener("input", apply);
+  search.addEventListener("focus", () => suggest({ q: search.value.trim().toLowerCase(),
+                                                    category: chosen("category"), location: chosen("location") }));
   form.addEventListener("change", (e) => { if (e.target.name === "category" || e.target.name === "location") apply(); });
   document.querySelectorAll("[data-clear]").forEach((a) => a.addEventListener("click", (e) => {
     e.preventDefault();

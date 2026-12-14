@@ -10,6 +10,7 @@ from decimal import Decimal, InvalidOperation
 
 import psycopg
 
+from app.aliases import names_for
 from app.rules import (
     Changes,
     Comparison,
@@ -41,9 +42,8 @@ REVIEW_STATUS = {"approved": "approved", "draft": "waiting", "practice": "practi
 CATEGORIES = {"EPA 524.2": "Volatile organic compounds", "TOC by 415.3": "Total organic carbon"}
 
 
-# The short names the reports print for each category, so a search for either finds its rows: DOC-0077 p. 1's
-# "Requested Analyses" column lists C22A016's samples as "VOCs" and "TOC".
-CATEGORY_SHORT = {"Volatile organic compounds": "VOCs", "Total organic carbon": "TOC"}
+# The reports' short names for the categories, drawn from the same evidence as Review and report search.
+CATEGORY_SHORT = {label: names[0] for label in CATEGORIES.values() if (names := names_for(label, cas=""))}
 
 
 def category(method_printed: str) -> str | None:
