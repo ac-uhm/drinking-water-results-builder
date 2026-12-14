@@ -86,6 +86,8 @@ def test_ticked_checklist_columns_and_qualifier_definitions_stay_with_their_own_
     corpus = list(stored_passages(loaded_db))
     checklist = [p.text.split("\t") for p in corpus if (p.doc_code, p.page_number) == ("DOC-0068", 2)]
     assert ["A5310B", "4", "Were all samples properly preserved?", "No"] in [cells[:4] for cells in checklist]
+    merged = [p.text.split("\t") for p in corpus if (p.doc_code, p.page_number) == ("DOC-0073", 2)]
+    assert ["E524.2", "10", "Were holding times met?", "Yes"] in [cells[:4] for cells in merged]
     qualifiers = [p.text.split("\t") for p in corpus if (p.doc_code, p.page_number) == ("DOC-0089", 25)]
     assert len(qualifiers) == 6 and qualifiers[0][0] == "U" and qualifiers[-1][0] == "R"
 

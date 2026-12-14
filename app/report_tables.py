@@ -14,6 +14,7 @@ SAMPLE = re.compile(r"\d{6}-I1-[A-Z]+\d+")
 NUMBERED = re.compile(r"\d{1,2}\.\d{1,2}(?:\.\d{1,2})?")
 QUESTION = {"are", "did", "do", "does", "has", "have", "is", "was", "were"}
 QUALIFIER = re.compile(r"(?:[JUR]|UJ)[+-]?")
+METHOD_CODE = re.compile(r"[A-Z][\d.]+[A-Z\d.]*")
 
 
 @dataclass(frozen=True)
@@ -52,23 +53,44 @@ def _marked_status(row: PrintedRow, headings: list[Word], comment: float) -> Pri
     return row
 
 
-def _anm_header(words: list[Word], header: Word) -> tuple[list[float], list[Word]] | None:
+def _merged_anm_columns(words: list[Word], header: Word, answer: float) -> list[float]:
+    """Some PDFs store all four adjacent header labels as one word."""
+    methods = [w for w in words if header[1] < w[1] < header[1] + 65 and abs(w[0] - header[0]) < 3
+               and METHOD_CODE.fullmatch(w[4])]
+    for method in sorted(methods, key=lambda w: w[1]):
+        cells = sorted([w for w in words if header[0] - 2 <= w[0] < answer - 2 and abs(w[1] - method[1]) < 3],
+                       key=lambda w: w[0])
+        if len(cells) >= 4 and cells[2][4].isdigit():
+            return [word[0] for word in cells[1:4]]
+    return []
+
+
+def _anm_header(words: list[Word], header: Word) -> tuple[list[float], list[Word], float | None] | None:
     heads = [_near(words, name, header[1]) for name in CHECKLIST]
     headings = sorted([w for w in words if abs(w[1] - header[1]) <= 3 and w[4] in {"Yes", "No", "NA", "N/A"}],
                       key=lambda w: w[0])
     heads[3] = heads[3] or headings[:1]
     heads[4] = heads[4] or _near(words, "Comments", header[1])
-    return ([items[0][0] for items in heads], headings) if all(heads) else None
+    middle = _near(words, "Review_Type", header[1])
+    if all(heads):
+        return [items[0][0] for items in heads], headings, middle[0][0] if middle else None
+    if header[4].startswith("ANMCODEReview_") and "Item_Numb" in header[4] and heads[3] and heads[4]:
+        updates = _merged_anm_columns(words, header, heads[3][0][0])
+        if updates:
+            review, item, question = updates
+            return [header[0], item, question, heads[3][0][0], heads[4][0][0]], headings, review
+    return None
 
 
 def _anmcodes(words: list[Word]) -> list[PrintedRow]:
     rows = []
-    headers = sorted((w for w in words if w[4] == "ANMCODE"), key=lambda w: w[1])
+    headers = sorted((w for w in words if w[4] == "ANMCODE" or w[4].startswith("ANMCODEReview_")),
+                     key=lambda w: w[1])
     for i, header in enumerate(headers):
         layout = _anm_header(words, header)
         if layout is None:
             continue
-        starts, headings = layout
+        starts, headings, middle = layout
         boundary = headers[i + 1][1] if i + 1 < len(headers) else float("inf")
         anchors = sorted({w[1] for w in words if re.fullmatch(r"\d+", w[4])
                           and abs(w[0] - starts[1]) < 9 and header[1] + 3 < w[1] < boundary})
@@ -78,9 +100,8 @@ def _anmcodes(words: list[Word]) -> list[PrintedRow]:
             selected = [w for w in words if low < w[1] <= y + 3 and w[0] >= starts[0] - 2]
             low = y + 3
             # Review_Type is a separate printed column; the board shows the other five.
-            middle = _near(words, "Review_Type", header[1])
-            if middle:
-                selected = [w for w in selected if not middle[0][0] - 1 <= w[0] < starts[1] - 1]
+            if middle is not None:
+                selected = [w for w in selected if not middle - 1 <= w[0] < starts[1] - 1]
             row = _row(selected, starts[1:])
             rows.append(_marked_status(row, headings, starts[-1]) if headings else row)
     return [row for row in rows if checklist_cells(row.text)]
