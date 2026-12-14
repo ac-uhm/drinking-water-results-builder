@@ -3,15 +3,19 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import PrepareResponse, app
+from app.main import PrepareResponse, app, connection
 
 client = TestClient(app)
 
 
-def test_page_loads() -> None:
-    response = client.get("/")
+def test_page_loads(loaded_db: object) -> None:
+    app.dependency_overrides[connection] = lambda: loaded_db
+    try:
+        response = client.get("/")
+    finally:
+        app.dependency_overrides.clear()
     assert response.status_code == 200
-    assert "Drinking Water Results Builder" in response.text
+    assert "Flushing Zone I1 at a glance" in response.text
 
 
 @pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
