@@ -11,6 +11,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from app.document_view import row_views, rows_on_page
+from app.peek import Find, peek_url
 from app.readers.philis import ResultRow
 from app.rulebook import Rulebook
 from app.rules import UNIT_SYMBOLS, ItemState, needs_context
@@ -134,7 +135,7 @@ class ItemView:
     notes: list[ContextNote]
     evidence: list[EvidencePage] = field(default_factory=list)
     fact_ids: tuple[int, ...] = ()  # the facts the item asks about
-    checked: list[tuple[str, str]] = field(default_factory=list)  # the pages checked, as (name, link)
+    checked: list[tuple[str, str, str]] = field(default_factory=list)  # the pages checked: name, link, peek address
 
     @property
     def group(self) -> str:
@@ -637,9 +638,12 @@ def build_items(batch_code: str, items: list[RunItem], facts: list[RunFact], row
             view.evidence.append(evidence)
         for doc, number in CHECKED_FOR_TYPE.get(item.sample_code or "", ()) if item.kind == "unstated_value" else ():
             name = f"{doc} p. {number}" if number else doc
-            link = (f"/batches/{batch_code}/documents/{doc}?page={number}" if doc in roles and number
+            in_app = doc in roles and number is not None
+            link = (f"/batches/{batch_code}/documents/{doc}?page={number}" if in_app
                     else urls.get(doc, "") + (f"#page={number}" if number else ""))
-            view.checked.append((name, link))
+            peek_at = (peek_url(doc, number, batch_code, Find(terms=(item.sample_code or "",)),
+                                f"Checked for {item.sample_code}'s sample type") if in_app and number else "")
+            view.checked.append((name, link, peek_at))
         views.append(view)
     return views
 

@@ -6,6 +6,7 @@ in app/rules.py.
 """
 
 import re
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date, timedelta, timezone
 from functools import lru_cache
@@ -15,6 +16,7 @@ import psycopg
 
 from app import rulebook as rulebook_file
 from app.batch_rows import READ_COPY
+from app.peek import Find, peek_url
 from app.review_view import (
     ANSWERS,
     CHECKED_FOR_TYPE,
@@ -153,6 +155,15 @@ def _can_answer(user: User, run: RunInfo) -> bool:
                                       or (user.role == "practice" and run.practice_of_run_id is not None))
 
 
+def peek_link(batch_code: str) -> Callable[..., str]:
+    """For the template: the peek pop-up's address for a page Review cites (D-156), with what to box on it."""
+    def link(doc: str, page: int, label: str, sample: str = "", analyte: str = "", terms: Iterable[str | None] = (),
+             across: bool = False) -> str:
+        find = Find(sample=sample, analyte=analyte, terms=tuple(t for t in terms if t), across=across)
+        return peek_url(doc, page, batch_code, find, label)
+    return link
+
+
 def review_context(conn: psycopg.Connection, run: RunInfo, user: User, ask: Request) -> dict[str, object]:
     views, facts, rows = _items(conn, run)
     answered = sum(1 for v in views if v.state.latest is not None)
@@ -190,7 +201,7 @@ def review_context(conn: psycopg.Connection, run: RunInfo, user: User, ask: Requ
         "steps": step_views(rows, steps_recorded, len(facts), len(views), int(requests[0]) if requests else 0, used),
         "started_at": (source.started_at if source else run.started_at).astimezone(HAWAII),
         "cost": queries.run_cost_line(conn, run.run_id),
-        "role_names": ROLE_NAMES,
+        "role_names": ROLE_NAMES, "peek": peek_link(run.batch_code),
         "doc_roles": {d.doc_code: d.role for d in queries.batch_documents(conn, run.batch_code)},
         "documents": [d for d in queries.batch_documents(conn, run.batch_code)
                       if d.role != "lab_report" or READ_COPY.get(run.batch_code, d.doc_code) == d.doc_code],

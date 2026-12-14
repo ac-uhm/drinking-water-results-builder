@@ -321,8 +321,9 @@ def test_item_4_says_which_pages_were_checked_for_jt01(db: psycopg.Connection) -
     """D-108: DOC-0041 p. 3, DOC-0077 p. 3 and DOC-0005, each linked; DOC-0077 p. 3 is shown with JT01 boxed."""
     prepared(db)
     page = signed_in(REVIEWER).get("/review/C22A016?tab=items&item=4").text
-    assert 'Checked: <a href="/batches/C22A016/documents/DOC-0041?page=3">DOC-0041 p. 3</a>' in page
-    assert 'href="/batches/C22A016/documents/DOC-0077?page=3">DOC-0077 p. 3</a>' in page
+    assert re.search(r'Checked: <a href="/batches/C22A016/documents/DOC-0041\?page=3" data-peek="[^"]+">DOC-0041 p. 3</a>',
+                     page)
+    assert re.search(r'href="/batches/C22A016/documents/DOC-0077\?page=3" data-peek="[^"]+">DOC-0077 p. 3</a>', page)
     assert re.search(r'<a href="https://[^"]+" target="_blank" rel="noopener">DOC-0005</a>', page)
     assert [(e.doc_code, e.page_number, e.box_rows) for e in items_of(db)[3].evidence] == [
         ("DOC-0041", 3, [[1]]), ("DOC-0077", 3, [[1]])]
@@ -377,3 +378,24 @@ def test_previous_and_next_buttons_and_the_folding_question_panel(db: psycopg.Co
     answering = client.get("/review/C22A016?tab=items&item=1&answer=match").text
     assert 'grid.classList.toggle("q-folded", false &&' in answering
     assert 'data-tip="The samples one lab reported together" data-tip-at="start">Lab batch <span' in first
+
+
+def test_reviews_references_open_in_the_peek_pop_up(db: psycopg.Connection) -> None:
+    """D-156: the pages Review cites open in the peek pop-up, never leaving the item; the link stays the page itself
+    for a new tab. The rulebook and the PDF icon stay ordinary links."""
+    prepared(db)
+    client = signed_in(REVIEWER)
+    item = client.get("/review/C22A016?tab=items&item=4").text
+    assert item.count('<dialog class="peek" id="peek"') == 1 and '/static/peek.js' in item
+    assert 'href="/batches/C22A016/documents/DOC-0041" data-peek="/peek/DOC-0041/1?batch=C22A016' in item  # header
+    checked = re.search(r'href="/batches/C22A016/documents/DOC-0077\?page=3" data-peek="([^"]+)"', item)
+    assert checked is not None and "term=220113-I1-JT01" in checked.group(1)
+    assert 'data-peek="/rulebook' not in item and re.search(r'class="pdfgo"[^>]*data-peek', item) is None
+    rows = client.get("/review/C22A016?tab=rows").text
+    first = re.search(r'data-peek="(/peek/DOC-0041/\d+\?[^"]+sample=[^"]+)"', rows)
+    assert first is not None
+    peek = client.get(first.group(1).replace("&amp;", "&"))
+    assert peek.status_code == 200 and peek.text.count('class="ann box show"') == 1  # the row, boxed
+    assert "can't place this value" not in peek.text
+    facts = client.get("/review/C22A016?tab=facts").text
+    assert "data-peek=\"/peek/DOC-0077/2?batch=C22A016&amp;term=220113-I1-IT01&amp;across=1" in facts

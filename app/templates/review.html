@@ -15,7 +15,7 @@
 {% if practice %}<span class="chip-practice">Practice copy</span>{% endif %}
 </div>
 <p class="rv-docs"><span class="rv-batch" tabindex="0" data-tip="The samples one lab reported together" data-tip-at="start">Lab batch <span class="code">{{ run.batch_code }}</span></span>
-{% for d in documents %}<a href="/batches/{{ run.batch_code }}/documents/{{ d.doc_code }}">{{ (role_names.get(d.role) or 'Document') | capitalize }} <span class="code">{{ d.doc_code }}</span></a>{% endfor %}
+{% for d in documents %}<a href="/batches/{{ run.batch_code }}/documents/{{ d.doc_code }}" data-peek="{{ peek(d.doc_code, 1, (role_names.get(d.role) or 'document') | capitalize ~ ', first page') }}">{{ (role_names.get(d.role) or 'Document') | capitalize }} <span class="code">{{ d.doc_code }}</span></a>{% endfor %}
 {% if cost %}<a class="cost-note" href="{{ cost.source_url }}" target="_blank" rel="noopener" data-tip="{{ cost.hover }}">{{ cost.short }}, model ran once</a>{% endif %}
 </p>
 </div>
@@ -58,7 +58,7 @@
 <li class="step-row" style="--i: {{ loop.index }}">
 <span class="step-n" aria-hidden="true">{{ loop.index }}</span>
 <div><p class="step-text">{% if s.kind == 'alert' %}<span class="stopped">Stopped:</span> {% endif %}{% if s.tool %}<span class="mono">{{ s.tool }}</span> {% endif %}{{ s.text }}</p>{% if s.sub %}<p class="step-sub">{{ s.sub }}</p>{% endif %}</div>
-<div>{% if s.doc_code %}<a class="c-docid" href="/batches/{{ run.batch_code }}/documents/{{ s.doc_code }}{% if s.page_number %}?page={{ s.page_number }}{% endif %}" data-tip="Open {{ s.doc_code }}{% if s.page_number %} at page {{ s.page_number }}{% endif %}" data-tip-at="end">{{ s.doc_code }}{% if s.page_number %} p. {{ s.page_number }}{% endif %}</a>{% endif %}</div>
+<div>{% if s.doc_code %}<a class="c-docid" href="/batches/{{ run.batch_code }}/documents/{{ s.doc_code }}{% if s.page_number %}?page={{ s.page_number }}{% endif %}" data-peek="{{ peek(s.doc_code, s.page_number or 1, 'Step ' ~ loop.index ~ ': ' ~ (s.text or s.tool)) }}" data-tip="Open {{ s.doc_code }}{% if s.page_number %} at page {{ s.page_number }}{% endif %}" data-tip-at="end">{{ s.doc_code }}{% if s.page_number %} p. {{ s.page_number }}{% endif %}</a>{% endif %}</div>
 </li>
 {% endfor %}
 </ol>
@@ -128,7 +128,7 @@
 {% if error %}{{ alert("That answer wasn't saved", error, kind='err') }}{% endif %}
 <h2 id="q-h" class="q-h">{{ current.question }}</h2>
 {% if current.detail %}<p class="q-says">{{ current.detail }}</p>{% endif %}
-{% if current.checked %}<p class="q-checked">Checked: {% for name, link in current.checked %}<a href="{{ link }}"{% if link.startswith('http') %} target="_blank" rel="noopener"{% endif %}>{{ name }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+{% if current.checked %}<p class="q-checked">Checked: {% for name, link, peek_at in current.checked %}<a href="{{ link }}"{% if peek_at %} data-peek="{{ peek_at }}"{% elif link.startswith('http') %} target="_blank" rel="noopener"{% endif %}>{{ name }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
 {% if current.rows %}<dl class="q-rows">{% for label, value in current.rows %}{% set shown = ev and loop.index in ev.rows_shown %}{% set elsewhere = none if shown else current.page_of(loop.index) %}
 <div class="q-row"{% if shown %} id="row-{{ loop.index }}" data-row="{{ loop.index }}" role="button" tabindex="0" aria-label="{{ label }}: show its line{{ 's' if ev.boxes_for(loop.index) > 1 }} on the page"{% endif %}><span>{% if shown %}<span class="nb">{{ loop.index }}</span>{% elif elsewhere is not none %}{% set there = current.evidence[elsewhere] %}<a class="nb nb-go" href="{{ base }}?tab=items&amp;item={{ current.n }}&amp;page={{ elsewhere }}{% if answer_key %}&amp;answer={{ answer_key }}{% endif %}#row-{{ loop.index }}" data-tip="On {{ there.title }}" data-tip-at="right">{{ loop.index }}<span class="sr">: {{ label }}, on {{ there.title }}</span></a>{% endif %}</span><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>{% endif %}
 {% for f in current.flags %}{{ alert(f.title, f.text, f.todo, mark='flag') }}{% endfor %}
@@ -146,7 +146,7 @@
 
 {% for c in current.notes %}
 <div class="context-note"><p class="decision-k">Context from {{ c.written_by | upper }}</p><p class="pre">{{ c.note }}</p>
-{% if c.pages %}<p class="facts-line">{% for doc, page in c.pages %}<a class="c-docid" href="/batches/{{ run.batch_code }}/documents/{{ doc }}?page={{ page }}">{{ doc }} p. {{ page }}</a>{% endfor %}</p>{% endif %}</div>
+{% if c.pages %}<p class="facts-line">{% for doc, page in c.pages %}<a class="c-docid" href="/batches/{{ run.batch_code }}/documents/{{ doc }}?page={{ page }}" data-peek="{{ peek(doc, page, 'Cited by ' ~ c.written_by | upper) }}">{{ doc }} p. {{ page }}</a>{% endfor %}</p>{% endif %}</div>
 {% endfor %}
 
 {% if can_answer %}
@@ -197,7 +197,7 @@
 {% if current.rule_id %}<a href="/rulebook?rule={{ current.rule_id }}&amp;batch={{ run.batch_code }}&amp;item={{ current.n }}">{{ icon('book', 15) }}Read the rule</a>{% else %}{{ current.rule_text }}{% endif %}</p>{% endif %}
 {% for f in context_facts %}
 <p class="bg-item"><strong>The {{ role_names.get(doc_roles.get(f.doc_code, ''), 'report') }} recommends</strong><br>{{ f.reason }}<br>
-<a href="/batches/{{ run.batch_code }}/documents/{{ f.doc_code }}?page={{ f.page_number }}">{{ (role_names.get(doc_roles.get(f.doc_code, ''), 'report')) | capitalize }}, p. {{ f.page_number }} <span class="code">{{ f.doc_code }}</span></a></p>
+<a href="/batches/{{ run.batch_code }}/documents/{{ f.doc_code }}?page={{ f.page_number }}" data-peek="{{ peek(f.doc_code, f.page_number, 'The ' ~ role_names.get(doc_roles.get(f.doc_code, ''), 'report') ~ ' recommends') }}">{{ (role_names.get(doc_roles.get(f.doc_code, ''), 'report')) | capitalize }}, p. {{ f.page_number }} <span class="code">{{ f.doc_code }}</span></a></p>
 {% endfor %}
 </details>
 </div>
@@ -212,7 +212,7 @@
 <ol class="facts-list">
 {% for f in facts %}
 <li><span class="kind">{{ f.kind }}</span><div>{{ f.fact.reason }}{% if f.flag %}{% set n = fact_item.get(f.fact.fact_id) %}{{ alert(f.flag.title, f.flag.text, ('Decide it on item ' ~ n ~ ' of Review items.') if n else 'Check the page before relying on this fact.', link=(base ~ '?tab=items&item=' ~ n) if n else '', link_label=('Go to item ' ~ n) if n else '', mark='flag') }}{% endif %}</div>
-<a class="c-docid" href="/batches/{{ run.batch_code }}/documents/{{ f.fact.doc_code }}?page={{ f.fact.page_number }}" data-tip="Open {{ f.fact.doc_code }} at page {{ f.fact.page_number }}" data-tip-at="end">{{ f.fact.doc_code }} p. {{ f.fact.page_number }}</a></li>
+<a class="c-docid" href="/batches/{{ run.batch_code }}/documents/{{ f.fact.doc_code }}?page={{ f.fact.page_number }}" data-peek="{{ peek(f.fact.doc_code, f.fact.page_number, f.kind ~ ': ' ~ f.fact.reason, terms=[f.fact.sample_code], across=f.fact.kind == 'qualifier') }}" data-tip="Open {{ f.fact.doc_code }} at page {{ f.fact.page_number }}" data-tip-at="end">{{ f.fact.doc_code }} p. {{ f.fact.page_number }}</a></li>
 {% endfor %}
 </ol>
 <p class="foot-note">Each fact's page was read in this run, and its printed values were checked against that page.</p>
@@ -226,7 +226,7 @@
 <thead><tr><th scope="col">Sample</th><th scope="col">Analyte</th><th scope="col">Read as</th><th scope="col">Lab qualifier</th><th scope="col">Printed as</th><th scope="col">Source</th></tr></thead>
 <tbody>
 {% for r in rows %}<tr><td class="mono">{{ r.row.sample_code }}</td><th scope="row">{{ r.row.analyte }}</th><td>{{ r.read_as }}</td><td class="mono">{{ r.row.lab_qualifier or '' }}</td><td class="mono">{{ r.row.value_printed or '' }} {{ r.row.lab_qualifier or '' }}</td>
-<td><a class="c-docid" href="/batches/{{ run.batch_code }}/documents/{{ r.row.doc_code }}?page={{ r.row.page_number }}" data-tip="Open {{ r.row.doc_code }} at page {{ r.row.page_number }}" data-tip-at="end">{{ r.row.doc_code }} p. {{ r.row.page_number }}</a></td></tr>{% endfor %}
+<td><a class="c-docid" href="/batches/{{ run.batch_code }}/documents/{{ r.row.doc_code }}?page={{ r.row.page_number }}" data-peek="{{ peek(r.row.doc_code, r.row.page_number, r.row.sample_code ~ ': ' ~ r.row.analyte ~ ', ' ~ r.read_as, sample=r.row.sample_code, analyte=r.row.analyte) }}" data-tip="Open {{ r.row.doc_code }} at page {{ r.row.page_number }}" data-tip-at="end">{{ r.row.doc_code }} p. {{ r.row.page_number }}</a></td></tr>{% endfor %}
 </tbody></table></div>
 </main>
 {% endif %}
@@ -258,6 +258,7 @@
 {% endif %}
 {% endblock %}
 {% block scripts %}
+{% include "_peek.html" %}
 <script>
 // The page picture: bring the first boxed line into view. Clicking a numbered table row (or Enter on it) moves the
 // picture to that row's boxes and highlights them for a moment; nothing moves on hover (R-03).
