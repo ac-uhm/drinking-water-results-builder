@@ -101,6 +101,7 @@ prints how often the two agree, the four-way table, Cohen's kappa, and the facts
 | Request limit, time limit | 40 requests, 300 seconds per case (the app's own) |
 | Input | One document per case, only the case's pages; a page outside the case is refused with a message naming the pages it may read |
 | Dataset | `zone_i1_prose_v1.yaml`; its SHA-256 is saved with each run |
+| Repeats | Every case runs 3 times, so the results show how much each model varies from run to run |
 | Judge | Claude Haiku 5.5, temperature 0, the same for both runs |
 
 Every run saves these settings, the commit, and the library versions in its `summary.json`.
@@ -136,7 +137,8 @@ verdict), `human-check.csv` and `judge-verdicts.csv`. The traces are in Logfire 
 **Cost.** Estimated from the app's price table (`app/costs.py`) and the app's first full run of batch C22A016 on
 Claude Haiku 5.5 (18 requests, about 474,000 input tokens, most of them cache reads: $0.0127). A case reads one
 document, less than a whole batch, so 18 cases should cost less than 18 such runs, about $0.23; the judge adds
-about 2 cents. The baseline is therefore expected to cost under $0.25.
+about 2 cents. One pass of the baseline is therefore expected to cost under $0.25, and its three repeats under
+$0.75. GPT-6 Luna has the same published prices, so both models together should cost about $1.50 or less.
 
 ## Results
 
@@ -144,8 +146,8 @@ about 2 cents. The baseline is therefore expected to cost under $0.25.
 
 | | Baseline (Claude Haiku 5.5) | GPT-6 Luna |
 | --- | --- | --- |
-| Cases passed (of 18) | | |
-| Required facts found (of 69) | | |
+| Cases passed (of 18), in each of the 3 repeats | | |
+| Required facts found (of 69), mean of the 3 repeats | | |
 | Cases with an invented qualifier | | |
 | Facts kept with a check note (failed the app's own checks twice) | | |
 | Facts citing a page outside the case | | |

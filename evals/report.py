@@ -10,6 +10,7 @@
 
 import csv
 import json
+import re
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -39,12 +40,19 @@ def page_link(case: Case, evidence_id: str) -> str:
     return f"{case.inputs.source_url}#page={page}" if page else ""
 
 
+def repeat_number(case: Case) -> int:
+    """Which repeat a case is: Pydantic Evals names repeats "E01 [2/3]"."""
+    match = re.search(r"\[(\d+)/\d+\]$", case.name)
+    return int(match.group(1)) if match else 1
+
+
 def case_summary(case: Case) -> dict[str, Any]:
     output = output_of(case.output)
     score = score_case(case.inputs, expected_of(case.expected_output), output.facts)
     share = case.scores.get("judge supported share")
     return {
-        "case": case.name,
+        "case": case.source_case_name or case.name,
+        "repeat": repeat_number(case),
         "passed": score.passed,
         "required_found": sum(score.required.values()),
         "required": len(score.required),
@@ -72,9 +80,12 @@ def case_summary(case: Case) -> dict[str, Any]:
 
 def totals(cases: list[dict[str, Any]], failures: int) -> dict[str, Any]:
     costs = [case["cost_usd"] for case in cases]
+    repeats = sorted({case["repeat"] for case in cases})
     return {
         "cases": len(cases) + failures,
         "cases_passed": sum(case["passed"] for case in cases),
+        # The same 18 cases run once per repeat; each repeat's passes show how much the model varies
+        "cases_passed_per_repeat": {r: sum(c["passed"] for c in cases if c["repeat"] == r) for r in repeats},
         "cases_failed_to_run": failures,
         "required_found": sum(case["required_found"] for case in cases),
         "required": sum(case["required"] for case in cases),

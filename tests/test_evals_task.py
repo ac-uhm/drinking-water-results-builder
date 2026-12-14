@@ -97,7 +97,7 @@ def test_a_page_outside_the_case_is_refused_with_the_pages_it_may_read(loaded_db
     assert rows is not None and rows[0] == 0  # the run was rolled back
 
 
-def test_a_dry_run_scores_and_saves_one_case(loaded_db: psycopg.Connection, tmp_path: Path) -> None:
+def test_a_dry_run_scores_and_saves_one_case_run_twice(loaded_db: psycopg.Connection, tmp_path: Path) -> None:
     """The whole pipe on E01 with FunctionModels: the oracle returns the expected facts, so all are found."""
     full = load_dataset()
     case = next(c for c in full.cases if c.name == "E01")
@@ -107,16 +107,17 @@ def test_a_dry_run_scores_and_saves_one_case(loaded_db: psycopg.Connection, tmp_
     async def task(inputs: CaseInput) -> Any:
         return await run_case(loaded_db, inputs, "dry-run", oracle_model(inputs, expected_of(case.expected_output)))
 
-    report = dataset.evaluate_sync(task, progress=False, max_concurrency=1)
+    report = dataset.evaluate_sync(task, progress=False, max_concurrency=1, repeat=2)
     save_report(tmp_path, report, {"model": "dry-run"})
 
     summary = json.loads((tmp_path / "summary.json").read_text(encoding="utf-8"))
-    assert summary["totals"]["cases_passed"] == 1
-    assert summary["totals"]["required_found"] == summary["totals"]["required"] == 5
+    assert summary["totals"]["cases_passed_per_repeat"] == {"1": 1, "2": 1}
+    assert summary["totals"]["required_found"] == summary["totals"]["required"] == 10
+    assert [(case["case"], case["repeat"]) for case in summary["cases"]] == [("E01", 1), ("E01", 2)]
     assert summary["cases"][0]["page_sha256"].keys() == {"DOC-0077:p1", "DOC-0077:p2", "DOC-0077:p3", "DOC-0077:p4"}
     human = (tmp_path / "human-check.csv").read_text(encoding="utf-8").splitlines()
-    assert len(human) == 6 and "judge" not in human[0]  # the person marks without the judge's verdict
-    assert human[1].count("#page=3") == 1
+    assert len(human) == 11 and "judge" not in human[0]  # the person marks without the judge's verdict
+    assert human[1].count("#page=3") == 1 and ",E01 [1/2],1," in human[1]
 
 
 def test_gpt_6_runs_with_reasoning_off_and_claude_keeps_the_apps_settings() -> None:

@@ -55,6 +55,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--cases", help="Case names to run, such as E01,E02 (default: all).")
     parser.add_argument("--database-url", default=os.getenv("EVALS_DATABASE_URL"),
                         help="A local database with the cases' pages (default: EVALS_DATABASE_URL).")
+    parser.add_argument("--repeat", type=int, default=3,
+                        help="Runs of every case (default 3), so the results show how much the model varies.")
     parser.add_argument("--dry-run", action="store_true", help="Use FunctionModels: no model is called.")
     parser.add_argument("--out", type=Path, default=RESULTS)
     args = parser.parse_args(argv)
@@ -94,6 +96,7 @@ def settings(args: argparse.Namespace, model_name: str, judge_name: str, cases: 
         "cases": cases,
         "model": model_name,
         "model_settings": dict(case_model_settings(model_name)),
+        "repeat": args.repeat,
         "judge": judge_name,
         "judge_settings": {"temperature": 0},
         "request_limit": REQUEST_LIMIT,
@@ -125,7 +128,7 @@ async def evaluate(args: argparse.Namespace) -> Path:
 
         # One case at a time: the cases share one connection, and the app's hooks write on it.
         report = await dataset.evaluate(read_case, name=f"{model_name} on {dataset.name}", task_name="read_case",
-                                        max_concurrency=1, metadata=run_settings)
+                                        max_concurrency=1, metadata=run_settings, repeat=args.repeat)
     stamp = datetime.now(UTC).strftime("%Y-%m-%d-%H%M")
     out = args.out / f"{stamp}-{model_name.replace('/', '-')}"
     save_report(out, report, run_settings)
@@ -140,7 +143,8 @@ def main(argv: list[str] | None = None) -> None:
     logfire.instrument_pydantic_ai()
     out = asyncio.run(evaluate(args))
     totals = json.loads((out / "summary.json").read_text(encoding="utf-8"))["totals"]
-    print(f"Cases passed: {totals['cases_passed']} of {totals['cases']}. Required facts found: "
+    print(f"Cases passed in each repeat: {totals['cases_passed_per_repeat']}. Over all repeats, cases passed: "
+          f"{totals['cases_passed']} of {totals['cases']}. Required facts found: "
           f"{totals['required_found']} of {totals['required']}. Facts the judge found supported: "
           f"{totals['facts_judged_supported']} of {totals['facts']}. Cost: {totals['cost_usd'] or 'no price'} USD.")
     print(f"Saved to {out} (the full table is in report.txt)")
