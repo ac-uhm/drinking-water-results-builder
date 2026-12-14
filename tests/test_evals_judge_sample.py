@@ -40,6 +40,8 @@ def test_the_sample_takes_the_first_repeat_of_each_run_and_hides_the_run(tmp_pat
     text = " ".join(str(cell.value) for row in sheet.iter_rows() for cell in row)
     assert "haiku" not in text and "luna" not in text and "judge" not in text.lower()  # marked blind
     assert sheet.cell(2, 9).hyperlink is not None and sheet.cell(2, 2).value == "E06"
+    [answers] = sheet.data_validations.dataValidation  # Supported is a yes/no dropdown on every row
+    assert answers.formula1 == '"yes,no"' and str(answers.sqref) == "K2:K41"
 
 
 def test_the_marked_sample_is_compared_with_the_judge(tmp_path: Path) -> None:

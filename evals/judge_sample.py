@@ -16,6 +16,8 @@ from pathlib import Path
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font
+from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.datavalidation import DataValidation
 
 from evals.compare_judge import Key, agreement, describe
 
@@ -35,7 +37,7 @@ HOW_TO = [
     "How to check a row",
     "1. Click the page link. It opens the public PDF at the page the fact cites.",
     "2. Read the page, then the fact: the Reason column, with Sample, Analyte, Value and Qualifier.",
-    "3. In 'Supported' write yes or no. In 'Checked by' write your initials. Add a note when you write no.",
+    "3. In 'Supported' pick yes or no from the dropdown. In 'Checked by' write your initials. Add a note when you write no.",
     "",
     "What the answers mean",
     "yes: everything the fact says is on the page (leaving details out is fine, and so is rewording).",
@@ -95,6 +97,11 @@ def write_sample(picked: list[tuple[Path, dict[str, str]]], out: Path) -> None:
             link.hyperlink = str(link.value)
             link.value = "Open the page"
             link.font = Font(name="Arial", size=10, underline="single")
+    answers = DataValidation(type="list", formula1='"yes,no"', allow_blank=True, showErrorMessage=True,
+                             errorTitle="Supported", error="Pick yes or no.")
+    sheet.add_data_validation(answers)
+    column = get_column_letter(COLUMNS.index("Supported") + 1)
+    answers.add(f"{column}2:{column}{sheet.max_row}")
     workbook.save(out / "judge-check.xlsx")
     with open(out / "judge-check-key.csv", "w", newline="", encoding="utf-8") as file:
         writer = csv.writer(file)
