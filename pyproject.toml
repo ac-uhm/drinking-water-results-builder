@@ -15,11 +15,13 @@ dependencies = [
 [dependency-groups]
 dev = [
     "mypy>=2.4.1",
+    "openpyxl>=3.1.5",
     "playwright>=1.66.0",
     "pydantic-evals>=2.78.0",
     "pymupdf>=2.2",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
+    "types-openpyxl>=3.1.5.20261204",
 ]
 
 [tool.pytest.ini_options]

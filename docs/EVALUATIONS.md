@@ -76,16 +76,24 @@ changes.
 
 ### Comparing the judge with people
 
-Each run saves `human-check.csv`: one row per fact, with a link to the fact's page in the public PDF and blank
-`supported` and `checked_by` columns. ETC, AKV or APC marks each row yes or no after reading the page. The file
-has no judge column, so the person marks without seeing the judge's verdict. The judge's verdicts on the same rows
-are in `judge-verdicts.csv`, and
+Each run saves `human-check.csv` (one row per fact, with a link to its page) and `judge-verdicts.csv` (the
+judge's verdict on the same rows). Three repeats of two models give several hundred facts, too many to mark by
+hand, so a person marks a random sample:
 
 ```bash
-uv run python -m evals.compare_judge evals/results/<run>/human-check.csv evals/results/<run>/judge-verdicts.csv
+uv run python -m evals.judge_sample draw evals/results/<baseline run> evals/results/<GPT-6 Luna run>
+uv run python -m evals.judge_sample compare evals/results/judge-check/judge-check.xlsx
 ```
 
-prints how often the two agree, the four-way table, Cohen's kappa, and the facts they disagree on.
+`draw` takes 20 facts at random from the first repeat of each run (40 in all, with a fixed seed so the draw can
+be repeated) and writes a plain workbook, `judge-check.xlsx`, with one tab explaining how to mark. The workbook
+shows neither the judge's verdict nor which model wrote the fact, so the person marks blind; a separate key file
+says which run, case and fact each row is. ETC marks each row yes or no after reading the page. `compare` then
+prints how often the person and the judge agree, the four-way table, Cohen's kappa, and the rows they disagree
+on. If AKV marks the same 40 rows, the agreement between the two people is a yardstick for the judge's.
+
+Forty rows are enough to say roughly how often the judge agrees with a person, not to say which kinds of fact it
+gets wrong most often.
 
 *To fill in: who marked which rows, and the agreement.*
 
