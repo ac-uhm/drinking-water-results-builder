@@ -6,6 +6,7 @@ in app/rules.py.
 """
 
 import re
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date, timedelta, timezone
 from functools import lru_cache
@@ -15,8 +16,10 @@ import psycopg
 
 from app import rulebook as rulebook_file
 from app.batch_rows import READ_COPY
+from app.peek import Find, peek_url
 from app.review_view import (
     ANSWERS,
+    CHECKED_FOR_TYPE,
     FACT_KINDS,
     GROUPS,
     NOTE_LABEL,
@@ -115,13 +118,18 @@ def _items(conn: psycopg.Connection, run: RunInfo) -> tuple[list[ItemView], list
     rows = queries.run_rows(conn, run.run_id)
     documents = queries.batch_documents(conn, run.batch_code)
     roles = {d.doc_code: d.role for d in documents}
-    urls = {d.doc_code: d.url for d in documents}
+    checked = sorted({doc for pages in CHECKED_FOR_TYPE.values() for doc, _ in pages} - set(roles))
+    urls = {**queries.document_urls(conn, checked), **{d.doc_code: d.url for d in documents}}
 
     def load_page(doc: str, number: int) -> queries.StoredPage | None:
         return queries.document_page(conn, doc, number)
 
+    def find_page(doc: str, phrase: str) -> int | None:
+        return queries.first_page_containing(conn, doc, phrase)
+
     views = build_items(run.batch_code, items, facts, rows, queries.item_result_ids(conn, run.run_id),
-                        queries.context_notes(conn, run.run_id), current_rulebook(), roles, urls, load_page)
+                        queries.context_notes(conn, run.run_id), current_rulebook(), roles, urls, load_page,
+                        find_page)
     return views, facts, rows
 
 
@@ -133,7 +141,7 @@ def _fact_rows(conn: psycopg.Connection, run: RunInfo, facts: list[queries.RunFa
         return queries.document_page(conn, doc, number)
 
     return [{"kind": FACT_KINDS.get(f.kind, f.kind), "fact": f,
-             "flag": plain_flags([f], roles, load_page)[0] if f.check_note else None} for f in facts]
+             "flag": next(iter(plain_flags([f], roles, load_page)), None)} for f in facts]
 
 
 def _groups(views: list[ItemView]) -> list[tuple[str, str, list[ItemView]]]:
@@ -145,6 +153,15 @@ def _groups(views: list[ItemView]) -> list[tuple[str, str, list[ItemView]]]:
 def _can_answer(user: User, run: RunInfo) -> bool:
     return run.status == "draft" and ((user.role == "reviewer" and run.practice_of_run_id is None)
                                       or (user.role == "practice" and run.practice_of_run_id is not None))
+
+
+def peek_link(batch_code: str) -> Callable[..., str]:
+    """For the template: the peek pop-up's address for a page Review cites (D-156), with what to box on it."""
+    def link(doc: str, page: int, label: str, sample: str = "", analyte: str = "", terms: Iterable[str | None] = (),
+             across: bool = False) -> str:
+        find = Find(sample=sample, analyte=analyte, terms=tuple(t for t in terms if t), across=across)
+        return peek_url(doc, page, batch_code, find, label)
+    return link
 
 
 def review_context(conn: psycopg.Connection, run: RunInfo, user: User, ask: Request) -> dict[str, object]:
@@ -184,7 +201,7 @@ def review_context(conn: psycopg.Connection, run: RunInfo, user: User, ask: Requ
         "steps": step_views(rows, steps_recorded, len(facts), len(views), int(requests[0]) if requests else 0, used),
         "started_at": (source.started_at if source else run.started_at).astimezone(HAWAII),
         "cost": queries.run_cost_line(conn, run.run_id),
-        "role_names": ROLE_NAMES,
+        "role_names": ROLE_NAMES, "peek": peek_link(run.batch_code),
         "doc_roles": {d.doc_code: d.role for d in queries.batch_documents(conn, run.batch_code)},
         "documents": [d for d in queries.batch_documents(conn, run.batch_code)
                       if d.role != "lab_report" or READ_COPY.get(run.batch_code, d.doc_code) == d.doc_code],
@@ -199,7 +216,7 @@ def submit_answer(conn: psycopg.Connection, run: RunInfo, user: User, n: int, ke
         return "There is no such item.", 1
     view = views[n - 1]
     choice = ANSWER_KEYS.get(key, key)
-    corrected = fix_text(view.rows, submitted_rows) if choice == "correct" else None
+    corrected = fix_text(view.fix_rows, submitted_rows) if choice == "correct" else None
     problem = answer_problem(run.status, run.practice_of_run_id is not None, user.role, choice, corrected,
                              note, view.state)
     if problem:

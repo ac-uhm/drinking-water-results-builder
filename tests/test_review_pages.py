@@ -2,6 +2,7 @@
 run inside a transaction the app shares, and everything is rolled back. No real model is called."""
 
 import os
+import re
 from collections.abc import Iterator
 
 import psycopg
@@ -10,6 +11,9 @@ from fastapi.testclient import TestClient
 
 from app.main import app, connection
 from app.passwords import hash_password
+from app.review_page import _items
+from app.review_view import ItemView
+from db import queries
 from tests.test_review_items import prepared
 
 REVIEWER, MAINTAINER, PASSWORD = "tsr", "tsm", "a test password 1"
@@ -196,10 +200,9 @@ def test_the_items_are_listed_in_groups_and_a_flag_is_said_in_plain_words(db: ps
     prepared(db)
     page = signed_in(REVIEWER).get("/review/C22A016?tab=items&item=2").text
     assert page.index("Facts to confirm") < page.index("Missing information") < page.index("Spot checks")
-    assert "Item 2 of 9" in page and "Record the method used for both Total Organic Carbon results?" in page
-    assert "Not printed on the page" in page and "The model wrote “Total Organic Carbon”" in page
-    assert "it prints “TOC”" in page and "not on DOC-0041:p2" not in page
-    assert page.count('class="mk mk-flag"') == 1  # the flag marker on item 2 in the list
+    assert "Item 2 of 9" in page and "Record HACH 10267 as the method for both Total Organic Carbon results?" in page
+    # D-162: the TOC/Total Organic Carbon flag is settled at read time by the pair the reports print.
+    assert "Not printed on the page" not in page and page.count('class="mk mk-flag"') == 0
 
 
 def test_the_first_visit_replays_the_run_and_later_visits_open_on_the_items(db: psycopg.Connection) -> None:
@@ -243,23 +246,162 @@ def test_two_practice_testers_each_get_their_own_copy(db: psycopg.Connection) ->
 def test_the_maintainer_sees_what_matching_would_do_and_a_flagged_fact_points_to_its_item(
         db: psycopg.Connection) -> None:
     """With no answer choices, "If it matches" still shows; a flag on the Facts tab says where to decide it."""
-    prepared(db)
+    benzene = {"kind": "method_used", "analyte": "Benzene", "method": "HACH 10267",
+               "reason": "Benzene was run by HACH 10267.", "evidence_id": "DOC-0041:p2"}  # p. 2 never prints it
+    prepared(db, extra=[benzene])
     maintainer = signed_in(MAINTAINER)
     item = maintainer.get("/review/C22A016?tab=items&item=1").text
     assert 'class="choice' not in item and "If it matches: " in item
     facts = maintainer.get("/review/C22A016?tab=facts").text
+    assert facts.count("Not printed on the page") == 1 and "“Benzene”" in facts  # TOC's flag is settled (D-162)
     assert "Decide it on item 2 of Review items." in facts and 'href="/review/C22A016?tab=items&amp;item=2"' in facts
 
 
 def test_each_box_on_the_page_carries_the_number_of_the_table_row_it_shows(db: psycopg.Connection) -> None:
     """APC's note on R-03: the page and the table use the same numbers, and a row moves the page only on click."""
-    from app.review_view import Box, box_rows
-
-    rows = [("Method as printed", "TOC by 415.3"), ("Method used", "HACH 10267"), ("Applies to", "IT01 and IT02")]
-    assert box_rows(rows, [Box(0, 0, 1, 1, "HACH"), Box(0, 2, 1, 1, "HACH"), Box(0, 4, 1, 1, "xyz")], False) == [
-        2, 2, None]
-    assert box_rows(rows[:1], [Box(0, 0, 1, 1, "HT02")], True) == [1]  # a spot check's box is its printed value
     prepared(db)
     page = signed_in(REVIEWER).get("/review/C22A016?tab=items&item=2").text
-    assert 'class="q-row" data-row="2" role="button"' in page and 'data-row="2" style=' in page
-    assert "mouseenter" not in page
+    assert 'class="q-row" data-row="2" tabindex="0" role="button"' in page and 'data-rows="2" style=' in page
+    # APC's note: the whole row is the target, and its hover label says it can be selected, as on the document page.
+    assert 'data-tip="Select to find it on the page" data-tip-at="start" aria-label="Method used: find it on the page"' in page
+    assert "mouseenter" not in page and '.ann.box[data-rows~="${row.dataset.row}"]' in page
+
+
+def items_of(db: psycopg.Connection) -> list[ItemView]:
+    run = queries.review_run(db, "C22A016")
+    assert run is not None
+    return _items(db, run)[0]
+
+
+def test_item_1s_split_sample_id_keeps_its_number_on_both_lines(db: psycopg.Connection) -> None:
+    """APC's note on item 1: on DOC-0077 p. 3, IT05 is split over two lines; both pieces carry 2, and row 2 finds
+    all three of its boxes."""
+    prepared(db)
+    trip = items_of(db)[0]
+    assert trip.evidence[0].box_rows.count([1, 2]) == 1 and trip.evidence[0].box_rows.count([2, 3]) == 1
+    assert trip.evidence[0].boxes_for(2) == 3
+    page = signed_in(REVIEWER).get("/review/C22A016?tab=items&item=1").text
+    assert 'data-rows="1 2"' in page and 'data-rows="2 3"' in page and 'aria-label="220113-I1-IT05: find it on the page"' in page
+
+
+def test_item_2_boxes_the_paragraph_and_both_results_rows_and_says_what_the_answer_decides(
+        db: psycopg.Connection) -> None:
+    """APC's note on item 2, as on the canvas: DOC-0041 p. 2's comparison paragraph (row 2, the method used), and
+    the TOC by 415.3 row on p. 38 (IT01) and p. 39 (IT02), each numbered 1 and 3."""
+    prepared(db)
+    method = items_of(db)[1]
+    assert [(e.doc_code, e.page_number) for e in method.evidence] == [("DOC-0041", 2), ("DOC-0041", 38),
+                                                                      ("DOC-0041", 39)]
+    assert [e.box_rows for e in method.evidence] == [[[2]], [[1, 3]], [[1, 3]]]
+    paragraph = method.evidence[0].boxes[0]
+    assert paragraph.y < 12 and paragraph.h > 6  # from the heading (y 87 of 792) through the paragraph
+    assert method.rows[1][0] == "Method used"  # a fix is read by this label (app/rules.py)
+    assert "your answer decides Method" in method.detail and "Method as printed stays TOC by 415.3" in method.detail
+    client = signed_in(REVIEWER)
+    page = client.get("/review/C22A016?tab=items&item=2").text
+    # Rows 1 and 3 have their boxes on p. 38: the whole row opens that tab and finds them, and says so on hover.
+    assert ('role="link" data-go="/review/C22A016?tab=items&amp;item=2&amp;page=1#find-1" '
+            'data-tip="Select to find it on Lab report, p. 38"') in page
+    assert 'id="row-' not in page  # nothing for the address to focus, so no hover label stays open after the jump
+    assert 'class="nb nb-out">1<' in page and "<a class=\"nb" not in page
+    assert 'class="sr">Lab report, p. 2, DOC-0041</h2>' in page  # the tabs name the pages; no repeated title
+    p38 = client.get("/review/C22A016?tab=items&item=2&page=1").text
+    assert 'data-rows="1 3"' in p38 and 'data-tip="Open DOC-0041 at page 38"' in p38 and "Open the PDF</a>" not in p38
+
+
+def test_item_3_boxes_whole_rows_and_brings_back_the_validators_sentence(db: psycopg.Connection) -> None:
+    """APC's note on item 3: DOC-0077 p. 2's rows boxed from the sample ID to J and L; p. 1's sentence on why the
+    results were flagged J, boxed, as row 3. What L means is not said (ETC is asked)."""
+    prepared(db)
+    qualifier = items_of(db)[2]
+    assert qualifier.rows[2] == ("Why the results were flagged J", ("A method blank was not prepped and analyzed with "
+                                 "the batch for TOC samples, results were flagged J."))
+    assert [(e.doc_code, e.page_number, e.box_rows) for e in qualifier.evidence] == [
+        ("DOC-0077", 2, [[1], [2]]), ("DOC-0077", 1, [[3]])]
+    assert all(box.w > 60 for box in qualifier.evidence[0].boxes)  # the whole row, J and L included
+    page = signed_in(REVIEWER).get("/review/C22A016?tab=items&item=3").text
+    assert "reason L" in page and "L means" not in page
+
+
+def test_item_4_says_which_pages_were_checked_for_jt01(db: psycopg.Connection) -> None:
+    """D-108: DOC-0041 p. 3, DOC-0077 p. 3 and DOC-0005, each linked; DOC-0077 p. 3 is shown with JT01 boxed."""
+    prepared(db)
+    page = signed_in(REVIEWER).get("/review/C22A016?tab=items&item=4").text
+    assert re.search(r'Checked: <a href="/batches/C22A016/documents/DOC-0041\?page=3" data-peek="[^"]+">DOC-0041 p. 3</a>',
+                     page)
+    assert re.search(r'href="/batches/C22A016/documents/DOC-0077\?page=3" data-peek="[^"]+">DOC-0077 p. 3</a>', page)
+    assert re.search(r'<a href="https://[^"]+" target="_blank" rel="noopener">DOC-0005</a>', page)
+    assert [(e.doc_code, e.page_number, e.box_rows) for e in items_of(db)[3].evidence] == [
+        ("DOC-0041", 3, [[1]]), ("DOC-0077", 3, [[1]])]
+
+
+def test_spot_checks_show_the_page_as_printed_and_the_codes_reading_in_one_form(db: psycopg.Connection) -> None:
+    """APC's notes on items 5 and 9: the unit as printed and the Q column; the code's reading always says detected
+    or not, the value and unit, and the qualifier."""
+    prepared(db)
+    for check in items_of(db)[4:]:
+        printed, read = check.rows[0][1], check.rows[1][1]
+        assert re.fullmatch(r"\S+ (ug/L|mg/L), (Q: \S+|no qualifier)", printed), printed
+        assert re.fullmatch(r"(Detected|Not detected) at \S+ (µg/L|mg/L) \((\S+|no qualifier)\)", read), read
+        assert all(rows == [1] for rows in check.evidence[0].box_rows)  # the value's row and its unit's heading
+        assert len(check.evidence[0].boxes) == 2
+
+
+def test_fixing_a_spot_check_edits_the_codes_reading_and_keeps_a_non_detect_a_non_detect(
+        db: psycopg.Connection) -> None:
+    """The Fix form offers only the code's reading, prefilled in the form app/rules.py reads back; the evidence
+    sentence on item 3 is not a field. A non-detect fixed to another limit stays a non-detect (R9)."""
+    from app.rules import FixedReading, parse_fix, read_fixed_value
+
+    outcome = prepared(db)
+    client = signed_in(REVIEWER)
+    form = client.get("/review/C22A016?tab=items&item=5&answer=fix").text
+    prefill = re.search(r'name="row_0" value="([^"]+)"', form)
+    assert prefill is not None and 'name="row_1"' not in form and prefill.group(1).startswith("Not detected at ")
+    edited = re.sub(r"\d+\.\d+", "9.99", prefill.group(1))
+    assert "error" not in answer(client, 5, "fix", "The page prints 9.99.", row_0=edited)
+    saved = db.execute("SELECT corrected_value FROM decisions d JOIN review_items i ON i.id = d.review_item_id "
+                       "WHERE i.run_id = %s AND d.choice = 'correct'", (outcome.run_id,)).fetchone()
+    assert saved is not None
+    assert read_fixed_value(parse_fix(saved[0])["Read by the code"]) == FixedReading(None, "9.99", "U")
+    qualifier_form = client.get("/review/C22A016?tab=items&item=3&answer=fix").text
+    assert 'name="row_1"' in qualifier_form and 'name="row_2"' not in qualifier_form
+
+
+def test_previous_and_next_buttons_and_the_folding_question_panel(db: psycopg.Connection) -> None:
+    """APC's notes: quiet Previous and Next buttons before Background (J and K still work); the question panel
+    folds like the list, and stays open while an answer is being given."""
+    prepared(db)
+    client = signed_in(REVIEWER)
+    first = client.get("/review/C22A016?tab=items&item=1").text
+    assert '<span class="btn-quiet off" aria-disabled="true">' in first
+    assert 'href="/review/C22A016?tab=items&amp;item=2" rel="next" aria-keyshortcuts="j">Next item' in first
+    assert first.index('class="q-nav"') < first.index('class="bg"')
+    assert 'id="qfold" aria-controls="q-body"' in first and '"question-panel-folded"' in first
+    assert 'grid.classList.toggle("q-folded", true &&' in first and 'e.key === "j"' in first
+    last = client.get("/review/C22A016?tab=items&item=9").text
+    assert 'rel="prev" aria-keyshortcuts="k">' in last and 'Next item' in last and 'rel="next"' not in last
+    answering = client.get("/review/C22A016?tab=items&item=1&answer=match").text
+    assert 'grid.classList.toggle("q-folded", false &&' in answering
+    assert 'data-tip="The samples one lab reported together" data-tip-at="start">Lab batch <span' in first
+
+
+def test_reviews_references_open_in_the_peek_pop_up(db: psycopg.Connection) -> None:
+    """D-156: the pages Review cites open in the peek pop-up, never leaving the item; the link stays the page itself
+    for a new tab. The rulebook and the PDF icon stay ordinary links."""
+    prepared(db)
+    client = signed_in(REVIEWER)
+    item = client.get("/review/C22A016?tab=items&item=4").text
+    assert item.count('<dialog class="peek" id="peek"') == 1 and '/static/peek.js' in item
+    assert 'href="/batches/C22A016/documents/DOC-0041" data-peek="/peek/DOC-0041/1?batch=C22A016' in item  # header
+    checked = re.search(r'href="/batches/C22A016/documents/DOC-0077\?page=3" data-peek="([^"]+)"', item)
+    assert checked is not None and "term=220113-I1-JT01" in checked.group(1)
+    assert 'data-peek="/rulebook' not in item and re.search(r'class="pdfgo"[^>]*data-peek', item) is None
+    rows = client.get("/review/C22A016?tab=rows").text
+    first = re.search(r'data-peek="(/peek/DOC-0041/\d+\?[^"]+sample=[^"]+)"', rows)
+    assert first is not None
+    peek = client.get(first.group(1).replace("&amp;", "&"))
+    assert peek.status_code == 200 and peek.text.count('class="ann box show"') == 1  # the row, boxed
+    assert "can't place this value" not in peek.text
+    facts = client.get("/review/C22A016?tab=facts").text
+    assert "data-peek=\"/peek/DOC-0077/2?batch=C22A016&amp;term=220113-I1-IT01&amp;across=1" in facts

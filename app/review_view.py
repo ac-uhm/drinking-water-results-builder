@@ -7,12 +7,14 @@ text beside each item comes from docs/rulebook.md (app/rulebook.py), so it is ne
 
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from typing import Any
 
 from app.document_view import row_views, rows_on_page
+from app.peek import Find, peek_url
 from app.readers.philis import ResultRow
 from app.rulebook import Rulebook
-from app.rules import ItemState, needs_context, read_as
+from app.rules import UNIT_SYMBOLS, ItemState, needs_context
 from db.queries import ContextNote, RunFact, RunItem, RunRow, StoredPage
 
 # Answer labels and definitions from D-051 and the canvas; the stored values stay confirm, correct and cant_tell.
@@ -35,7 +37,20 @@ ITEM_RULES = {"sample_type": ("R4", "sample type"), "unstated_value": ("R4", "sa
 RULES_APPLIED_BY_CODE = ("R9",)  # applied when the rows were read, with no review item: non-detects (read_as)
 BOX_PADDING = 1.5  # points around the words boxed on a page, as on the document page
 
+# Two names for one analyte that the reports themselves print together, so a fact written with either name counts
+# as printed on a page that prints the other (D-154, D-162). Read at render time: the stored flag stays on the
+# fact, and no run is redone. Sources: DOC-0041 p. 38 prints "Total Organic Carbon" on the row whose method is
+# "TOC by 415.3"; DOC-0077 p. 1 prints "Total Organic Carbon (TOC)". The full alias list replaces this (D-160).
+SAME_NAMES = {"Total Organic Carbon": "TOC"}
+# The pages checked for a sample whose type no page states (D-108): the lab report lists 220113-I1-JT01 on p. 3,
+# the validation report's p. 3 lists it without naming it a trip blank, and DOC-0005 doesn't list it at all.
+CHECKED_FOR_TYPE: dict[str, tuple[tuple[str, int | None], ...]] = {
+    "220113-I1-JT01": (("DOC-0041", 3), ("DOC-0077", 3), ("DOC-0005", None))}
+
+REASON_LABEL = "Why the results were flagged"  # the row quoting the validator's reason for its qualifier
+
 PageLoader = Callable[[str, int], StoredPage | None]
+PageFinder = Callable[[str, str], int | None]  # the first page of a document that prints a phrase
 
 
 @dataclass(frozen=True)
@@ -44,7 +59,8 @@ class Box:
     y: float
     w: float
     h: float
-    term: str = ""  # what was found on that line, such as a sample ID
+    terms: tuple[str, ...] = ()  # what was found on that line, such as sample IDs
+    rows: tuple[int, ...] = ()  # the table rows it shows, when the box was made for them
 
 
 @dataclass
@@ -55,12 +71,31 @@ class EvidencePage:
     img_url: str | None
     pdf_url: str
     boxes: list[Box] = field(default_factory=list)
-    box_rows: list[int | None] = field(default_factory=list)  # for each box, the table row it shows (from 1)
+    box_rows: list[list[int]] = field(default_factory=list)  # for each box, the table rows it shows (from 1)
 
     @property
     def title(self) -> str:
         """The page by its readable name, such as "Validation report, p. 3"; the DOC ID is shown apart, small."""
         return self.label.replace(f", {self.doc_code}", "")
+
+    @property
+    def rows_shown(self) -> set[int]:
+        return {n for numbers in self.box_rows for n in numbers}
+
+    def boxes_for(self, n: int) -> int:
+        """How many boxes on this page show table row n."""
+        return sum(n in numbers for numbers in self.box_rows)
+
+    @property
+    def badges_right(self) -> list[bool]:
+        """For each box, whether its numbers sit at its right: a box just under another box with numbers at its left
+        (two lines of one cell, 9 points apart) puts them on the other side, so the badges never overlap, and a
+        one-word box (a column heading such as "(ug/L)") keeps them clear of the words before it."""
+        right: list[bool] = []
+        for i, box in enumerate(self.boxes):
+            right.append(box.w < 6 or any(abs(other.y - box.y) < 2.5 and not right[j] and other.x < box.x + box.w
+                                          and box.x < other.x + other.w for j, other in enumerate(self.boxes[:i])))
+        return right
 
 
 @dataclass(frozen=True)
@@ -100,10 +135,23 @@ class ItemView:
     notes: list[ContextNote]
     evidence: list[EvidencePage] = field(default_factory=list)
     fact_ids: tuple[int, ...] = ()  # the facts the item asks about
+    checked: list[tuple[str, str, str]] = field(default_factory=list)  # the pages checked: name, link, peek address
 
     @property
     def group(self) -> str:
         return GROUP_OF.get(self.kind, "facts")
+
+    @property
+    def fix_rows(self) -> list[tuple[str, str]]:
+        """The rows Fix the value lets the reviewer change: a spot check's fix is the code's reading (app/rules.py
+        reads it by that label); a row quoting the evidence, such as the validator's sentence, is not a value."""
+        if self.kind == "transcription_check":
+            return [row for row in self.rows if row[0] == "Read by the code"]
+        return [row for row in self.rows if not row[0].startswith(REASON_LABEL)]
+
+    def page_of(self, n: int) -> int | None:
+        """The first of the item's pages whose boxes show table row n, so the row can lead there."""
+        return next((i for i, page in enumerate(self.evidence) if n in page.rows_shown), None)
 
     @property
     def status(self) -> str:
@@ -163,19 +211,38 @@ def _sample_items(facts: list[RunFact], role: str) -> tuple[str, str, list[tuple
     return question, detail, list(zip(samples, types, strict=True)), if_match
 
 
-def _method_item(facts: list[RunFact], rows: list[RunRow]) -> tuple[str, str, list[tuple[str, str]], str]:
+def _method_item(facts: list[RunFact], rows: list[RunRow], role: str) -> tuple[str, str, list[tuple[str, str]], str]:
     fact = facts[0]
     method = fact.method or "the method the page states"
     analyte = fact.analyte or "these"
     covered = [r for r in rows if fact.analyte and r.analyte.lower() == fact.analyte.lower()]
     printed = listed(sorted({r.method for r in covered})) if covered else "the printed method"
     both = "both " if len(covered) == 2 else ""
-    # The question stays short; the method's full printed name is in the table (R-03).
-    return (f"Record the method used for {both}{analyte} results?",
-            f"The results pages print {printed}. {fact.reason}",
+    # The question names what the answer decides; the dataset keeps both columns (APC's note on item 2, D-154).
+    # The row labels stay as they are: a fix is saved and read by its label (app/rules.py, parse_fix).
+    return (f"Record {method} as the method for {both}{analyte} results?",
+            (f"The results pages print {printed}. The {role}'s p. {fact.page_number}: {fact.reason} The dataset "
+             f"keeps both columns: Method as printed stays {printed}, and your answer decides Method."),
             [("Method as printed", printed), ("Method used", method),
              ("Applies to", listed([r.sample_code for r in covered]) if covered else "Not found in the rows")],
-            f"The {analyte} rows keep {printed} as printed and record {method} as the method used.")
+            f"The {analyte} rows keep {printed} in Method as printed and get {method} in Method.")
+
+
+def printed_form(value: str, unit: str, qualifier: str) -> str:
+    """A spot check's value exactly as its page prints it: the value, the unit as printed in the column heading, and
+    the Q column, such as "2.00 ug/L, Q: U" or "1.88 mg/L, no qualifier" (APC's note on items 5 and 9)."""
+    q = qualifier.strip()
+    return f"{value} {unit}, " + (f"Q: {q}" if q else "no qualifier")
+
+
+def code_form(value: str, unit: str, qualifier: str) -> str:
+    """The same value as the code read it, in one form for every result: detected or not (R9: a U result is a
+    non-detect, reported at the printed value), the value in the dataset's unit, and the qualifier in brackets, such
+    as "Not detected at 2.00 µg/L (U)" or "Detected at 1.88 mg/L (no qualifier)". A reviewer's fix starts from this
+    text, and app/rules.py (read_fixed_value) reads it back the same way."""
+    q = qualifier.strip()
+    detected = "Not detected" if q.upper().startswith("U") else "Detected"
+    return f"{detected} at {value} {UNIT_SYMBOLS.get(unit, unit)} ({q or 'no qualifier'})"
 
 
 def _qualifier_item(facts: list[RunFact], rows: list[RunRow]) -> tuple[str, str, list[tuple[str, str]], str]:
@@ -213,7 +280,7 @@ def item_text(item: RunItem, facts: list[RunFact], rows: list[RunRow], spot: Run
     if item.kind == "fact" and kinds == {"sample_type"}:
         return ItemText("Sample type", *_sample_items(facts, role))
     if item.kind == "fact" and kinds == {"method_used"}:
-        return ItemText("Method used", *_method_item(facts, rows))
+        return ItemText("Method used", *_method_item(facts, rows, role))
     if item.kind == "fact" and kinds == {"qualifier"}:
         return ItemText("Validator qualifier", *_qualifier_item(facts, rows))
     if item.kind == "unstated_value" and item.sample_code:
@@ -223,11 +290,11 @@ def item_text(item: RunItem, facts: list[RunFact], rows: list[RunRow], spot: Run
                         [("Sample", item.sample_code), ("Sample type", "Not stated")],
                         "Its sample type stays blank, and it stays in the data.")
     if item.kind == "transcription_check" and spot:
-        printed = f"{spot.value_printed or ''} {spot.lab_qualifier or ''}".strip()
+        value, qualifier = spot.value_printed or "", spot.lab_qualifier or ""
         return ItemText(f"Spot check {check_number}", f"Did the code read {spot.analyte} in {spot.sample_code} correctly?",
                         "One value read by the code, chosen at random, shown beside its page.",
-                        [("Printed on the page", printed),
-                         ("Read by the code", read_as(spot.value_printed or "", spot.unit, spot.lab_qualifier or ""))],
+                        [("Printed on the page", printed_form(value, spot.unit, qualifier)),
+                         ("Read by the code", code_form(value, spot.unit, qualifier))],
                         "The code's reading of this page is accepted. A mismatch sends the batch back to be read again.")
     return ItemText("Review item", item.description, "", [], "The item is accepted as shown.")
 
@@ -253,38 +320,125 @@ def fix_text(rows: list[tuple[str, str]], submitted: list[str]) -> str:
     return "\n".join(changes)
 
 
-def boxes_for_terms(page: StoredPage, terms: list[str]) -> list[Box]:
-    """A box around each line of the page that holds one of the terms, such as a sample ID."""
+Word = list[Any]  # a stored word: x0, y0, x1, y1, text, block, line, word number (PyMuPDF)
+LineKey = tuple[int, int]
+
+
+def _lines(page: StoredPage) -> dict[LineKey, list[Word]]:
+    """The page's printed lines by (block, line), each with its words left to right."""
+    lines: dict[LineKey, list[Word]] = {}
+    for word in page.words:
+        lines.setdefault((int(word[5]), int(word[6])), []).append(word)
+    for words in lines.values():
+        words.sort(key=lambda w: float(w[0]))
+    return lines
+
+
+def _box(page: StoredPage, words: list[Word], terms: tuple[str, ...] = (), rows: tuple[int, ...] = ()) -> Box:
+    """One box around words, in percent of the page picture, padded as on the document page."""
+    width, height = float(page.width or 1), float(page.height or 1)
+    x0, y0 = min(float(w[0]) for w in words), min(float(w[1]) for w in words)
+    x1, y1 = max(float(w[2]) for w in words), max(float(w[3]) for w in words)
+    return Box(round((x0 - BOX_PADDING) / width * 100, 2), round((y0 - BOX_PADDING) / height * 100, 2),
+               round((x1 - x0 + 2 * BOX_PADDING) / width * 100, 2), round((y1 - y0 + 2 * BOX_PADDING) / height * 100, 2),
+               terms, rows)
+
+
+def _names(text: str, term: str) -> bool:
+    return bool(term) and (text == term or (len(term) > 3 and term in text))
+
+
+def _band(page: StoredPage, words: list[Word]) -> list[Word]:
+    """Every word printed on the same table row as some words: the words whose middle falls within their height. A
+    table's cells are often separate lines to the PDF, so this boxes the whole row (APC's note on item 3)."""
+    top, bottom = min(float(w[1]) for w in words), max(float(w[3]) for w in words)
+    return [w for w in page.words if top <= (float(w[1]) + float(w[3])) / 2 <= bottom]
+
+
+def _line_hits(lines: dict[LineKey, list[Word]], terms: list[str]) -> dict[LineKey, list[str]]:
+    """Each line that names a term, with the terms it names. A term split over two printed lines ("220113-I1-"
+    ending one line, "IT05," starting the next) is named by both, so each piece carries its number (APC's note on
+    item 1)."""
+    hits: dict[LineKey, list[str]] = {}
+    for key, words in lines.items():
+        hits.setdefault(key, []).extend(t for t in terms if any(_names(str(w[4]), t) for w in words))
+        following = lines.get((key[0], key[1] + 1))
+        if following:
+            tail, head = str(words[-1][4]), str(following[0][4])
+            for term in terms:
+                if len(term) > 3 and term in tail + head and not _names(tail, term) and not _names(head, term):
+                    hits.setdefault((key[0], key[1] + 1), []).append(term)
+                    hits[key].append(term)
+    return {key: list(dict.fromkeys(found)) for key, found in hits.items() if found}
+
+
+def boxes_for_terms(page: StoredPage, terms: list[str], whole_row: bool = False) -> list[Box]:
+    """A box around each line of the page that names one of the terms, such as a sample ID, or around its whole
+    table row; lines in reading order."""
     if not page.words or not page.width or not page.height or not terms:
         return []
-    lines: dict[tuple[int, int], list[list[float]]] = {}
-    for word in page.words:
-        lines.setdefault((int(word[5]), int(word[6])), []).append([float(v) for v in word[:4]])
-    hits: dict[tuple[int, int], str] = {}  # each line found, with the term found on it
-    for word in page.words:
-        text = str(word[4])
-        found = next((term for term in terms if term and (text == term or (len(term) > 3 and term in text))), None)
-        if found:
-            hits.setdefault((int(word[5]), int(word[6])), found)
-    boxes = []
-    for key, term in hits.items():
-        line = lines[key]
-        x0, y0 = min(w[0] for w in line), min(w[1] for w in line)
-        x1, y1 = max(w[2] for w in line), max(w[3] for w in line)
-        boxes.append(Box(round((x0 - BOX_PADDING) / page.width * 100, 2), round((y0 - BOX_PADDING) / page.height * 100, 2),
-                         round((x1 - x0 + 2 * BOX_PADDING) / page.width * 100, 2),
-                         round((y1 - y0 + 2 * BOX_PADDING) / page.height * 100, 2), term))
+    lines = _lines(page)
+    hits = _line_hits(lines, terms)
+    boxes: list[Box] = []
+    for key in sorted(hits, key=lambda k: (min(float(w[1]) for w in lines[k]), min(float(w[0]) for w in lines[k]))):
+        box = _box(page, _band(page, lines[key]) if whole_row else lines[key], tuple(hits[key]))
+        if box not in boxes:
+            boxes.append(box)
     return boxes
 
 
-def box_rows(rows: list[tuple[str, str]], boxes: list[Box], spot_check: bool) -> list[int | None]:
-    """For each box on the page, the number of the table row it shows, so the page and the table carry the same
-    numbers (R-03): the first row that names the box's term. A spot check's box is its printed value, row 1. A box
-    that shows no row has no number."""
+def passage_boxes(page: StoredPage, groups: list[list[str]], rows: tuple[int, ...]) -> list[Box]:
+    """One box around the text blocks that print a word of every group, such as the paragraph that names both the
+    printed method (415.3) and the method used (10267); neighbouring blocks share the box, as on the canvas."""
+    if not page.words or not page.width or not page.height or not groups or not all(groups):
+        return []
+    blocks: dict[int, list[Word]] = {}
+    for word in page.words:
+        blocks.setdefault(int(word[5]), []).append(word)
+    chosen = [b for b in sorted(blocks)
+              if all(any(token in str(w[4]) for w in blocks[b] for token in group) for group in groups)]
+    runs: list[list[int]] = []
+    for b in chosen:
+        if runs and b == runs[-1][-1] + 1:
+            runs[-1].append(b)
+        else:
+            runs.append([b])
+    return [_box(page, [w for b in run for w in blocks[b]], rows=rows) for run in runs]
+
+
+def sentence_box(page: StoredPage, phrase: str, names: list[str]) -> tuple[Box, str] | None:
+    """The printed sentence holding a phrase, such as "flagged J", on a line that names the analyte: boxed from the
+    line it starts on to the line holding the phrase, with its text. None when the page prints no such line."""
+    if not page.words or not page.width or not page.height:
+        return None
+    lines = _lines(page)
+
+    def text(key: LineKey) -> str:
+        return " ".join(str(w[4]) for w in lines[key])
+
+    for key in lines:
+        if phrase not in text(key):
+            continue
+        block, line = key
+        start = line
+        while (block, start - 1) in lines and len(text((block, start - 1)).strip()) > 1 \
+                and not text((block, start - 1)).rstrip().endswith((".", ":")):
+            start -= 1
+        keys = [(block, n) for n in range(start, line + 1) if (block, n) in lines]
+        sentence = " ".join(text(k) for k in keys).strip()
+        if any(name and name in sentence for name in names):
+            return _box(page, [w for k in keys for w in lines[k]]), sentence
+    return None
+
+
+def box_rows(rows: list[tuple[str, str]], boxes: list[Box], spot_check: bool) -> list[list[int]]:
+    """For each box on the page, the numbers of the table rows it shows, so the page and the table carry the same
+    numbers (R-03): the rows it was made for, or else every row that names one of its terms. A spot check's boxes
+    show its printed value, row 1. A box that shows no row has no number."""
     if spot_check:
-        return [1 for _ in boxes]
-    return [next((n for n, (label, value) in enumerate(rows, start=1) if box.term and (box.term in label
-                                                                                        or box.term in value)), None)
+        return [list(box.rows) or [1] for box in boxes]
+    return [list(box.rows) or [n for n, (label, value) in enumerate(rows, start=1)
+                                if any(term and (term in label or term in value) for term in box.terms)]
             for box in boxes]
 
 
@@ -303,12 +457,22 @@ def initials_on_page(names: list[str], page: StoredPage | None) -> str:
     return ""
 
 
-def plain_flag(fact: RunFact, role: str, page: StoredPage | None) -> Flag:
-    """A check's note on a fact (app/agent.py) said in plain words, with what to do (R-04)."""
+def printed_as_same_name(written: list[str], page: StoredPage | None) -> bool:
+    """True when the page prints every written name under the other name of a pair the reports print together
+    (SAME_NAMES), such as TOC for Total Organic Carbon."""
+    printed = {re.sub(r"\W", "", str(w[4])) for w in page.words} if page else set()
+    return bool(written) and all(name in SAME_NAMES and SAME_NAMES[name] in printed for name in written)
+
+
+def plain_flag(fact: RunFact, role: str, page: StoredPage | None) -> Flag | None:
+    """A check's note on a fact (app/agent.py) said in plain words, with what to do (R-04); None when the note is
+    settled by a same-name pair the reports print (D-162)."""
     note = fact.check_note or ""
     if found := NOT_ON_PAGE.fullmatch(note):
         written = [str(getattr(fact, FACT_FIELDS[name])) for name in found.group(1).split(", ")
                    if name in FACT_FIELDS and getattr(fact, FACT_FIELDS[name])]
+        if printed_as_same_name(written, page):
+            return None
         what = listed([f"“{w}”" for w in written]) if written else "a value"
         short_form = initials_on_page(written, page)
         says = f": it prints “{short_form}”." if short_form else "."
@@ -333,53 +497,105 @@ def plain_flags(facts: list[RunFact], roles: dict[str, str], load_page: PageLoad
         if fact.check_note:
             role = ROLE_NAMES.get(roles.get(fact.doc_code, ""), "report")
             flag = plain_flag(fact, role, load_page(fact.doc_code, fact.page_number))
-            if flag not in flags:
+            if flag is not None and flag not in flags:
                 flags.append(flag)
     return flags
 
 
-def box_for_row(batch_code: str, page: StoredPage, sample: str, analyte: str) -> list[Box]:
-    """The box around one result row, found the same way the document page finds it."""
+def box_for_row(batch_code: str, page: StoredPage, sample: str, analyte: str, unit: str = "") -> list[Box]:
+    """The box around one result row, found the same way the document page finds it, with the sample and the printed
+    method as its terms. Given a unit, also the column heading that prints it, such as "(ug/L)"."""
     rows: list[ResultRow] = rows_on_page(batch_code, page)
     if not rows or not page.width or not page.height:
         return []
     for row, view in zip(rows, row_views(rows, page.width, page.height), strict=True):
         if row.sample_code == sample and row.analyte_printed == analyte:
-            return [Box(view.x, view.y, view.w, view.h, sample)]
+            boxes = [Box(view.x, view.y, view.w, view.h, (sample, row.method_printed))]
+            heading = [w for w in page.words if unit and f"({unit})" in str(w[4]) and float(w[3]) <= row.box[1]]
+            if heading:
+                boxes.append(_box(page, [max(heading, key=lambda w: float(w[3]))]))
+            return boxes
     return []
 
 
 def search_terms(item: RunItem, facts: list[RunFact]) -> list[str]:
-    """What to box on a fact's page: its sample IDs, or else the first word of its method."""
-    terms = [f.sample_code for f in facts if f.sample_code]
-    if item.sample_code:
-        terms.append(item.sample_code)
-    if not terms:
-        terms = [f.method.split()[0] for f in facts if f.method]
-    return terms
+    """What to box on a fact's page: the sample IDs it names."""
+    return [f.sample_code for f in facts if f.sample_code] + ([item.sample_code] if item.sample_code else [])
+
+
+def method_tokens(method: str) -> list[str]:
+    """The parts of a method's name with a digit, such as 415.3 in "TOC by 415.3" or 10267 in "HACH 10267"."""
+    return [part.strip("(),.") for part in method.split() if any(c.isdigit() for c in part)]
+
+
+def covered_rows(facts: list[RunFact], rows: list[RunRow]) -> list[RunRow]:
+    """The result rows of a method fact's analyte, one per sample, in page order."""
+    analyte = (facts[0].analyte or "").lower() if facts else ""
+    return [r for r in rows if analyte and r.analyte.lower() == analyte]
 
 
 def evidence_pages(item: RunItem, facts: list[RunFact], spot: RunRow | None, rows: list[RunRow]) -> list[tuple[str, int]]:
-    """The pages an item is shown beside, in order: its facts' pages; for the method used, also the first page that
-    prints that method (the canvas shows p. 2 and p. 38)."""
+    """The pages an item is shown beside, in order: its facts' pages; for the method used, also every results page
+    that prints the method (p. 38 for IT01, p. 39 for IT02); for a sample with no stated type, the pages checked."""
     pages: list[tuple[str, int]] = []
     if spot:
         pages.append((spot.doc_code, spot.page_number))
     for fact in facts:
         if (fact.doc_code, fact.page_number) not in pages:
             pages.append((fact.doc_code, fact.page_number))
-    if facts and facts[0].kind == "method_used" and facts[0].analyte:
-        printed = next((r for r in rows if r.analyte.lower() == (facts[0].analyte or "").lower()), None)
-        if printed and (printed.doc_code, printed.page_number) not in pages:
-            pages.append((printed.doc_code, printed.page_number))
+    if facts and facts[0].kind == "method_used":
+        for printed in covered_rows(facts, rows):
+            if (printed.doc_code, printed.page_number) not in pages:
+                pages.append((printed.doc_code, printed.page_number))
     if not pages:
         pages.append((item.doc_code, item.page_number))
+    for doc, number in CHECKED_FOR_TYPE.get(item.sample_code or "", ()) if item.kind == "unstated_value" else ():
+        if number is not None and (doc, number) not in pages:
+            pages.append((doc, number))
     return pages
+
+
+def _page_boxes(batch_code: str, doc: str, page: StoredPage, item: RunItem, facts: list[RunFact], spot: RunRow | None,
+                rows: list[RunRow], text: ItemText) -> list[Box]:
+    """The boxes on one evidence page: the spot check's row, the method's rows and paragraph, or the lines that
+    name the item's samples (whole table rows for a validator's qualifier)."""
+    number = page.page_number
+    here = [f for f in facts if f.page_number == number]
+    if spot and (spot.doc_code, spot.page_number) == (doc, number):
+        return box_for_row(batch_code, page, spot.sample_code, spot.analyte, spot.unit)
+    if facts and facts[0].kind == "method_used":
+        method_row = next((n for n, (label, _) in enumerate(text.rows, start=1) if label == "Method used"), 0)
+        boxes = [b for r in covered_rows(facts, rows) if r.page_number == number
+                 for b in box_for_row(batch_code, page, r.sample_code, r.analyte)]
+        if here and method_row:
+            printed = [t for r in covered_rows(facts, rows) for t in method_tokens(r.method)]
+            boxes += passage_boxes(page, [sorted(set(printed)), method_tokens(facts[0].method or "")], (method_row,))
+        return boxes  # never the old guess (every line naming HACH): only boxes the app can place
+    if facts and not here:
+        return []  # a page shown for another reason, such as the validator's sentence on p. 1: only that is boxed
+    qualifier = bool(facts) and facts[0].kind == "qualifier"
+    return boxes_for_terms(page, search_terms(item, here), whole_row=qualifier)
+
+
+def _qualifier_reason(facts: list[RunFact], find_page: PageFinder | None,
+                      load_page: PageLoader) -> tuple[str, StoredPage, Box, str] | None:
+    """Where the validator's report says why it applied the qualifier, such as DOC-0077 p. 1's "A method blank was
+    not prepped ... results were flagged J." (APC's note on item 3): its page, its box and its sentence."""
+    if not facts or facts[0].kind != "qualifier" or not facts[0].qualifier or find_page is None:
+        return None
+    fact = facts[0]
+    phrase = f"flagged {fact.qualifier}"
+    number = find_page(fact.doc_code, phrase)
+    page = load_page(fact.doc_code, number) if number else None
+    names = [n for n in (fact.analyte, SAME_NAMES.get(fact.analyte or "")) if n]
+    found = sentence_box(page, phrase, names) if page else None
+    return (fact.doc_code, page, found[0], found[1]) if page and found else None
 
 
 def build_items(batch_code: str, items: list[RunItem], facts: list[RunFact], rows: list[RunRow],
                 spot_results: dict[int, int], notes: dict[int, list[ContextNote]], book: Rulebook,
-                roles: dict[str, str], urls: dict[str, str], load_page: PageLoader) -> list[ItemView]:
+                roles: dict[str, str], urls: dict[str, str], load_page: PageLoader,
+                find_page: PageFinder | None = None) -> list[ItemView]:
     """Every item of a run, numbered from 1, ready for the template."""
     by_fact = {f.fact_id: f for f in facts}
     by_result = {r.result_id: r for r in rows}
@@ -391,6 +607,9 @@ def build_items(batch_code: str, items: list[RunItem], facts: list[RunFact], row
         checks += item.kind == "transcription_check"
         role = ROLE_NAMES.get(roles.get(item_facts[0].doc_code if item_facts else item.doc_code, ""), "report")
         text = item_text(item, item_facts, rows, spot, role, checks)
+        reason = _qualifier_reason(item_facts, find_page, load_page)
+        if reason:
+            text.rows.append((f"{REASON_LABEL} {item_facts[0].qualifier}", reason[3]))
         rule_id, rule_title, rule_text = rule_for(item.kind, item_facts, book)
         latest = item.state.latest
         view = ItemView(
@@ -401,20 +620,30 @@ def build_items(batch_code: str, items: list[RunItem], facts: list[RunFact], row
             latest_note=item.latest_note, latest_fix=item.latest_corrected_value, latest_by=item.decided_by,
             blocks=needs_context(item.state) or bool(latest and latest.choice == "cant_tell"),
             notes=notes.get(item.item_id, []), fact_ids=item.fact_ids)
-        for doc, page_number in evidence_pages(item, item_facts, spot, rows):
+        pages = evidence_pages(item, item_facts, spot, rows)
+        if reason and (reason[0], reason[1].page_number) not in pages:
+            pages.append((reason[0], reason[1].page_number))
+        for doc, page_number in pages:
             page = load_page(doc, page_number)
             label = f"{roles.get(doc, '').replace('_', ' ').capitalize() or 'Document'}, {doc}, p. {page_number}"
             evidence = EvidencePage(doc, page_number, label,
                                     f"/documents/{doc}/pages/{page_number}.jpg" if page and page.has_image else None,
                                     f"{urls.get(doc, '')}#page={page_number}")
-            if page and spot and (doc, page_number) == (spot.doc_code, spot.page_number):
-                evidence.boxes = box_for_row(batch_code, page, spot.sample_code, spot.analyte)
-            elif page:
-                evidence.boxes = boxes_for_terms(page, search_terms(item, [f for f in item_facts
-                                                                         if (f.doc_code, f.page_number) == (doc, page_number)]
-                                                                   or item_facts))
+            if page:
+                facts_here = [f for f in item_facts if f.doc_code == doc]
+                evidence.boxes = _page_boxes(batch_code, doc, page, item, facts_here, spot, rows, text)
+                if reason and (doc, page_number) == (reason[0], reason[1].page_number):
+                    evidence.boxes.append(replace(reason[2], rows=(len(text.rows),)))
             evidence.box_rows = box_rows(view.rows, evidence.boxes, spot is not None)
             view.evidence.append(evidence)
+        for doc, number in CHECKED_FOR_TYPE.get(item.sample_code or "", ()) if item.kind == "unstated_value" else ():
+            name = f"{doc} p. {number}" if number else doc
+            in_app = doc in roles and number is not None
+            link = (f"/batches/{batch_code}/documents/{doc}?page={number}" if in_app
+                    else urls.get(doc, "") + (f"#page={number}" if number else ""))
+            peek_at = (peek_url(doc, number, batch_code, Find(terms=(item.sample_code or "",)),
+                                f"Checked for {item.sample_code}'s sample type") if in_app and number else "")
+            view.checked.append((name, link, peek_at))
         views.append(view)
     return views
 
