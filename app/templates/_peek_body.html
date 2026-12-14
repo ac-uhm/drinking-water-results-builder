@@ -1,14 +1,24 @@
 {% from "_icons.html" import icon %}
 {# The peek pop-up's content (D-156), served by GET /peek/{doc}/{page} and shown by static/peek.js in the dialog
-   of _peek.html: a one-line caption, the page with the value's line boxed, and a way to open the whole page. #}
+   of _peek.html: a one-line caption, the page with the value's line boxed, and a way to open the whole page. The page
+   opens zoomed on the boxed line (D-163); zoom out, zoom in, Fit width, Ctrl and the wheel or a pinch zoom it, and it
+   drags to move. #}
 <div class="peek-top">
 <h2 class="peek-cap" id="peek-h"><span class="peek-code">{{ code }}</span>{% if label %}: {{ label }}{% endif %}</h2>
+<div class="peek-tools">
+{% if img_url %}<div class="peek-zoom" role="group" aria-label="Zoom">
+<button type="button" class="peek-tool" data-zoom="out" aria-label="Zoom out" data-tip="Zoom out (−)" data-tip-at="below">{{ icon('zoom-out', 20) }}</button>
+<span class="peek-pct tnum" aria-live="polite" data-zoom-pct>100%</span>
+<button type="button" class="peek-tool" data-zoom="in" aria-label="Zoom in" data-tip="Zoom in (+)" data-tip-at="below">{{ icon('zoom-in', 20) }}</button>
+<button type="button" class="peek-tool" data-zoom="fit" aria-label="Fit width" data-tip="Fit width (0)" data-tip-at="below">{{ icon('fit-width', 20) }}</button>
+</div>{% endif %}
 <button type="button" class="peek-x" data-peek-close aria-label="Close">{{ icon('clear', 20) }}</button>
 </div>
+</div>
 {% if img_url %}
-<div class="peek-view" tabindex="0" role="region" aria-label="{{ code }}">
-<div class="peek-page pimg" style="width: {{ (10000 / crop[1]) | round(2) }}%; margin-left: -{{ (crop[0] * 100 / crop[1]) | round(2) }}%" data-fx="{{ focus[0] }}" data-fy="{{ focus[1] }}" role="img" aria-label="{{ alt }}">
-<img src="{{ img_url }}" alt="">
+<div class="peek-view" tabindex="0" role="region" aria-label="{{ code }}, drag to move">
+<div class="peek-page pimg" style="width: {{ (10000 / crop[1]) | round(2) }}%" data-zoom-start="{{ (100 / crop[1]) | round(4) }}" data-fx="{{ focus[0] }}" data-fy="{{ focus[1] }}" role="img" aria-label="{{ alt }}">
+<img src="{{ img_url }}" alt="" draggable="false">
 {% for b in boxes %}<span class="ann box show" style="left: {{ b.x }}%; top: {{ b.y }}%; width: {{ b.w }}%; height: {{ b.h }}%"></span>{% endfor %}
 </div>
 </div>

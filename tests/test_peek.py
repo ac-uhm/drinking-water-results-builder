@@ -153,3 +153,20 @@ def test_an_unknown_document_is_not_found_and_labels_are_escaped(client: TestCli
     html = client.get("/peek/DOC-0041/4", params={"batch": "C22A016", "label": "<script>x</script>"}).text
     assert "<script>x" not in html and "&lt;script&gt;x" in html
     assert not re.search(r'class="ann box', html)  # nothing asked, nothing boxed
+
+
+def test_the_page_opens_zoomed_with_zoom_controls_and_fit_width(client: TestClient) -> None:
+    """D-163: zoom out, zoom in and Fit width, each with its icon and a label; a wide table opens zoomed on its boxes
+    (100% fits the pop-up's width), a tall page at its width."""
+    wide = client.get(peek_url("DOC-0005", 2, "C22A016", Find(level="Toluene"), "x")).text
+    for label in ("Zoom out", "Zoom in", "Fit width"):
+        assert f'aria-label="{label}"' in wide
+    assert 'data-zoom-start="1.6667"' in wide and 'style="width: 166.67%"' in wide
+    assert '<path d="M8 11h6"></path><path d="M11 8v6"></path>' in wide  # the Zoom in icon: a magnifier with +
+    assert 'draggable="false"' in wide
+    tall = client.get(peek_url("DOC-0041", 4, "C22A016", Find(sample="220113-I1-HT01", analyte="Toluene"), "x")).text
+    assert 'data-zoom-start="1.0"' in tall and 'style="width: 100.0%"' in tall
+
+
+def test_a_page_with_no_picture_has_no_zoom(client: TestClient, loaded_db: psycopg.Connection) -> None:
+    assert "Zoom in" not in client.get("/peek/DOC-0005/99?batch=C22A016").text

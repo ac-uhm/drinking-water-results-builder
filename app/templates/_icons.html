@@ -1,5 +1,5 @@
-{# Icons from the canvas's icon key (board V1IconKey), one meaning each, plus Flagged and Open question (D-145, in the
-   key's style). The design brief (section 4) lists where each is used; a meaning with no icon is said in words. #}
+{# Icons from the canvas's icon key (board V1IconKey), one meaning each, plus Flagged and Open question (D-145) and
+   Zoom in, Zoom out and Fit width (D-163), in the key's style. The design brief (section 4) lists where each is used; a meaning with no icon is said in words. #}
 {% macro icon(name, size=18) -%}
 <svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 {%- if name == 'todo' %}<circle cx="12" cy="12" r="9"></circle>
@@ -23,6 +23,9 @@
 {%- elif name == 'sort-up' %}<path d="m7 14 5-5 5 5"></path>
 {%- elif name == 'sort-down' %}<path d="m7 10 5 5 5-5"></path>
 {%- elif name == 'pdf' %}<path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+{%- elif name == 'zoom-in' %}<circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path><path d="M8 11h6"></path><path d="M11 8v6"></path>
+{%- elif name == 'zoom-out' %}<circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path><path d="M8 11h6"></path>
+{%- elif name == 'fit-width' %}<path d="M3 5v14"></path><path d="M21 5v14"></path><path d="M7 12h10"></path><path d="m10 9-3 3 3 3"></path><path d="m14 9 3 3-3 3"></path>
 {%- endif %}</svg>
 {%- endmacro %}
 
