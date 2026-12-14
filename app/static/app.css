@@ -185,7 +185,7 @@ a{color:#1f1f1f}a:hover{color:#000000}
 @media (max-width:1300px){.rv-grid:not(.q-folded){--q:minmax(340px,400px)}.rv-grid:not(.folded){--list:240px}}
 /* Only the list's body scrolls: the fold button's hover label sits outside it and never adds scrollbars */
 .ilist{position:sticky;top:0;z-index:3;max-height:100vh;display:flex;flex-direction:column;box-sizing:border-box;padding:12px 10px 0 16px;border-right:1px solid var(--line)}
-.ilist-body{min-height:0;overflow-x:hidden;overflow-y:auto;padding-bottom:24px;scrollbar-width:thin;scrollbar-color:#b0b0b0 transparent}
+.ilist-body{min-height:0;overflow-x:hidden;overflow-y:auto;padding-bottom:24px}
 .ilist-top{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
 .ilist-top h2{margin:0;font-size:13px;font-weight:600;color:var(--label)}
 .fold-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:0;border-radius:8px;background:transparent;color:var(--ink2);cursor:pointer}
@@ -225,7 +225,7 @@ kbd{display:inline-block;min-width:16px;padding:0 4px;border:1px solid #c4c4c4;b
 .pdfpane .pdfgo{position:relative;margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:8px;color:var(--ink2)}
 .pdfpane .pdfgo:hover{background:#f1f1f1;color:var(--ink)}
 /* The grey frame ends with the page: it is only as tall as the page picture, up to the window */
-.viewer{flex:0 1 auto;min-height:0;margin-top:8px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;background:#f2f2f2;scrollbar-width:thin;scrollbar-color:#b0b0b0 transparent}
+.viewer{flex:0 1 auto;min-height:0;margin-top:8px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;background:#f2f2f2}
 .viewer .pimg{border:0;border-radius:0}
 /* A box shows every row number it carries, side by side at its left (a line split over two rows carries two) */
 .ann.box .nbs{position:absolute;top:50%;right:calc(100% + 3px);display:flex;gap:2px;transform:translateY(-50%)}
