@@ -23,7 +23,13 @@ from evals.cases import (
 from evals.evaluators import ReasonsMatchPages
 from evals.oracle import agreeable_judge, oracle_model
 from evals.report import save_report
-from evals.task import CaseDeps, build_case_agent, case_document, run_case
+from evals.task import (
+    CaseDeps,
+    build_case_agent,
+    case_document,
+    case_model_settings,
+    run_case,
+)
 from tests.agent_scripts import call, final, retry_messages
 
 
@@ -111,3 +117,9 @@ def test_a_dry_run_scores_and_saves_one_case(loaded_db: psycopg.Connection, tmp_
     human = (tmp_path / "human-check.csv").read_text(encoding="utf-8").splitlines()
     assert len(human) == 6 and "judge" not in human[0]  # the person marks without the judge's verdict
     assert human[1].count("#page=3") == 1
+
+
+def test_gpt_6_runs_with_reasoning_off_and_claude_keeps_the_apps_settings() -> None:
+    """A test request on 2026-12-14: tools over Chat Completions are refused for gpt-6-luna with reasoning on."""
+    assert dict(case_model_settings("gpt-6-luna")) == {"openai_reasoning_effort": "none"}
+    assert dict(case_model_settings("claude-haiku-5.5")) == {"anthropic_cache": True}

@@ -16,6 +16,8 @@ import psycopg
 from pydantic_ai import Agent, ModelRetry, RunContext, UsageLimits
 from pydantic_ai.exceptions import AgentRunError
 from pydantic_ai.models import Model
+from pydantic_ai.models.openai import OpenAIChatModelSettings
+from pydantic_ai.settings import ModelSettings
 
 from app import agent as app_agent
 from app.agent import (
@@ -43,6 +45,15 @@ from evals.cases import CaseInput, CaseOutput
 @dataclass
 class CaseDeps(RunDeps):
     case_pages: tuple[int, ...] = ()
+
+
+def case_model_settings(model_name: str) -> ModelSettings:
+    """The app's settings for the model. GPT-6 models take tools over Chat Completions only with reasoning off
+    (OpenAI's GPT-6 guide; Pydantic AI refuses the request otherwise), so they run with reasoning effort none,
+    like Claude Haiku 5.5, which the app runs without extended thinking."""
+    if model_name.startswith("gpt-6"):
+        return OpenAIChatModelSettings(openai_reasoning_effort="none")
+    return model_settings(model_name)
 
 
 def page_list(pages: tuple[int, ...]) -> str:
@@ -96,7 +107,7 @@ async def run_case(conn: psycopg.Connection, inputs: CaseInput, model_name: str,
         try:
             result = await build_case_agent().run(
                 BATCH_MESSAGE.format(batch_code=inputs.batch_code), model=model, deps=deps,
-                model_settings=model_settings(model_name), usage_limits=UsageLimits(request_limit=REQUEST_LIMIT),
+                model_settings=case_model_settings(model_name), usage_limits=UsageLimits(request_limit=REQUEST_LIMIT),
                 timeout=TIMEOUT_SECONDS)
             facts = result.output.facts
         except AgentRunError:  # a timeout, the request limit or a gateway error; the run_error hook wrote why

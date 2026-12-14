@@ -27,7 +27,7 @@ from pydantic_ai.models import Model
 
 from app.agent import INSTRUCTIONS
 from app.costs import PRICES_AS_OF
-from app.gateway import gateway_model, model_settings
+from app.gateway import gateway_model
 from app.prepare import REQUEST_LIMIT, TIMEOUT_SECONDS
 from evals.cases import (
     DATASET_PATH,
@@ -41,7 +41,7 @@ from evals.cases import (
 from evals.evaluators import ReasonsMatchPages
 from evals.oracle import agreeable_judge, oracle_model
 from evals.report import save_report
-from evals.task import run_case
+from evals.task import case_model_settings, run_case
 
 RESULTS = Path(__file__).parent / "results"
 DRY_RUN = "dry-run"
@@ -93,7 +93,7 @@ def settings(args: argparse.Namespace, model_name: str, judge_name: str, cases: 
         "dataset_sha256": hashlib.sha256(DATASET_PATH.read_bytes()).hexdigest(),
         "cases": cases,
         "model": model_name,
-        "model_settings": dict(model_settings(model_name)),
+        "model_settings": dict(case_model_settings(model_name)),
         "judge": judge_name,
         "judge_settings": {"temperature": 0},
         "request_limit": REQUEST_LIMIT,

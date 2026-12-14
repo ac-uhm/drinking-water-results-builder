@@ -97,7 +97,7 @@ prints how often the two agree, the four-way table, Cohen's kappa, and the facts
 | --- | --- |
 | Agent | The app's agent ([`app/agent.py`](../app/agent.py)): its instructions, output model, tools, hooks and fact checks |
 | Model | Claude Haiku 5.5 (`claude-haiku-5.5`) through the course gateway |
-| Model settings | Prompt caching on (the app's setting for Claude models) |
+| Model settings | Prompt caching on (the app's setting for Claude models); no extended thinking |
 | Request limit, time limit | 40 requests, 300 seconds per case (the app's own) |
 | Input | One document per case, only the case's pages; a page outside the case is refused with a message naming the pages it may read |
 | Dataset | `zone_i1_prose_v1.yaml`; its SHA-256 is saved with each run |
@@ -114,8 +114,9 @@ supported facts, and cost. The gateway calls it `gpt-6-luna`. Its published pric
 read 2026-12-14), so a difference in cost comes from the tokens and requests each model uses.
 
 OpenAI's GPT-6 guide says GPT-6 Luna supports function calling in Chat Completions only with reasoning effort
-`none`. The app's agent uses tools through Chat Completions for OpenAI models, so this needs checking before the
-run. *To fill in: how it was settled.*
+`none`, and the agent works through tools. A test request on 2026-12-14 confirmed it: refused with reasoning on,
+a correct `read_page` call with reasoning effort `none`. GPT-6 Luna therefore runs with reasoning off, as Claude
+Haiku 5.5 does in the app (no extended thinking), so neither model reasons before answering.
 
 ### Running them
 
