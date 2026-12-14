@@ -16,7 +16,7 @@ from urllib.parse import urlencode
 import psycopg
 
 from app.batch_rows import DECIDED_LIMIT_SOURCES, limit_pages
-from app.dataset import DatasetRow, dataset, run_dataset_rows
+from app.dataset import CATEGORY_SHORT, DatasetRow, dataset, run_dataset_rows
 from app.rules import Comparison, Source, in_ug_per_l
 from db import queries
 from db.dataset_queries import DatasetRun, answered_count
@@ -428,7 +428,8 @@ def search_text(row: DatasetRow) -> str:
     """What the search box looks in, in lower case: the names, the sample, the place, and the method as printed, so
     "TOC" finds the rows the lab printed as "TOC by 415.3". Reviewed aliases join this list (D-158, D-160)."""
     return " ".join(filter(None, (row.analyte, row.analyte_printed, row.sample_id, row.location, row.location_id,
-                                  row.method_printed, row.category))).lower()
+                                  row.method_printed, row.category,
+                                  CATEGORY_SHORT.get(row.category or "")))).lower()
 
 
 def _found(row: DatasetRow, text: str) -> bool:

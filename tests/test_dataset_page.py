@@ -197,6 +197,8 @@ def test_toc_finds_the_toc_rows_and_numbers_sort_highest_first(app_db: psycopg.C
     client = TestClient(app)
     toc = client.get("/dataset", params={"q": "TOC"}).text
     assert len(c22a016_rows(toc)) == 2 and all("Total Organic Carbon" in r for r in c22a016_rows(toc))
+    for words in ("VOC", "volatile organic"):  # the short name DOC-0077 p. 1 prints, and the label
+        assert len(c22a016_rows(client.get("/dataset", params={"q": words}).text)) == 330
     page = client.get("/dataset").text
     assert re.search(r'href="/dataset\?sort=result&amp;dir=desc" data-sort', page)
     assert re.search(r'href="/dataset\?sort=location&amp;dir=asc" data-sort', page)
