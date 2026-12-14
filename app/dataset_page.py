@@ -241,7 +241,7 @@ def _review(row: DatasetRow, links: Links) -> Cell:
         tip = f"Fixed on review item {n}: see the decision" if n else "Fixed by the reviewer: see the decisions"
         return Cell((Part("Fixed", href, tip),), "fixed")
     if row.review_status == "waiting":
-        return Cell((Part("Waiting for review", f"/review/{row.batch_id}", "Not reviewed yet"),), "waiting")
+        return Cell((Part("Not reviewed yet", f"/review/{row.batch_id}", f"Open {row.batch_id} in Review"),), "waiting")
     if row.review_status == "practice":
         return Cell((Part("Practice answer", tip="Your practice answers, not approved"),), "practice")
     return Cell((Part("Approved"),), "approved")

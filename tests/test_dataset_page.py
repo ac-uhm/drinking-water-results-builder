@@ -77,7 +77,7 @@ def test_rows_waiting_for_review_are_marked_in_blue_only_with_reviewed_only_off(
     rows = c22a016_rows(page)
     assert len(rows) == 332 and all(r.startswith('<tr class="waiting"') for r in rows)
     assert all('<span class="wait-tag">' in r for r in rows)  # always visible in the pinned Sample column (D-157)
-    assert all("Waiting for review" in r and 'data-tip="Not reviewed yet"' in r for r in rows)
+    assert all(">Not reviewed yet</a>" in r and 'data-tip="Open C22A016 in Review"' in r for r in rows)
     assert 'role="switch" aria-checked="false"' in page and "waiting for review." in page
     # Nothing is reviewed yet, so Export is off and says what to do, rather than opening a dialog that can't download
     assert "export=1" not in page and 'data-tip="Nothing is reviewed yet: approve a batch on Review"' in page

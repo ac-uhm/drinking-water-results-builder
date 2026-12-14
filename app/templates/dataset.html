@@ -5,7 +5,7 @@
 {% block title %}{% if practice %}Practice copy of the Dataset{% else %}Dataset{% endif %}{% endblock %}
 
 {% macro cell(c, at) -%}
-{%- if c.kind == 'waiting' %}{% set p = c.parts[0] %}<a class="mk-wait" href="{{ p.href }}" data-tip="{{ p.tip }}" data-tip-at="{{ at }}">{{ icon('waiting', 16) }}<span>{{ p.text }}</span></a>
+{%- if c.kind == 'waiting' %}{% set p = c.parts[0] %}<a class="mk-wait" href="{{ p.href }}" data-tip="{{ p.tip }}" data-tip-at="{{ at }}">{{ p.text }}</a>
 {%- elif c.kind == 'fixed' %}{% set p = c.parts[0] %}<a class="mk-fixed" href="{{ p.href }}" data-tip="{{ p.tip }}" data-tip-at="{{ at }}">{{ icon('fix', 15) }}<span>{{ p.text }}</span></a>
 {%- elif c.kind == 'src' %}{% set p = c.parts[0] %}<a class="c-docid" href="{{ p.href }}"{% if p.outside %} target="_blank" rel="noopener"{% endif %} data-tip="{{ p.tip }}" data-tip-at="left">{{ p.text }}</a>
 {%- else %}{% for p in c.parts %}{% if not loop.first %}, {% endif %}
