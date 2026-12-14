@@ -15,6 +15,7 @@ from urllib.parse import urlencode
 
 import psycopg
 
+from app.aliases import names_for
 from app.batch_rows import DECIDED_LIMIT_SOURCES, limit_pages
 from app.dataset import CATEGORY_SHORT, DatasetRow, dataset, run_dataset_rows
 from app.peek import Find, peek_url
@@ -486,10 +487,11 @@ def location_of(row: DatasetRow) -> str:
 
 def search_text(row: DatasetRow) -> str:
     """What the search box looks in, in lower case: the names, the sample, the place, and the method as printed, so
-    "TOC" finds the rows the lab printed as "TOC by 415.3". Reviewed aliases join this list (D-158, D-160)."""
+    "TOC" finds the rows the lab printed as "TOC by 415.3". Analyte aliases also use the row's CAS (D-158, D-160)."""
     return " ".join(filter(None, (row.analyte, row.analyte_printed, row.sample_id, row.location, row.location_id,
                                   row.method_printed, row.category,
-                                  CATEGORY_SHORT.get(row.category or "")))).lower()
+                                  CATEGORY_SHORT.get(row.category or ""),
+                                  *names_for(row.analyte, cas=row.cas_number or "")))).lower()
 
 
 def _found(row: DatasetRow, text: str) -> bool:
@@ -557,6 +559,8 @@ class RowView:
     category: str
     location: str
     text: str
+    sample: str
+    names: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -624,7 +628,8 @@ def table_context(conn: psycopg.Connection, pool: Sequence[DatasetRow], ask: Ask
     # Every row of the pool is on the page, the ones the filters don't keep hidden, so the page's script can filter
     # as the user types without asking the server again.
     rows = [RowView([c.cell(r, links) for c in columns], r.review_status == "waiting", id(r) in kept,
-                    category_of(r), location_of(r), search_text(r)) for r in sorted_rows(pool, ask)]
+                    category_of(r), location_of(r), search_text(r), r.sample_id,
+                    (r.analyte, *names_for(r.analyte, cas=r.cas_number or ""))) for r in sorted_rows(pool, ask)]
     return {
         "columns": columns, "headers": _headers(columns, ask, path), "rows": rows,
         "categories": options(pool, ask, "category"), "locations": options(pool, ask, "location"),

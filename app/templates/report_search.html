@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon, alert %}
+{% block title %}Report search | Drinking Water Results Builder{% endblock %}
+
+{% macro marked(parts) -%}
+  {%- for text, highlight in parts %}{% if highlight %}<mark>{{ text }}</mark>{% else %}{{ text }}{% endif %}{% endfor -%}
+{% endmacro %}
+
+{% macro stack(hit) -%}
+<span class="report-stack" aria-hidden="true">
+  <span class="report-sheet"></span><span class="report-sheet"></span>
+  <span class="report-sheet report-sheet-front{% if not hit.has_thumbnail %} report-sheet-outline{% endif %}">
+    {% if hit.has_thumbnail %}<img src="{{ hit.thumbnail }}" alt="" loading="lazy">{% endif %}
+    <span>p. {{ hit.page_number }}</span>
+  </span>
+</span>
+{% endmacro %}
+
+{% block body %}
+<main class="report-search" aria-labelledby="report-title">
+<h1 class="sr" id="report-title">Report search</h1>
+<a class="report-back" href="/">{{ icon('back', 16) }}Explore</a>
+<form class="report-form" action="/search" method="get">
+  {% if search.match != 'all' %}<input type="hidden" name="match" value="{{ search.match }}">{% endif %}
+  <div class="report-query">
+    <label class="sr" for="report-q">Search report text</label>
+    <span class="report-search-icon">{{ icon('search', 18) }}</span>
+    <input id="report-q" type="search" name="q" value="{{ search.query }}" placeholder="Search report text" maxlength="300">
+    <a class="report-clear" href="{{ clear_query }}" aria-label="Clear search" data-tip="Clear search" data-tip-at="below"{% if not search.query %} hidden{% endif %}>{{ icon('clear', 16) }}</a>
+    <button class="btn-dark" type="submit">Search</button>
+  </div>
+  <div class="report-tools">
+    <div class="report-modes" role="group" aria-labelledby="report-match-label">
+      <span id="report-match-label">How it matched</span>
+      {% for mode, label, n, href in modes %}<a class="chip{% if mode == search.match %} on{% endif %}" href="{{ href }}"{% if mode == search.match %} aria-current="true"{% endif %}>{{ label }} <span class="report-mode-count">[{{ n }}]</span></a>{% endfor %}
+    </div>
+    <div class="report-filters" role="group" aria-label="Filter by">
+      {% for menu in menus %}
+      <details class="fm" data-name="{{ menu.key }}">
+        {% set picked = menu.options | selectattr(2) | list %}
+        <summary class="chip{% if picked %} on{% endif %}">{{ menu.label }}{% if picked %} <span>[{{ picked | length }}]</span>{% endif %}{{ icon('chevron', 14) }}</summary>
+        <div class="pop tnum" role="group" aria-label="{{ menu.label }}">
+          <div class="opts">
+            {% for value, label, checked in menu.options %}
+            <label class="opt"><input type="checkbox" name="{{ menu.key }}" value="{{ value }}"{% if checked %} checked{% endif %}><span>{{ label }}</span></label>
+            {% endfor %}
+          </div>
+          <div class="foot"><a class="clear" href="{{ menu.clear }}">Clear</a><button class="done" type="button">Done</button></div>
+        </div>
+      </details>
+      {% endfor %}
+    </div>
+    {% if search.query and indexed and not unavailable %}
+    <span class="report-count tnum" aria-live="polite">{{ result_count }} {{ 'passage' if result_count == 1 else 'passages' }} in {{ document_count }} of {{ scope_count }} {{ 'document' if scope_count == 1 else 'documents' }}</span>
+    {% endif %}
+  </div>
+</form>
+
+{% if unavailable %}
+  {{ alert("Search is temporarily unavailable", "Try your search again in a moment.") }}
+{% elif not search.query %}
+  <p class="report-examples"><strong>Try</strong>{% for q, href in examples %}<a href="{{ href }}">{{ q }}</a>{% endfor %}</p>
+{% elif not indexed %}
+  {{ alert("Report search is unavailable", "Browse the original reports in Explore.", link="/", link_label="Go to Explore") }}
+{% elif not groups %}
+  <p class="report-empty"><strong>No passages found.</strong> <a href="{{ clear }}">Search all reports</a></p>
+{% else %}
+  <div class="report-results">
+  {% for group in groups %}
+    {% set hit = group.hit %}
+    {% set author, date, printed = group.details %}
+    <section class="report-group" aria-labelledby="report-heading-{{ hit.doc_code }}">
+      <header class="report-document">
+        <h2 id="report-heading-{{ hit.doc_code }}">{{ group.type }}</h2>
+        <a class="report-docid" href="{{ hit.doc_href }}" data-tip="{{ hit.title }}" data-tip-at="start">{{ hit.doc_code }}</a>
+        {% if author %}<a class="report-fact" href="{{ hit.url }}#page=1" data-peek="{{ hit.cover_peek }}" data-tip="Author on the cover page" data-tip-at="start">{{ author }}</a>{% endif %}
+        {% if date %}<a class="report-fact" href="{{ hit.url }}#page=1" data-peek="{{ hit.cover_peek }}" data-tip="{{ 'Report date on the cover page' if printed else 'Archive listing date' }}" data-tip-at="start">{{ date }}</a>{% endif %}
+        <a class="report-fact report-batch" href="/batches/{{ hit.batch | urlencode }}" data-tip="Batch (sample delivery group)" data-tip-at="start">{{ hit.batch }}</a>
+      </header>
+      <ol aria-label="Passages in {{ hit.doc_code }}">
+      {% for result in group.passages %}
+        {% set hit = result.hit %}
+        <li class="report-result">
+          <a class="report-source" href="{{ hit.href }}" data-peek="{{ hit.peek }}" aria-label="Open {{ hit.doc_code }} at page {{ hit.page_number }}" data-tip="Open {{ hit.doc_code }} at page {{ hit.page_number }}" data-tip-at="start">{{ stack(hit) }}</a>
+          <div class="report-content">
+            {% if result.headers %}
+            <table class="report-row{% if result.headers | length == 5 %} checklist{% endif %}">
+              <thead><tr>{% for name in result.headers %}<th scope="col">{{ name }}</th>{% endfor %}</tr></thead>
+              <tbody><tr>{% for cell in result.cells %}<td>{{ marked(cell) }}</td>{% endfor %}</tr></tbody>
+            </table>
+            {% else %}<p class="report-quote">{{ marked(result.parts) }}</p>{% endif %}
+          </div>
+          <span class="report-match{% if result.matching_words %} words{% endif %}">{{ 'Matching words' if result.matching_words else 'Similar meaning' }}</span>
+          <span class="report-go">{{ icon('open', 18) }}</span>
+        </li>
+      {% endfor %}
+      </ol>
+    </section>
+  {% endfor %}
+  </div>
+  {% if next %}<a class="btn-light report-more" href="{{ next }}">Show more</a>{% endif %}
+{% endif %}
+</main>
+{% endblock %}
+
+{% block scripts %}
+{% include "_peek.html" %}
+<script>
+(() => {
+  const form = document.querySelector(".report-form");
+  const input = document.getElementById("report-q");
+  const clear = form.querySelector(".report-clear");
+  const menus = [...form.querySelectorAll(".report-filters details")];
+  const close = (except) => menus.filter((menu) => menu !== except).forEach((menu) => { menu.open = false; });
+  input.addEventListener("input", () => { clear.hidden = !input.value; });
+  const previous = sessionStorage.getItem("report-active-filter");
+  sessionStorage.removeItem("report-active-filter");
+  const reopened = menus.find((menu) => menu.dataset.name === previous);
+  if (reopened) reopened.open = true;
+  for (const menu of menus) {
+    menu.querySelector("summary").addEventListener("click", () => close(menu));
+    menu.querySelector(".done").addEventListener("click", () => { menu.open = false; menu.querySelector("summary").focus(); });
+    menu.addEventListener("change", () => {
+      sessionStorage.setItem("report-active-filter", menu.dataset.name);
+      form.requestSubmit();
+    });
+  }
+  document.addEventListener("click", (event) => { if (!event.target.closest(".report-filters")) close(); });
+  document.addEventListener("keydown", (event) => {
+    const open = menus.find((menu) => menu.open);
+    if (event.key === "Escape" && open) { close(); open.querySelector("summary").focus(); }
+  });
+})();
+</script>
+{% endblock %}

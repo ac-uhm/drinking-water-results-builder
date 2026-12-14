@@ -47,7 +47,8 @@
     zoom = parseFloat(page.dataset.zoomStart) || 1;
     show(zoom, 0, 0);
     const img = page.querySelector("img");
-    if (img.complete) centre(); else img.addEventListener("load", centre, { once: true });
+    if (img.complete) centre();
+    else img.addEventListener("load", () => { if (page?.contains(img)) centre(); }, { once: true });
     inner.querySelectorAll("[data-zoom]").forEach((b) => b.addEventListener("click", () => {
       if (b.dataset.zoom === "fit") show(1, ...middle()); else zoomBy(b.dataset.zoom === "in" ? STEP : 1 / STEP);
     }));
