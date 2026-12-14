@@ -261,7 +261,7 @@ def test_each_box_on_the_page_carries_the_number_of_the_table_row_it_shows(db: p
     """APC's note on R-03: the page and the table use the same numbers, and a row moves the page only on click."""
     prepared(db)
     page = signed_in(REVIEWER).get("/review/C22A016?tab=items&item=2").text
-    assert 'class="q-row" id="row-2" data-row="2" tabindex="0" role="button"' in page and 'data-rows="2" style=' in page
+    assert 'class="q-row" data-row="2" tabindex="0" role="button"' in page and 'data-rows="2" style=' in page
     # APC's note: the whole row is the target, and its hover label says it can be selected, as on the document page.
     assert 'data-tip="Select to find it on the page" data-tip-at="start" aria-label="Method used: find it on the page"' in page
     assert "mouseenter" not in page and '.ann.box[data-rows~="${row.dataset.row}"]' in page
@@ -300,8 +300,9 @@ def test_item_2_boxes_the_paragraph_and_both_results_rows_and_says_what_the_answ
     client = signed_in(REVIEWER)
     page = client.get("/review/C22A016?tab=items&item=2").text
     # Rows 1 and 3 have their boxes on p. 38: the whole row opens that tab and finds them, and says so on hover.
-    assert ('role="link" data-go="/review/C22A016?tab=items&amp;item=2&amp;page=1#row-1" '
+    assert ('role="link" data-go="/review/C22A016?tab=items&amp;item=2&amp;page=1#find-1" '
             'data-tip="Select to find it on Lab report, p. 38"') in page
+    assert 'id="row-' not in page  # nothing for the address to focus, so no hover label stays open after the jump
     assert 'class="nb nb-out">1<' in page and "<a class=\"nb" not in page
     assert 'class="sr">Lab report, p. 2, DOC-0041</h2>' in page  # the tabs name the pages; no repeated title
     p38 = client.get("/review/C22A016?tab=items&item=2&page=1").text
