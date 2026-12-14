@@ -268,6 +268,7 @@ def test_the_export_has_four_files_with_the_approved_rows_and_who_approved_them(
     assert all(r["source_url"].endswith("#page=" + r["source_page"]) for r in mine)
     it02 = next(r for r in mine if r["sample_id"] == "220113-I1-IT02" and r["analyte"] == "Total Organic Carbon")
     assert (it02["value"], it02["unit"], it02["final_qualifier"], it02["exceeds_any_level"]) == ("2.28", "mg/L", "J", "yes")
+    assert it02["category"] == "Total organic carbon"  # D-152
     assert next(r for r in mine if r["sample_id"] == "220113-I1-HT02")["exceeds_any_level"] == ""  # no level loaded
     comparisons = [c for c in out["level_comparisons.csv"] if c["batch_id"] == "C22A016"]
     assert len(comparisons) == 2 and {c["level_basis"] for c in comparisons} == {"ISP"}

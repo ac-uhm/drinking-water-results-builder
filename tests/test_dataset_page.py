@@ -29,8 +29,10 @@ def app_db(loaded_db: psycopg.Connection) -> Iterator[psycopg.Connection]:
 
 
 def c22a016_rows(page: str) -> list[str]:
-    """The table rows of C22A016's samples on a Dataset page."""
-    return [r for r in re.findall(r"<tr[^>]*>.*?</tr>", page, re.DOTALL) if "220113-I1-" in r]
+    """The table rows of C22A016's samples that a Dataset page shows. Every row is on the page so its script can
+    filter as the user types (D-157); the ones the filters leave out carry the hidden attribute."""
+    rows = re.findall(r"<tr[^>]*>.*?</tr>", page, re.DOTALL)
+    return [r for r in rows if "220113-I1-" in r and " hidden>" not in r.split(">", 1)[0] + ">"]
 
 
 # ---------- Without the database ----------
@@ -73,7 +75,8 @@ def test_rows_waiting_for_review_are_marked_in_blue_only_with_reviewed_only_off(
     prepared(app_db)
     page = TestClient(app).get("/dataset?reviewed=0").text
     rows = c22a016_rows(page)
-    assert len(rows) == 332 and all(r.startswith('<tr class="waiting">') for r in rows)
+    assert len(rows) == 332 and all(r.startswith('<tr class="waiting"') for r in rows)
+    assert all('<span class="wait-tag">' in r for r in rows)  # always visible in the pinned Sample column (D-157)
     assert all("Waiting for review" in r and 'data-tip="Not reviewed yet"' in r for r in rows)
     assert 'role="switch" aria-checked="false"' in page and "waiting for review." in page
     # Nothing is reviewed yet, so Export is off and says what to do, rather than opening a dialog that can't download
@@ -124,9 +127,9 @@ def test_the_filters_keep_their_rows_and_count_each_choice(app_db: psycopg.Conne
     approved_run(app_db)
     client = TestClient(app)
     toc = client.get("/dataset", params={"category": TOC}).text
-    assert len(c22a016_rows(toc)) == 2 and "<strong>2</strong> rows" in toc
+    assert len(c22a016_rows(toc)) == 2 and '<strong id="ds-n">2</strong> <span id="ds-n-w">rows</span>' in toc
     assert re.search(r"Volatile organic compounds</span><span class=\"n\">330<", toc)
-    assert f"Category: {TOC}" in toc and "Clear all" in toc
+    assert f'Category<span class="chip-v">: {TOC}</span>' in toc and "Clear all" in toc
     benzene = client.get("/dataset", params={"q": "benzene"}).text
     assert c22a016_rows(benzene) and all(">Benzene<" in r or "benzene" in r.lower() for r in c22a016_rows(benzene))
     unmapped = client.get("/dataset", params={"location": "Not mapped"}).text
@@ -143,9 +146,10 @@ def test_the_columns_picker_adds_columns_with_data_and_keeps_others_off(app_db: 
     header = page[page.index("<thead>"):page.index("</thead>")]
     assert ">Category<" in header and ">Sample<" in header and ">Source<" in header and ">Result<" not in header
     assert 'data-tip="Printed as EPA 524.2, DOC-0041 p. 4"' in page
-    assert re.search(r'data-tip="Not used in v1"><input type="checkbox" disabled><span>Level in DOC-0004<', page)
-    assert re.search(r'data-tip="No values in these rows"><input type="checkbox" name="col" value="lab_package_level" '
-                     r'disabled>', page)
+    # Off columns are grouped under a heading that says why, not greyed with a hover label (D-157)
+    menu = page[page.index('class="pop pop-cols"'):]
+    assert menu.index("No values in these rows") < menu.index(">Lab package level<") < menu.index("Not used in v1")
+    assert menu.index("Not used in v1") < menu.index(">Level in DOC-0004<")
 
 
 def test_export_offers_one_row_per_result_and_never_rows_waiting_for_review(app_db: psycopg.Connection) -> None:
@@ -184,3 +188,28 @@ def test_the_practice_preview_is_the_practice_reviewers_own(app_db: psycopg.Conn
     practice = TestClient(app)
     practice.post("/sign-in/practice")
     assert practice.get("/dataset/practice", follow_redirects=False).headers["location"] == "/review"  # no copy yet
+
+
+def test_toc_finds_the_toc_rows_and_numbers_sort_highest_first(app_db: psycopg.Connection) -> None:
+    """D-157: "TOC" finds the rows the lab printed as "TOC by 415.3"; a number column's first click sorts it highest
+    first; every sortable header shows the sort icon; the page filters in place (its script is on the page)."""
+    approved_run(app_db)
+    client = TestClient(app)
+    toc = client.get("/dataset", params={"q": "TOC"}).text
+    assert len(c22a016_rows(toc)) == 2 and all("Total Organic Carbon" in r for r in c22a016_rows(toc))
+    page = client.get("/dataset").text
+    assert re.search(r'href="/dataset\?sort=result&amp;dir=desc" data-sort', page)
+    assert re.search(r'href="/dataset\?sort=location&amp;dir=asc" data-sort', page)
+    assert page.count('class="sort-i"') == 19 and 'addEventListener("input", apply)' in page
+    assert "<tr" in page and 'data-text="' in page and 'data-cat="Total organic carbon"' in page
+
+
+def test_no_level_says_why_for_its_analyte(app_db: psycopg.Connection) -> None:
+    """D-153: DOC-0005 prints "--" for 1,1,1-Trichloroethane; it prints Ethylbenzene's level under another name, which
+    waits for ETC."""
+    approved_run(app_db)
+    rows = c22a016_rows(TestClient(app).get("/dataset", params={"q": "220113-I1-HT02"}).text)
+    tca = next(r for r in rows if ">1,1,1-Trichloroethane<" in r)
+    assert "None printed" in tca and "DOC-0005 p. 1 prints no level for it (--)" in tca
+    ethyl = next(r for r in rows if ">Ethyl benzene<" in r)
+    assert "Waiting for ETC" in ethyl and "Ethylbenzene" in ethyl

@@ -16,7 +16,7 @@ from urllib.parse import urlencode
 import psycopg
 
 from app.batch_rows import DECIDED_LIMIT_SOURCES, limit_pages
-from app.dataset import DatasetRow, category, dataset, run_dataset_rows
+from app.dataset import DatasetRow, dataset, run_dataset_rows
 from app.rules import Comparison, Source, in_ug_per_l
 from db import queries
 from db.dataset_queries import DatasetRun, answered_count
@@ -183,9 +183,38 @@ def _sample_type(row: DatasetRow, links: Links) -> Cell:
     return Cell((links.part(row, SAMPLE_TYPES.get(row.sample_type, row.sample_type), row.sources.get("sample_type")),))
 
 
+# D-153: why a result has no screening level, read from DOC-0005 (the levels' only source in v1), per analyte.
+# "--" in DOC-0005's level column means it prints none. Names DOC-0005 prints differently wait for ETC (D-143).
+NO_LEVEL_WHY: dict[tuple[str, str], tuple[str, Source, str]] = {
+    ("C22A016", "1,1,1-trichloroethane"): ("None printed", Source("DOC-0005", 1),
+                                           "DOC-0005 p. 1 prints no level for it (--)"),
+    ("C22A016", "m,p-xylenes"): ("None printed", Source("DOC-0005", 2),
+                                 "DOC-0005 p. 2 prints no level for m,p-Xylene (--); its level is for Xylenes, Total"),
+    ("C22A016", "o-xylene"): ("None printed", Source("DOC-0005", 2),
+                              "DOC-0005 p. 2 prints no level for o-Xylene (--); its level is for Xylenes, Total"),
+    ("C22A016", "ethyl benzene"): ("Waiting for ETC", Source("DOC-0005", 2),
+                                   ("DOC-0005 p. 2 prints 700 ppb MCL for “Ethylbenzene”. It is used once ETC "
+                                   "confirms the names mean this analyte")),
+    ("C22A016", "tetrachloroethene"): ("Waiting for ETC", Source("DOC-0005", 2),
+                                       ("DOC-0005 p. 2 prints 5 ppb MCL for “Tetrachloroethene (PCE)”. It is "
+                                       "used once ETC confirms the names mean this analyte")),
+    ("C22A016", "trichloroethene"): ("Waiting for ETC", Source("DOC-0005", 2),
+                                     ("DOC-0005 p. 2 prints 5 ppb MCL for “Trichloroethene (TCE)”. It is used "
+                                     "once ETC confirms the names mean this analyte")),
+}
+
+
+def _no_level(row: DatasetRow, links: Links) -> Cell:
+    why = NO_LEVEL_WHY.get((row.batch_id, row.analyte.lower()))
+    if why is None:
+        return Cell((Part("No level loaded", tip=NO_LEVEL),), "muted")
+    text, page, tip = why
+    return Cell((links.part(row, text, page, tip),), "muted")
+
+
 def _exceeds(row: DatasetRow, links: Links) -> Cell:
     if row.exceeds_any_level is None:
-        return Cell((Part("No level loaded", tip=NO_LEVEL),), "muted")
+        return _no_level(row, links)
     return plain(YES_NO.get(row.exceeds_any_level, row.exceeds_any_level),
                  "strong" if row.exceeds_any_level == "yes" else "")
 
@@ -201,7 +230,7 @@ def _levels_in(doc: str | None) -> CellMaker:
             parts.append(links.part(row, f"{amount} {level.basis}", level.source,
                                     f"{level.basis} {amount}, printed in {level.source.doc_code} "
                                     f"p. {level.source.page_number}"))
-        return Cell(tuple(parts)) if parts else Cell((Part("No level loaded", tip=NO_LEVEL),), "muted")
+        return Cell(tuple(parts)) if parts else _no_level(row, links)
     return cell
 
 
@@ -227,7 +256,7 @@ def _source(row: DatasetRow, links: Links) -> Cell:
 def _category(row: DatasetRow, links: Links) -> Cell:
     page = Source(row.source_doc_id, row.source_page)
     tip = f"Printed as {row.method_printed}, {row.source_doc_id} p. {row.source_page}"
-    return Cell((links.part(row, category(row.method_printed) or NOT_GROUPED, page, tip),))
+    return Cell((links.part(row, row.category or NOT_GROUPED, page, tip),))
 
 
 def _limit(name: str) -> CellMaker:
@@ -322,7 +351,7 @@ COLUMNS: list[Column] = [
            has=_ug),
     _added("batch_id", "Batch", "The lab's batch (sample delivery group)", "mono"),
     Column("category", "Category", "Grouped by the method the lab printed (D-147)", _category,
-           lambda r: category(r.method_printed), False, has=lambda r: category(r.method_printed)),
+           lambda r: r.category, False, has=lambda r: r.category),
     _added("cas_number", "CAS number", "Printed on the page, after its check digit passes", "mono"),
     _added("analyte_printed", "Analyte as printed", "Lab report, exactly as printed"),
     _added("method_printed", "Method as printed", "Lab report, exactly as printed"),
@@ -358,13 +387,25 @@ class Pick:
     live: bool
 
 
-def picker(rows: Sequence[DatasetRow], shown: Sequence[str]) -> tuple[list[Pick], list[Pick]]:
-    """The Columns picker: the table's columns, then the ones to add, each live only when a row has data for it."""
+@dataclass(frozen=True)
+class Picker:
+    """The Columns menu (D-157): what is in the table, what can be added, and, said in words rather than a faint
+    grey, the columns with no values in these rows and the ones v1 doesn't use."""
+
+    in_table: list[Pick]
+    added: list[Pick]
+    empty: list[Pick]
+    not_used: list[Pick]
+
+
+def picker(rows: Sequence[DatasetRow], shown: Sequence[str]) -> Picker:
     in_table = [Pick(c.key, c.label, "Always shown" if c.always else c.tip, c.key in shown, not c.always)
                 for c in COLUMNS if c.main]
-    added = [Pick(c.key, c.label, c.tip if any(c.has(r) for r in rows) else "No values in these rows", c.key in shown,
-                  any(c.has(r) for r in rows)) for c in COLUMNS if c.has is not None]
-    return in_table, added + [Pick("", label, NOT_USED, False, False) for label in NOT_IN_V1]
+    extra = [c for c in COLUMNS if c.has is not None]
+    has_data = {c.key: any(c.has(r) for r in rows) for c in extra if c.has is not None}
+    return Picker(in_table, [Pick(c.key, c.label, c.tip, c.key in shown, True) for c in extra if has_data[c.key]],
+                  [Pick(c.key, c.label, c.tip, False, False) for c in extra if not has_data[c.key]],
+                  [Pick("", label, NOT_USED, False, False) for label in NOT_IN_V1])
 
 
 def shown_columns(ask: Ask) -> list[Column]:
@@ -376,16 +417,22 @@ def shown_columns(ask: Ask) -> list[Column]:
 # ---------- Filters and sorting ----------
 
 def category_of(row: DatasetRow) -> str:
-    return category(row.method_printed) or NOT_GROUPED
+    return row.category or NOT_GROUPED
 
 
 def location_of(row: DatasetRow) -> str:
     return row.location or NOT_MAPPED
 
 
+def search_text(row: DatasetRow) -> str:
+    """What the search box looks in, in lower case: the names, the sample, the place, and the method as printed, so
+    "TOC" finds the rows the lab printed as "TOC by 415.3". Reviewed aliases join this list (D-158, D-160)."""
+    return " ".join(filter(None, (row.analyte, row.analyte_printed, row.sample_id, row.location, row.location_id,
+                                  row.method_printed, row.category))).lower()
+
+
 def _found(row: DatasetRow, text: str) -> bool:
-    searched = " ".join(filter(None, (row.analyte, row.analyte_printed, row.sample_id, row.location, row.location_id)))
-    return text.lower() in searched.lower()
+    return text.lower() in search_text(row)
 
 
 def filtered(rows: Sequence[DatasetRow], ask: Ask, leave_out: str = "") -> list[DatasetRow]:
@@ -441,8 +488,14 @@ class Header:
 
 @dataclass(frozen=True)
 class RowView:
+    """One table row, with what the page's own script filters on as the user types or ticks (D-157)."""
+
     cells: list[Cell]
     waiting: bool
+    shown: bool
+    category: str
+    location: str
+    text: str
 
 
 @dataclass(frozen=True)
@@ -487,12 +540,16 @@ def _run_lines(conn: psycopg.Connection, runs: Sequence[DatasetRun], rows: Seque
     return lines
 
 
+# Columns of numbers sort highest first on the first click (D-157); others A to Z.
+HIGHEST_FIRST = {"result", "result_ug", "mdl", "mrl", "levels", "level_doc5", "stage", "exceeds", "collected"}
+
+
 def _headers(columns: Sequence[Column], ask: Ask, path: str) -> list[Header]:
     heads = []
     for c in columns:
         current = ask.sort == c.key
         flipped = Ask(ask.q, ask.categories, ask.locations, ask.reviewed_only, ask.columns, c.key,
-                      current and not ask.desc)
+                      not ask.desc if current else c.key in HIGHEST_FIRST)
         heads.append(Header(c, path + query(flipped),
                             ("descending" if ask.desc else "ascending") if current else "none"))
     return heads
@@ -502,13 +559,15 @@ def table_context(conn: psycopg.Connection, pool: Sequence[DatasetRow], ask: Ask
     """The filters, the columns and the rows they keep, each cell linked to its page."""
     columns = shown_columns(ask)
     links = _links(conn, pool)
-    shown = sorted_rows(filtered(pool, ask), ask)
-    in_table, added = picker(pool, [c.key for c in columns])
+    kept = {id(r) for r in filtered(pool, ask)}
+    # Every row of the pool is on the page, the ones the filters don't keep hidden, so the page's script can filter
+    # as the user types without asking the server again.
+    rows = [RowView([c.cell(r, links) for c in columns], r.review_status == "waiting", id(r) in kept,
+                    category_of(r), location_of(r), search_text(r)) for r in sorted_rows(pool, ask)]
     return {
-        "columns": columns, "headers": _headers(columns, ask, path),
-        "rows": [RowView([c.cell(r, links) for c in columns], r.review_status == "waiting") for r in shown],
+        "columns": columns, "headers": _headers(columns, ask, path), "rows": rows,
         "categories": options(pool, ask, "category"), "locations": options(pool, ask, "location"),
-        "in_table": in_table, "added": added, "count": len(shown), "pool": len(pool),
+        "picker": picker(pool, [c.key for c in columns]), "count": len(kept), "pool": len(pool),
         "filtering": bool(ask.q or ask.categories or ask.locations),
         "clear_href": path + query(Ask(reviewed_only=ask.reviewed_only, columns=ask.columns, sort=ask.sort,
                                        desc=ask.desc)),

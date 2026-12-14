@@ -20,14 +20,14 @@
 
 {% macro menu(name, label, opts, clear_href, find=false) -%}
 {%- set chosen = opts | selectattr('on') | list -%}
-<details class="fm">
-<summary class="chip{% if chosen %} on{% endif %}">{{ label }}{% if chosen | length == 1 %}: {{ chosen[0].value }}{% elif chosen %}: {{ chosen | length }}{% endif %}{{ icon('chevron', 14) }}</summary>
+<details class="fm" data-menu="{{ name }}">
+<summary class="chip{% if chosen %} on{% endif %}"><span>{{ label }}<span class="chip-v">{% if chosen | length == 1 %}: {{ chosen[0].value }}{% elif chosen %}: {{ chosen | length }}{% endif %}</span></span>{{ icon('chevron', 14) }}</summary>
 <div class="pop tnum" role="group" aria-label="{{ label }}">
 {% if find %}<label class="sr" for="find-{{ name }}">Search {{ label | lower }}s</label><input id="find-{{ name }}" class="field find" type="search" placeholder="Street or ID" data-find>{% endif %}
 <div class="opts">
 {% for o in opts %}<label class="opt"><input type="checkbox" name="{{ name }}" value="{{ o.value }}"{% if o.on %} checked{% endif %}><span{% if o.value in ('Not grouped', 'Not mapped') %} class="muted"{% endif %}>{{ o.value }}</span><span class="n">{{ o.count }}</span></label>
 {% endfor %}</div>
-<div class="foot"><a class="clear" href="{{ clear_href }}">Clear</a><button type="submit" class="done">Done</button></div>
+<div class="foot"><a class="clear" href="{{ clear_href }}" data-clear="{{ name }}">Clear</a><button type="submit" class="done" data-close>Done</button></div>
 </div>
 </details>
 {%- endmacro %}
@@ -91,9 +91,10 @@
 
 <div class="ds-search">
 <label class="sr" for="rows-q">Filter rows</label>
-{{ icon('search', 18) }}<input id="rows-q" class="field" type="search" name="q" value="{{ ask.q }}" placeholder="Filter rows, for example benzene, IT02 or Papaw Place">
-{# The first submit button: Enter in the search box presses it, never the Reviewed only switch below #}
-<button type="submit" class="btn-light ds-go">Search</button>
+{{ icon('search', 18) }}<input id="rows-q" class="field" type="search" name="q" value="{{ ask.q }}" placeholder="Filter rows, for example benzene, TOC, IT02 or Papaw Place" autocomplete="off">
+{# The form's first submit button, so Enter never presses the Reviewed only switch. The page filters as you type;
+   without scripts, Enter sends the search. #}
+<button type="submit" class="sr" tabindex="-1" aria-hidden="true">Search</button>
 </div>
 
 <div class="ds-bar">
@@ -109,42 +110,46 @@
 {% else %}
 <button type="submit" name="flip" value="1" class="chip switch" role="switch" aria-checked="{{ 'true' if ask.reviewed_only else 'false' }}"><span class="knob{% if ask.reviewed_only %} on{% endif %}" aria-hidden="true"><span></span></span>Reviewed only</button>
 {% endif %}
-{% if filtering %}<a class="clear-all" href="{{ clear_href }}">{{ icon('clear', 14) }}Clear all</a>{% endif %}
-<span class="ds-count tnum"><strong>{{ count }}</strong> {{ 'row' if count == 1 else 'rows' }}</span>
+<a class="clear-all" href="{{ clear_href }}" data-clear="all"{% if not filtering %} hidden{% endif %}>{{ icon('clear', 14) }}Clear all</a>
+<span class="ds-count tnum" aria-live="polite"><strong id="ds-n">{{ count }}</strong> <span id="ds-n-w">{{ 'row' if count == 1 else 'rows' }}</span></span>
 
 <details class="fm cols">
 <summary class="chip">Columns{{ icon('chevron', 14) }}</summary>
 <div class="pop pop-cols" role="group" aria-label="Columns">
-<details class="in-table"><summary>In the table: {{ in_table | selectattr('on') | list | length }} columns{{ icon('chevron', 14) }}</summary>
-<div class="col-grid">{% for p in in_table %}<label class="opt"{% if not p.live %} data-tip="{{ p.tip }}"{% endif %}><input type="checkbox" name="col" value="{{ p.key }}"{% if p.on %} checked{% endif %}{% if not p.live %} disabled{% endif %}><span>{{ p.label }}</span></label>{% endfor %}</div>
+<details class="in-table"><summary>In the table: {{ picker.in_table | selectattr('on') | list | length }} columns{{ icon('chevron', 14) }}</summary>
+<div class="col-grid">{% for p in picker.in_table %}<label class="opt"><input type="checkbox" name="col" value="{{ p.key }}"{% if p.on %} checked{% endif %}{% if not p.live %} disabled{% endif %}><span>{{ p.label }}{% if not p.live %} <span class="why">always shown</span>{% endif %}</span></label>{% endfor %}</div>
 </details>
 <p class="pop-h">Add columns</p>
-<div class="col-grid">{% for p in added %}<label class="opt{% if not p.live %} off{% endif %}" data-tip="{{ p.tip }}"><input type="checkbox"{% if p.key %} name="col" value="{{ p.key }}"{% endif %}{% if p.on %} checked{% endif %}{% if not p.live %} disabled{% endif %}><span>{{ p.label }}</span></label>{% endfor %}</div>
-<div class="foot"><span class="muted">Always exported: latitude and longitude, where known</span><button type="submit" class="done">Done</button></div>
+<div class="col-grid">{% for p in picker.added %}<label class="opt"><input type="checkbox" name="col" value="{{ p.key }}"{% if p.on %} checked{% endif %}><span>{{ p.label }}</span></label>{% endfor %}</div>
+{% if picker.empty %}<p class="pop-h">No values in these rows</p>
+<div class="col-grid">{% for p in picker.empty %}<label class="opt off"><input type="checkbox" disabled><span>{{ p.label }}</span></label>{% endfor %}</div>{% endif %}
+<p class="pop-h">Not used in v1</p>
+<div class="col-grid">{% for p in picker.not_used %}<label class="opt off"><input type="checkbox" disabled><span>{{ p.label }}</span></label>{% endfor %}</div>
+<div class="foot"><span class="muted">Always exported: latitude and longitude, where known</span><button type="submit" class="done" data-apply>Done</button></div>
 </div>
 </details>
 </div>
 </form>
 
+<div class="ds-none" id="ds-none"{% if count %} hidden{% endif %}>
+<p><strong>No rows match these filters.</strong></p>
+<p><a href="{{ clear_href }}" data-clear="all">Clear all filters</a></p>
+</div>
 {% if rows %}
-<div class="dtw" role="region" aria-label="Dataset rows" tabindex="0">
+<div class="dtw" id="ds-table" role="region" aria-label="Dataset rows" tabindex="0"{% if not count %} hidden{% endif %}>
 <table class="dt tnum">
 <thead><tr>
-{% for h in headers %}<th scope="col" class="c-{{ h.column.key }}" aria-sort="{{ h.sort }}"{% if h.column.tip %} data-tip="{{ h.column.tip }}" data-tip-at="below"{% endif %}><a href="{{ h.href }}">{{ h.column.label }}{% if h.sort != 'none' %}<span class="sr">, sorted {{ h.sort }}</span>{% endif %}</a></th>{% endfor %}
+{% for h in headers %}<th scope="col" class="c-{{ h.column.key }}" aria-sort="{{ h.sort }}"><a href="{{ h.href }}" data-sort{% if h.column.tip %} data-tip="{{ h.column.tip }}" data-tip-at="below"{% endif %}>{{ h.column.label }}<span class="sort-i" aria-hidden="true">{% if h.sort == 'ascending' %}{{ icon('sort-up', 14) }}{% elif h.sort == 'descending' %}{{ icon('sort-down', 14) }}{% else %}{{ icon('sort', 14) }}{% endif %}</span>{% if h.sort != 'none' %}<span class="sr">, sorted {{ h.sort }}</span>{% endif %}</a></th>{% endfor %}
 </tr></thead>
 <tbody>
-{% for r in rows %}<tr{% if r.waiting %} class="waiting"{% endif %}>
+{% for r in rows %}<tr{% if r.waiting %} class="waiting"{% endif %} data-cat="{{ r.category }}" data-loc="{{ r.location }}" data-text="{{ r.text }}"{% if not r.shown %} hidden{% endif %}>
 {%- for c in r.cells %}{% set col = columns[loop.index0] %}{% set at = 'right' if loop.index0 < (r.cells | length) // 2 else 'left' %}
 {%- if col.key == 'analyte' %}<th scope="row" class="c c-analyte">{{ cell(c, at) }}</th>
+{%- elif col.key == 'sample' and r.waiting %}<td class="c c-sample k-mono">{{ cell(c, at) }}<span class="wait-tag">{{ icon('waiting', 14) }}Waiting</span></td>
 {%- else %}<td class="c c-{{ col.key }}{% if c.kind %} k-{{ c.kind }}{% endif %}">{{ cell(c, at) }}</td>{% endif %}
 {%- endfor %}</tr>
 {% endfor %}</tbody>
 </table>
-</div>
-{% else %}
-<div class="ds-none">
-<p><strong>No rows match these filters.</strong></p>
-<p><a href="{{ clear_href }}">Clear all filters</a></p>
 </div>
 {% endif %}
 {% endif %}
@@ -189,15 +194,83 @@
 
 {% block scripts %}
 <script>
-// The Location menu's search narrows its list as you type; nothing is sent until Done.
-document.querySelectorAll("[data-find]").forEach((input) => {
-  input.addEventListener("input", () => {
+// D-157: the Dataset works the way people expect. The search filters rows as you type; ticking a filter applies it
+// at once; menus close on a click outside or Escape; the page's address keeps up, so a refresh or a shared link
+// opens the same view. Every row is already on the page: nothing is fetched again.
+(() => {
+  const form = document.querySelector(".ds-form");
+  const menus = [...document.querySelectorAll("details.fm")];
+  const closeMenus = (except) => menus.forEach((m) => { if (m !== except) m.open = false; });
+  menus.forEach((m) => m.querySelector("summary").addEventListener("click", () => closeMenus(m)));
+  document.addEventListener("click", (e) => { if (!e.target.closest("details.fm")) closeMenus(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const open = menus.find((m) => m.open);
+    if (open) { open.open = false; open.querySelector("summary").focus(); return; }
+    const close = document.querySelector(".ex-x");  // the Export dialog
+    if (close) window.location.href = close.href;
+  });
+  // A menu's own search narrows its list
+  document.querySelectorAll("[data-find]").forEach((input) => input.addEventListener("input", () => {
     const text = input.value.toLowerCase();
     input.closest(".pop").querySelectorAll(".opt").forEach((o) => { o.hidden = !o.textContent.toLowerCase().includes(text); });
+  }));
+  const table = document.getElementById("ds-table");
+  if (!form || !table) return;
+  const rows = [...table.querySelectorAll("tbody tr")];
+  const search = document.getElementById("rows-q");
+  const boxes = (name) => [...form.querySelectorAll(`input[name="${name}"]`)];
+  const chosen = (name) => new Set(boxes(name).filter((b) => b.checked).map((b) => b.value));
+  const keeps = (row, s, skip) => (!s.q || row.dataset.text.includes(s.q))
+    && (skip === "category" || !s.category.size || s.category.has(row.dataset.cat))
+    && (skip === "location" || !s.location.size || s.location.has(row.dataset.loc));
+  const keyOf = { category: "cat", location: "loc" };
+  function sync(url, s) {
+    ["q", "category", "location"].forEach((k) => url.searchParams.delete(k));
+    if (s.raw) url.searchParams.set("q", s.raw);
+    s.category.forEach((v) => url.searchParams.append("category", v));
+    s.location.forEach((v) => url.searchParams.append("location", v));
+    return url;
+  }
+  function apply() {
+    const s = { raw: search.value.trim(), q: search.value.trim().toLowerCase(),
+                category: chosen("category"), location: chosen("location") };
+    let n = 0;
+    rows.forEach((r) => { const on = keeps(r, s, ""); r.hidden = !on; if (on) n += 1; });
+    for (const name of ["category", "location"]) {
+      const counts = {};
+      rows.forEach((r) => { if (keeps(r, s, name)) { const v = r.dataset[keyOf[name]]; counts[v] = (counts[v] || 0) + 1; } });
+      boxes(name).forEach((b) => { b.closest(".opt").querySelector(".n").textContent = counts[b.value] || 0; });
+      const picked = [...s[name]];
+      const menu = form.querySelector(`[data-menu="${name}"] summary`);
+      menu.querySelector(".chip-v").textContent = picked.length === 1 ? `: ${picked[0]}` : picked.length ? `: ${picked.length}` : "";
+      menu.classList.toggle("on", picked.length > 0);
+    }
+    document.getElementById("ds-n").textContent = n;
+    document.getElementById("ds-n-w").textContent = n === 1 ? "row" : "rows";
+    document.getElementById("ds-none").hidden = n > 0;
+    table.hidden = n === 0;
+    document.querySelectorAll('[data-clear="all"]').forEach((a) => { if (a.classList.contains("clear-all")) a.hidden = !(s.q || s.category.size || s.location.size); });
+    history.replaceState(null, "", sync(new URL(window.location.href), s));
+    document.querySelectorAll("a[data-sort], a.btn-dark.ds-export").forEach((a) => { a.href = sync(new URL(a.href), s).toString(); });
+  }
+  search.addEventListener("input", apply);
+  form.addEventListener("change", (e) => { if (e.target.name === "category" || e.target.name === "location") apply(); });
+  document.querySelectorAll("[data-clear]").forEach((a) => a.addEventListener("click", (e) => {
+    e.preventDefault();
+    const which = a.dataset.clear;
+    if (which === "all") search.value = "";
+    ["category", "location"].forEach((name) => { if (which === "all" || which === name) boxes(name).forEach((b) => { b.checked = false; }); });
+    apply();
+  }));
+  form.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", (e) => { e.preventDefault(); closeMenus(); }));
+  // Enter in the search box filters in place; only the Reviewed only switch and the Columns menu's Done reload
+  form.addEventListener("submit", (e) => {
+    const by = e.submitter;
+    if (by && (by.name === "flip" || by.hasAttribute("data-apply"))) return;
+    e.preventDefault();
+    apply();
   });
-});
-// Escape closes the Export dialog, as its Close button does.
-const close = document.querySelector(".ex-x");
-if (close) document.addEventListener("keydown", (e) => { if (e.key === "Escape") window.location.href = close.href; });
+})();
 </script>
 {% endblock %}

@@ -53,6 +53,7 @@ class DatasetRow:
     batch_id: str
     analyte: str
     analyte_printed: str
+    category: str | None  # D-147, D-152: by the method printed on the results page
     cas_number: str | None
     value: Decimal | None
     value_printed: str | None
@@ -192,7 +193,7 @@ def dataset_row(row: BaseRow, changes: Changes, status: str, levels: dict[str, l
         sources["location"] = Source(row.location_doc, row.location_page)
     return DatasetRow(
         sample_id=row.sample_code, batch_id=row.batch_code, analyte=row.analyte, analyte_printed=row.analyte_printed,
-        cas_number=row.cas_number, value=value, value_printed=lab.value_printed, unit=row.unit,
+        category=category(row.method_printed), cas_number=row.cas_number, value=value, value_printed=lab.value_printed, unit=row.unit,
         final_qualifier=final, lab_qualifier=lab.qualifier,
         validator_qualifier=None if validator is None else str(validator), bias=bias(final), detected=is_detected,
         mdl=row.mdl, mrl=row.mrl, method=str(out["method"]), method_printed=row.method_printed,
