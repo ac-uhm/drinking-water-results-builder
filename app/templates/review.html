@@ -14,7 +14,7 @@
 <span role="status" class="rv-state">{% if run.status == 'approved' %}Approved, answers locked{% elif practice_finished %}Practice finished{% else %}Ready for review{% endif %}</span>
 {% if practice %}<span class="chip-practice">Practice copy</span>{% endif %}
 </div>
-<p class="rv-docs"><span>Lab batch <span class="code">{{ run.batch_code }}</span></span>
+<p class="rv-docs"><span class="rv-batch" tabindex="0" data-tip="The samples one lab reported together" data-tip-at="start">Lab batch <span class="code">{{ run.batch_code }}</span></span>
 {% for d in documents %}<a href="/batches/{{ run.batch_code }}/documents/{{ d.doc_code }}">{{ (role_names.get(d.role) or 'Document') | capitalize }} <span class="code">{{ d.doc_code }}</span></a>{% endfor %}
 {% if cost %}<a class="cost-note" href="{{ cost.source_url }}" target="_blank" rel="noopener" data-tip="{{ cost.hover }}">{{ cost.short }}, model ran once</a>{% endif %}
 </p>

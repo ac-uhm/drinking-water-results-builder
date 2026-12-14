@@ -142,6 +142,7 @@ a{color:#1f1f1f}a:hover{color:#000000}
 .rv-docs{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;margin:6px 0 0;font-size:14px}
 .rv-docs a{text-decoration:none;color:var(--ink2)}
 .rv-docs a:hover{color:var(--ink);text-decoration:underline}
+.rv-batch{position:relative}
 .code{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;color:var(--label)}
 .cost-note{position:relative;font-size:13px;color:var(--label);text-decoration:none}
 .cost-note:hover{color:var(--ink);text-decoration:underline}

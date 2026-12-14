@@ -376,4 +376,4 @@ def test_previous_and_next_buttons_and_the_folding_question_panel(db: psycopg.Co
     assert 'rel="prev" aria-keyshortcuts="k">' in last and 'Next item' in last and 'rel="next"' not in last
     answering = client.get("/review/C22A016?tab=items&item=1&answer=match").text
     assert 'grid.classList.toggle("q-folded", false &&' in answering
-    assert "Lab batch <span" in first
+    assert 'data-tip="The samples one lab reported together" data-tip-at="start">Lab batch <span' in first
