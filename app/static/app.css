@@ -537,3 +537,25 @@ dialog.peek::backdrop{background:rgba(31,31,31,.45)}
 .peek-note{margin:0;font-size:13px;color:#5f5f5f}
 .peek-foot{display:flex;justify-content:flex-end;gap:12px}
 .peek-foot .btn-row{display:inline-flex;align-items:center;gap:8px}
+
+/* Batch page (slice 5) */
+.batch-page{max-width:1360px;margin:0 auto;padding:28px 24px 56px}
+.batch-page h2{font:600 24px "Source Serif 4",Georgia,serif;margin:0 0 18px}
+.batch-page h3{font-size:15px;margin:25px 0 14px}
+.batch-page [data-tip]{position:relative}
+.xp-summary,.xp-facts{display:flex;flex-wrap:wrap;gap:12px 26px;font-size:14px;align-items:center}
+.xp-summary{margin:16px 0 28px}.xp-facts{list-style:none;padding:0;margin:14px 0 0}
+.xp-content{border-top:1px solid #dedede;padding:28px 0;margin-top:28px}
+.xp-toolbar,.xp-header{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+.xp-toolbar h2{margin:0}.xp-filter,.xp-menus{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+.xp-filter button{border:1px solid #bdbdbd;background:white;border-radius:20px;padding:7px 13px;font:inherit;cursor:pointer}
+.xp-filter button[aria-pressed=true]{border-color:#024731;background:#e8f0ec;font-weight:700}
+.xp-menus{margin:20px 0}.xp-menus label{display:flex;align-items:center;gap:7px}.xp-menus select{font:inherit;padding:6px;max-width:300px}
+.xp-shelf{border-top:1px solid #1f1f1f}.xp-shelf summary{cursor:pointer;padding:14px 0;display:flex;gap:14px;align-items:center}.xp-shelf summary::after{content:'⌄';margin-left:auto}.xp-shelf[open] summary::after{content:'⌃'}.xp-shelf summary span{color:#5f5f5f;font-size:13px}
+.xp-row{display:flex;align-items:center;gap:24px;padding:12px 0;border-top:1px solid #e8e8e8}.xp-row-main{display:flex;align-items:center;gap:14px;flex:1;text-decoration:none;color:inherit}.xp-row-text{display:grid;gap:7px;font-size:13px}.xp-row-text strong{font-size:15px}.xp-muted .xp-row-main{color:#6a6a6a}.xp-row-main:hover strong{text-decoration:underline}
+.xp-stack{position:relative;display:block;flex:none;width:84px;height:104px}.xp-stack-lg{width:114px;height:128px}.xp-sheet{position:absolute;left:9px;top:8px;width:66px;height:86px;overflow:hidden;background:white;border:1px solid #aaa;border-radius:3px;box-shadow:0 1px 2px #0002;transform:translateX(-5px) rotate(-6deg)}.xp-sheet:nth-child(2){transform:translateX(5px) rotate(5deg)}.xp-sheet:nth-child(3){transform:none}.xp-stack-lg .xp-sheet{left:12px;width:91px;height:119px}.xp-stack.dim .xp-sheet{border-style:dashed;box-shadow:none}.xp-lines{position:absolute;inset:14px 8px 20px;background:repeating-linear-gradient(#ddd 0 2px,transparent 2px 8px)}.xp-sheet img{width:100%;height:100%;object-fit:cover;object-position:top}.xp-count{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);background:#fffe;padding:1px 5px;white-space:nowrap;font-size:10px;color:#333}
+.xp-status{display:inline-flex;align-items:center;border:1px solid #777;border-radius:20px;padding:3px 9px;font-size:12px;white-space:nowrap;color:#1f1f1f;text-decoration:none}.xp-id{display:inline-block;font:12px 'JetBrains Mono',monospace;color:#4a4a4a}.batch-meta{font-size:13px;color:#5f5f5f}
+.xp-other{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:30px}.xp-other summary{display:flex;align-items:center;gap:15px;cursor:pointer}.xp-other li{margin:10px 0}.xp-back{display:inline-block;margin-bottom:20px}.xp-header h1{display:inline;margin-right:10px}.xp-description{margin:12px 0;color:#4a4a4a}
+.xp-action{display:inline-flex;gap:10px;align-items:center;border-radius:9px;background:#024731;color:white;text-decoration:none;padding:10px 15px;font-weight:700}.xp-action span{border:1px solid white;border-radius:50%;width:25px;height:25px;display:grid;place-items:center}.xp-action b{margin-left:8px}.xp-bottom{display:flex;justify-content:flex-end;border-top:1px solid #ddd;padding-top:18px}
+.xp-why{border-collapse:collapse;width:min(600px,100%)}.xp-why td{border-bottom:1px solid #e8e8e8;padding:9px 15px 9px 0}.xp-doc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:25px}.xp-doc-card{display:flex;gap:14px;font-size:14px;align-items:flex-start}.xp-doc-card p{margin:7px 0;color:#4a4a4a;font-size:13px}
+.batch-page [hidden]{display:none !important}
