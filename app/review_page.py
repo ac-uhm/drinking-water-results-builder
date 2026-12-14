@@ -17,6 +17,7 @@ from app import rulebook as rulebook_file
 from app.batch_rows import READ_COPY
 from app.review_view import (
     ANSWERS,
+    CHECKED_FOR_TYPE,
     FACT_KINDS,
     GROUPS,
     NOTE_LABEL,
@@ -115,13 +116,18 @@ def _items(conn: psycopg.Connection, run: RunInfo) -> tuple[list[ItemView], list
     rows = queries.run_rows(conn, run.run_id)
     documents = queries.batch_documents(conn, run.batch_code)
     roles = {d.doc_code: d.role for d in documents}
-    urls = {d.doc_code: d.url for d in documents}
+    checked = sorted({doc for pages in CHECKED_FOR_TYPE.values() for doc, _ in pages} - set(roles))
+    urls = {**queries.document_urls(conn, checked), **{d.doc_code: d.url for d in documents}}
 
     def load_page(doc: str, number: int) -> queries.StoredPage | None:
         return queries.document_page(conn, doc, number)
 
+    def find_page(doc: str, phrase: str) -> int | None:
+        return queries.first_page_containing(conn, doc, phrase)
+
     views = build_items(run.batch_code, items, facts, rows, queries.item_result_ids(conn, run.run_id),
-                        queries.context_notes(conn, run.run_id), current_rulebook(), roles, urls, load_page)
+                        queries.context_notes(conn, run.run_id), current_rulebook(), roles, urls, load_page,
+                        find_page)
     return views, facts, rows
 
 
@@ -133,7 +139,7 @@ def _fact_rows(conn: psycopg.Connection, run: RunInfo, facts: list[queries.RunFa
         return queries.document_page(conn, doc, number)
 
     return [{"kind": FACT_KINDS.get(f.kind, f.kind), "fact": f,
-             "flag": plain_flags([f], roles, load_page)[0] if f.check_note else None} for f in facts]
+             "flag": next(iter(plain_flags([f], roles, load_page)), None)} for f in facts]
 
 
 def _groups(views: list[ItemView]) -> list[tuple[str, str, list[ItemView]]]:

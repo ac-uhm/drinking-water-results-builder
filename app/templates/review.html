@@ -14,7 +14,7 @@
 <span role="status" class="rv-state">{% if run.status == 'approved' %}Approved, answers locked{% elif practice_finished %}Practice finished{% else %}Ready for review{% endif %}</span>
 {% if practice %}<span class="chip-practice">Practice copy</span>{% endif %}
 </div>
-<p class="rv-docs"><span class="code">{{ run.batch_code }}</span>
+<p class="rv-docs"><span>Lab batch <span class="code">{{ run.batch_code }}</span></span>
 {% for d in documents %}<a href="/batches/{{ run.batch_code }}/documents/{{ d.doc_code }}">{{ (role_names.get(d.role) or 'Document') | capitalize }} <span class="code">{{ d.doc_code }}</span></a>{% endfor %}
 {% if cost %}<a class="cost-note" href="{{ cost.source_url }}" target="_blank" rel="noopener" data-tip="{{ cost.hover }}">{{ cost.short }}, model ran once</a>{% endif %}
 </p>
@@ -68,6 +68,15 @@
 {% if tab == 'items' and current %}
 {% set ev = current.evidence[page_index] if current.evidence else none %}
 <main class="rv-grid tnum" id="rv-grid">
+<script>
+// Both side panels open as the reviewer last left them (the list folds by itself on narrow windows), set before
+// the page is drawn so nothing jumps. The question panel stays open while an answer or an error is showing.
+(() => {
+  const grid = document.getElementById("rv-grid"), list = localStorage.getItem("items-list-folded");
+  grid.classList.toggle("folded", list === null ? window.innerWidth < 1100 : list === "1");
+  grid.classList.toggle("q-folded", {{ 'false' if answer_key or error else 'true' }} && localStorage.getItem("question-panel-folded") === "1");
+})();
+</script>
 <nav class="ilist" aria-label="Items in this batch">
 <div class="ilist-top"><h2>{{ total }} items</h2>
 <button type="button" class="fold-btn" id="fold" aria-controls="ilist-body" aria-expanded="true" data-tip="Hide the list" data-tip-at="right">{{ icon('panel', 18) }}<span class="sr">Hide or show the list of items</span></button></div>
@@ -93,14 +102,17 @@
 
 <section class="pdfpane" aria-labelledby="ev-h">
 {% if ev %}
-<div class="pdf-top"><h2 id="ev-h">{{ ev.title }} <span class="code">{{ ev.doc_code }}</span></h2>
-{% if current.evidence | length > 1 %}<div class="page-tabs" role="tablist" aria-label="Pages for this item">{% for e in current.evidence %}<a role="tab" aria-selected="{{ 'true' if loop.index0 == page_index else 'false' }}" class="page-tab{% if loop.index0 == page_index %} on{% endif %}" href="{{ base }}?tab=items&amp;item={{ current.n }}&amp;page={{ loop.index0 }}{% if answer_key %}&amp;answer={{ answer_key }}{% endif %}">{{ e.title }}</a>{% endfor %}</div>{% endif %}
-<a class="pdfgo" href="{{ ev.pdf_url }}" target="_blank" rel="noopener">{{ icon('pdf', 15) }}Open the PDF</a></div>
+<div class="pdf-top">
+{% if current.evidence | length > 1 %}<h2 id="ev-h" class="sr">{{ ev.title }}, {{ ev.doc_code }}</h2>
+<div class="page-tabs" role="tablist" aria-label="Pages for this item">{% for e in current.evidence %}<a role="tab" aria-selected="{{ 'true' if loop.index0 == page_index else 'false' }}" class="page-tab{% if loop.index0 == page_index %} on{% endif %}" href="{{ base }}?tab=items&amp;item={{ current.n }}&amp;page={{ loop.index0 }}{% if answer_key %}&amp;answer={{ answer_key }}{% endif %}">{{ e.title }}</a>{% endfor %}</div>
+<span class="code">{{ ev.doc_code }}</span>
+{% else %}<h2 id="ev-h">{{ ev.title }} <span class="code">{{ ev.doc_code }}</span></h2>{% endif %}
+<a class="pdfgo" href="{{ ev.pdf_url }}" target="_blank" rel="noopener" data-tip="Open {{ ev.doc_code }} at page {{ ev.page_number }}" data-tip-at="end">{{ icon('pdf', 18) }}<span class="sr">Open {{ ev.doc_code }} at page {{ ev.page_number }}</span></a></div>
 <div class="viewer" data-scroll="{{ ev.boxes[0].y if ev.boxes else 0 }}">
 {% if ev.img_url %}
 <div class="pimg" role="img" aria-label="{{ ev.label }}{% if ev.boxes %}, with the line{{ 's' if ev.boxes | length > 1 }} it rests on boxed and numbered{% endif %}">
 <img src="{{ ev.img_url }}" alt="">
-{% for b in ev.boxes %}{% set r = ev.box_rows[loop.index0] if ev.box_rows else none %}<span class="ann box show"{% if r %} data-row="{{ r }}"{% endif %} style="left: {{ b.x }}%; top: {{ b.y }}%; width: {{ b.w }}%; height: {{ b.h }}%">{% if r %}<span class="nb">{{ r }}</span>{% endif %}</span>{% endfor %}
+{% for b in ev.boxes %}{% set rs = ev.box_rows[loop.index0] if ev.box_rows else [] %}<span class="ann box show"{% if rs %} data-rows="{{ rs | join(' ') }}"{% endif %} style="left: {{ b.x }}%; top: {{ b.y }}%; width: {{ b.w }}%; height: {{ b.h }}%">{% if rs %}<span class="nbs{% if ev.badges_right[loop.index0] %} end{% endif %}">{% for r in rs %}<span class="nb">{{ r }}</span>{% endfor %}</span>{% endif %}</span>{% endfor %}
 </div>
 {% else %}
 <div class="pnone"><p>This page has no picture in the app.</p><a class="go" href="{{ ev.pdf_url }}" target="_blank" rel="noopener">Open the PDF at p. {{ ev.page_number }}</a></div>
@@ -110,12 +122,15 @@
 </section>
 
 <section class="qpanel" aria-labelledby="q-h">
+<div class="q-top"><p class="q-meta">Item {{ current.n }} of {{ total }} {{ status_icon(current, 16) }}<span class="mk-word">{{ current.status }}</span></p>
+<button type="button" class="fold-btn q-fold" id="qfold" aria-controls="q-body" aria-expanded="true" data-tip="Hide the question" data-tip-at="left">{{ icon('panel', 18) }}<span class="sr">Hide or show the question</span></button></div>
+<div class="q-body" id="q-body">
 {% if error %}{{ alert("That answer wasn't saved", error, kind='err') }}{% endif %}
-<p class="q-meta">Item {{ current.n }} of {{ total }} {{ status_icon(current, 16) }}<span class="mk-word">{{ current.status }}</span></p>
 <h2 id="q-h" class="q-h">{{ current.question }}</h2>
 {% if current.detail %}<p class="q-says">{{ current.detail }}</p>{% endif %}
-{% if current.rows %}<dl class="q-rows">{% for label, value in current.rows %}{% set shown = ev and loop.index in ev.box_rows %}
-<div class="q-row"{% if shown %} data-row="{{ loop.index }}" role="button" tabindex="0" aria-label="{{ label }}: show its line{{ 's' if ev.box_rows.count(loop.index) > 1 }} on the page"{% endif %}><span>{% if shown %}<span class="nb">{{ loop.index }}</span>{% endif %}</span><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>{% endif %}
+{% if current.checked %}<p class="q-checked">Checked: {% for name, link in current.checked %}<a href="{{ link }}"{% if link.startswith('http') %} target="_blank" rel="noopener"{% endif %}>{{ name }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+{% if current.rows %}<dl class="q-rows">{% for label, value in current.rows %}{% set shown = ev and loop.index in ev.rows_shown %}{% set elsewhere = none if shown else current.page_of(loop.index) %}
+<div class="q-row"{% if shown %} id="row-{{ loop.index }}" data-row="{{ loop.index }}" role="button" tabindex="0" aria-label="{{ label }}: show its line{{ 's' if ev.boxes_for(loop.index) > 1 }} on the page"{% endif %}><span>{% if shown %}<span class="nb">{{ loop.index }}</span>{% elif elsewhere is not none %}{% set there = current.evidence[elsewhere] %}<a class="nb nb-go" href="{{ base }}?tab=items&amp;item={{ current.n }}&amp;page={{ elsewhere }}{% if answer_key %}&amp;answer={{ answer_key }}{% endif %}#row-{{ loop.index }}" data-tip="On {{ there.title }}" data-tip-at="right">{{ loop.index }}<span class="sr">: {{ label }}, on {{ there.title }}</span></a>{% endif %}</span><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>{% endif %}
 {% for f in current.flags %}{{ alert(f.title, f.text, f.todo, mark='flag') }}{% endfor %}
 
 <div class="q-section">
@@ -171,6 +186,11 @@
 {% endif %}
 </div>
 
+<nav class="q-nav" aria-label="Move between items">
+{% if current.n > 1 %}<a class="btn-quiet" href="{{ base }}?tab=items&amp;item={{ current.n - 1 }}" rel="prev" aria-keyshortcuts="k">{{ icon('back', 16) }}Previous item</a>{% else %}<span class="btn-quiet off" aria-disabled="true">{{ icon('back', 16) }}Previous item</span>{% endif %}
+{% if current.n < total %}<a class="btn-quiet" href="{{ base }}?tab=items&amp;item={{ current.n + 1 }}" rel="next" aria-keyshortcuts="j">Next item{{ icon('open', 16) }}</a>{% else %}<span class="btn-quiet off" aria-disabled="true">Next item{{ icon('open', 16) }}</span>{% endif %}
+</nav>
+
 <details class="bg">
 <summary>Background {{ icon('chevron', 16) }}</summary>
 {% if current.rule_title %}<p class="bg-item"><strong>{{ current.rule_title }}</strong><br>
@@ -180,6 +200,7 @@
 <a href="/batches/{{ run.batch_code }}/documents/{{ f.doc_code }}?page={{ f.page_number }}">{{ (role_names.get(doc_roles.get(f.doc_code, ''), 'report')) | capitalize }}, p. {{ f.page_number }} <span class="code">{{ f.doc_code }}</span></a></p>
 {% endfor %}
 </details>
+</div>
 </section>
 </main>
 {% endif %}
@@ -229,7 +250,7 @@
 
 {% if done and run.status == 'approved' %}
 <div class="overlay"><div role="dialog" aria-modal="true" aria-labelledby="done-h" class="dialog">
-<h2 id="done-h">{{ run.batch_code }} approved</h2>
+<h2 id="done-h">Lab batch {{ run.batch_code }} approved</h2>
 <p class="muted">{{ rows | length }} rows move to the Dataset. Answers are locked.</p>
 <a class="btn-dark wide" href="/review?tab=approved">Back to the queue</a>
 <a class="btn-light wide" href="{{ base }}?tab=items">Stay on this batch</a>
@@ -240,39 +261,55 @@
 <script>
 // The page picture: bring the first boxed line into view. Clicking a numbered table row (or Enter on it) moves the
 // picture to that row's boxes and highlights them for a moment; nothing moves on hover (R-03).
+// A box low on the page can sit below the window even with the picture scrolled to its end (the pane starts under
+// the header); then the window moves just enough to show it.
+const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reveal = (box) => {
+  if (box && box.getBoundingClientRect().bottom > window.innerHeight) box.scrollIntoView({block: "nearest", behavior: still ? "auto" : "smooth"});
+};
 document.querySelectorAll(".viewer").forEach((v) => {
   const img = v.querySelector("img");
-  const go = () => { v.scrollTop = Math.max(0, Number(v.dataset.scroll) / 100 * v.scrollHeight - 140); };
+  const go = () => {
+    v.scrollTop = Math.max(0, Number(v.dataset.scroll) / 100 * v.scrollHeight - 140);
+    if (!location.hash.startsWith("#row-")) reveal(v.querySelector(".ann.box"));
+  };
   if (img && !img.complete) img.addEventListener("load", go); else go();
 });
-const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 document.querySelectorAll(".q-row[data-row]").forEach((row) => {
-  const boxes = [...document.querySelectorAll(`.ann.box[data-row="${row.dataset.row}"]`)];
+  const boxes = [...document.querySelectorAll(`.ann.box[data-rows~="${row.dataset.row}"]`)];
   const viewer = document.querySelector(".viewer");
   const show = () => {
     if (!boxes.length || !viewer) return;
-    viewer.scrollTo({top: Math.max(0, boxes[0].offsetTop - viewer.clientHeight / 3), behavior: still ? "auto" : "smooth"});
+    viewer.scrollTo({top: Math.max(0, boxes[0].offsetTop - viewer.clientHeight / 3), behavior: "auto"});
+    reveal(boxes[0]);
     boxes.forEach((b) => b.classList.add("hot"));
     setTimeout(() => boxes.forEach((b) => b.classList.remove("hot")), 2000);
   };
   row.addEventListener("click", show);
   row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(); } });
+  if (location.hash === `#row-${row.dataset.row}`) {  // arrived from a row number on another page tab
+    const img = document.querySelector(".viewer img");
+    if (img && !img.complete) img.addEventListener("load", show); else show();
+  }
 });
-// The items list folds to a strip; the browser remembers (R-02).
-const grid = document.getElementById("rv-grid"), fold = document.getElementById("fold");
-if (grid && fold) {
-  const set = (folded) => {
-    grid.classList.toggle("folded", folded);
-    fold.setAttribute("aria-expanded", String(!folded));
-    fold.dataset.tip = folded ? "Show the list" : "Hide the list";
-  };
-  set(localStorage.getItem("items-list-folded") === "1");
-  fold.addEventListener("click", () => {
-    const folded = !grid.classList.contains("folded");
-    localStorage.setItem("items-list-folded", folded ? "1" : "0");
-    set(folded);
+// The items list and the question panel each fold to a strip; the browser remembers (R-02, APC's note).
+const grid = document.getElementById("rv-grid");
+[["fold", "folded", "items-list-folded", "list"], ["qfold", "q-folded", "question-panel-folded", "question"]]
+  .forEach(([id, cls, key, what]) => {
+    const button = document.getElementById(id);
+    if (!grid || !button) return;
+    const show = (folded) => {
+      button.setAttribute("aria-expanded", String(!folded));
+      button.dataset.tip = `${folded ? "Show" : "Hide"} the ${what}`;
+    };
+    show(grid.classList.contains(cls));
+    button.addEventListener("click", () => {
+      const folded = !grid.classList.contains(cls);
+      grid.classList.toggle(cls, folded);
+      localStorage.setItem(key, folded ? "1" : "0");
+      show(folded);
+    });
   });
-}
 // J and K move between items, as in an inbox, unless you are typing.
 const order = [...document.querySelectorAll(".ii")].sort((a, b) => a.dataset.n - b.dataset.n);
 const here = order.findIndex((a) => a.hasAttribute("aria-current"));
