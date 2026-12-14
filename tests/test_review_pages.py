@@ -335,9 +335,30 @@ def test_spot_checks_show_the_page_as_printed_and_the_codes_reading_in_one_form(
     for check in items_of(db)[4:]:
         printed, read = check.rows[0][1], check.rows[1][1]
         assert re.fullmatch(r"\S+ (ug/L|mg/L), (Q: \S+|no qualifier)", printed), printed
-        assert re.fullmatch(r"(Detected|Not detected), \S+ (µg/L|mg/L), (qualifier \S+|no qualifier)", read), read
+        assert re.fullmatch(r"(Detected|Not detected) at \S+ (µg/L|mg/L) \((\S+|no qualifier)\)", read), read
         assert all(rows == [1] for rows in check.evidence[0].box_rows)  # the value's row and its unit's heading
         assert len(check.evidence[0].boxes) == 2
+
+
+def test_fixing_a_spot_check_edits_the_codes_reading_and_keeps_a_non_detect_a_non_detect(
+        db: psycopg.Connection) -> None:
+    """The Fix form offers only the code's reading, prefilled in the form app/rules.py reads back; the evidence
+    sentence on item 3 is not a field. A non-detect fixed to another limit stays a non-detect (R9)."""
+    from app.rules import FixedReading, parse_fix, read_fixed_value
+
+    outcome = prepared(db)
+    client = signed_in(REVIEWER)
+    form = client.get("/review/C22A016?tab=items&item=5&answer=fix").text
+    prefill = re.search(r'name="row_0" value="([^"]+)"', form)
+    assert prefill is not None and 'name="row_1"' not in form and prefill.group(1).startswith("Not detected at ")
+    edited = re.sub(r"\d+\.\d+", "9.99", prefill.group(1))
+    assert "error" not in answer(client, 5, "fix", "The page prints 9.99.", row_0=edited)
+    saved = db.execute("SELECT corrected_value FROM decisions d JOIN review_items i ON i.id = d.review_item_id "
+                       "WHERE i.run_id = %s AND d.choice = 'correct'", (outcome.run_id,)).fetchone()
+    assert saved is not None
+    assert read_fixed_value(parse_fix(saved[0])["Read by the code"]) == FixedReading(None, "9.99", "U")
+    qualifier_form = client.get("/review/C22A016?tab=items&item=3&answer=fix").text
+    assert 'name="row_1"' in qualifier_form and 'name="row_2"' not in qualifier_form
 
 
 def test_previous_and_next_buttons_and_the_folding_question_panel(db: psycopg.Connection) -> None:

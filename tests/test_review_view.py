@@ -1,6 +1,8 @@
 """How Review finds and numbers its boxes, settles the TOC flag and writes spot checks (D-154, D-162). Plain
 Python on stored words shaped like PyMuPDF's: x0, y0, x1, y1, text, block, line, word number."""
 
+from decimal import Decimal
+
 from app.review_view import (
     SAME_NAMES,
     Box,
@@ -94,8 +96,19 @@ def test_a_spot_check_shows_the_page_as_printed_and_the_codes_reading_in_one_for
     """APC's notes on items 5 and 9: the unit as printed, the Q column, "no qualifier" when it is blank."""
     assert printed_form("2.00", "ug/L", "U") == "2.00 ug/L, Q: U"
     assert printed_form("1.88", "mg/L", "") == "1.88 mg/L, no qualifier"
-    assert code_form("2.00", "ug/L", "U") == "Not detected, 2.00 µg/L, qualifier U"
-    assert code_form("1.88", "mg/L", " ") == "Detected, 1.88 mg/L, no qualifier"
+    assert code_form("2.00", "ug/L", "U") == "Not detected at 2.00 µg/L (U)"
+    assert code_form("1.88", "mg/L", " ") == "Detected at 1.88 mg/L (no qualifier)"
+
+
+def test_a_fix_that_starts_from_the_codes_reading_keeps_its_qualifier_in_the_dataset() -> None:
+    """A reviewer fixes a spot check by editing the code's reading; only the number changes, and app/rules.py must
+    still read a non-detect as U and a J as J, or a fix would turn a non-detect into a detect at its limit."""
+    from app.rules import FixedReading, read_fixed_value
+
+    assert read_fixed_value(code_form("2.50", "ug/L", "U")) == FixedReading(None, "2.50", "U")
+    assert read_fixed_value(code_form("2.50", "ug/L", "UJ")) == FixedReading(None, "2.50", "UJ")
+    assert read_fixed_value(code_form("1.95", "mg/L", "J")) == FixedReading(Decimal("1.95"), "1.95", "J")
+    assert read_fixed_value(code_form("1.95", "mg/L", "")) == FixedReading(Decimal("1.95"), "1.95", None)
 
 
 def test_a_box_made_for_rows_keeps_them_and_a_spot_checks_boxes_are_row_1() -> None:

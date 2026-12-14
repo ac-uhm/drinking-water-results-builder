@@ -160,7 +160,7 @@
 {% if answer_key == key %}
 <form method="post" action="{{ base }}/items/{{ current.n }}/answer" class="answer-form">
 <input type="hidden" name="answer" value="{{ answer_key }}">
-{% if answer_key == 'fix' %}{% for label, value in current.rows %}<label class="field-l small">{{ label }}<input class="field" name="row_{{ loop.index0 }}" value="{{ '' if value == 'Not stated' else value }}"></label>{% endfor %}{% endif %}
+{% if answer_key == 'fix' %}{% for label, value in current.fix_rows %}<label class="field-l small">{{ label }}<input class="field" name="row_{{ loop.index0 }}" value="{{ '' if value == 'Not stated' else value }}"></label>{% endfor %}{% endif %}
 <label class="field-l">{{ note_label }}<textarea class="field" name="note" rows="3"{% if answer_key != 'match' %} required{% endif %} autofocus></textarea></label>
 <div class="form-buttons"><button type="submit" class="btn-dark">Save answer</button><a href="{{ base }}?tab=items&amp;item={{ current.n }}">Cancel</a></div>
 </form>

@@ -46,6 +46,8 @@ SAME_NAMES = {"Total Organic Carbon": "TOC"}
 CHECKED_FOR_TYPE: dict[str, tuple[tuple[str, int | None], ...]] = {
     "220113-I1-JT01": (("DOC-0041", 3), ("DOC-0077", 3), ("DOC-0005", None))}
 
+REASON_LABEL = "Why the results were flagged"  # the row quoting the validator's reason for its qualifier
+
 PageLoader = Callable[[str, int], StoredPage | None]
 PageFinder = Callable[[str, str], int | None]  # the first page of a document that prints a phrase
 
@@ -138,6 +140,14 @@ class ItemView:
     def group(self) -> str:
         return GROUP_OF.get(self.kind, "facts")
 
+    @property
+    def fix_rows(self) -> list[tuple[str, str]]:
+        """The rows Fix the value lets the reviewer change: a spot check's fix is the code's reading (app/rules.py
+        reads it by that label); a row quoting the evidence, such as the validator's sentence, is not a value."""
+        if self.kind == "transcription_check":
+            return [row for row in self.rows if row[0] == "Read by the code"]
+        return [row for row in self.rows if not row[0].startswith(REASON_LABEL)]
+
     def page_of(self, n: int) -> int | None:
         """The first of the item's pages whose boxes show table row n, so the row can lead there."""
         return next((i for i, page in enumerate(self.evidence) if n in page.rows_shown), None)
@@ -226,10 +236,12 @@ def printed_form(value: str, unit: str, qualifier: str) -> str:
 
 def code_form(value: str, unit: str, qualifier: str) -> str:
     """The same value as the code read it, in one form for every result: detected or not (R9: a U result is a
-    non-detect, reported at the printed value), the value in the dataset's unit, and the qualifier."""
+    non-detect, reported at the printed value), the value in the dataset's unit, and the qualifier in brackets, such
+    as "Not detected at 2.00 µg/L (U)" or "Detected at 1.88 mg/L (no qualifier)". A reviewer's fix starts from this
+    text, and app/rules.py (read_fixed_value) reads it back the same way."""
     q = qualifier.strip()
     detected = "Not detected" if q.upper().startswith("U") else "Detected"
-    return f"{detected}, {value} {UNIT_SYMBOLS.get(unit, unit)}, " + (f"qualifier {q}" if q else "no qualifier")
+    return f"{detected} at {value} {UNIT_SYMBOLS.get(unit, unit)} ({q or 'no qualifier'})"
 
 
 def _qualifier_item(facts: list[RunFact], rows: list[RunRow]) -> tuple[str, str, list[tuple[str, str]], str]:
@@ -596,7 +608,7 @@ def build_items(batch_code: str, items: list[RunItem], facts: list[RunFact], row
         text = item_text(item, item_facts, rows, spot, role, checks)
         reason = _qualifier_reason(item_facts, find_page, load_page)
         if reason:
-            text.rows.append((f"Why the results were flagged {item_facts[0].qualifier}", reason[3]))
+            text.rows.append((f"{REASON_LABEL} {item_facts[0].qualifier}", reason[3]))
         rule_id, rule_title, rule_text = rule_for(item.kind, item_facts, book)
         latest = item.state.latest
         view = ItemView(

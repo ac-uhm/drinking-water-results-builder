@@ -205,7 +205,7 @@ def submit_answer(conn: psycopg.Connection, run: RunInfo, user: User, n: int, ke
         return "There is no such item.", 1
     view = views[n - 1]
     choice = ANSWER_KEYS.get(key, key)
-    corrected = fix_text(view.rows, submitted_rows) if choice == "correct" else None
+    corrected = fix_text(view.fix_rows, submitted_rows) if choice == "correct" else None
     problem = answer_problem(run.status, run.practice_of_run_id is not None, user.role, choice, corrected,
                              note, view.state)
     if problem:
