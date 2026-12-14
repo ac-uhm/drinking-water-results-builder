@@ -28,17 +28,21 @@ ZOOM = 1.5  # the page is shown at 1.5 pixels per PDF point, so a landscape tabl
 class Find:
     """What to box on the page. The first that applies is used: a results row (sample and analyte), a limits row
     (method and analyte), DOC-0005's level row (level: the analyte as DOC-0005 prints it), or the lines printing any
-    of the terms."""
+    of the terms. With across, a term's box runs along its printed table row (a validator's row: sample, result,
+    qualifier and reason); with whole, it takes in the term's whole paragraph (a sentence over several lines)."""
 
     sample: str = ""
     analyte: str = ""
     method: str = ""
     level: str = ""
     terms: tuple[str, ...] = ()
+    across: bool = False
+    whole: bool = False
 
     def pairs(self) -> list[tuple[str, str]]:
         named = [("sample", self.sample), ("analyte", self.analyte), ("method", self.method), ("level", self.level)]
-        return [(k, v) for k, v in named if v] + [("term", t) for t in self.terms if t]
+        flags = [("across", "1")] * self.across + [("whole", "1")] * self.whole
+        return [(k, v) for k, v in named if v] + [("term", t) for t in self.terms if t] + flags
 
 
 @dataclass(frozen=True)
@@ -61,7 +65,8 @@ def ask_from(params: dict[str, list[str]]) -> tuple[str, Find, str]:
         return (params.get(name) or [""])[-1].strip()
 
     terms = tuple(t.strip() for t in params.get("term", []) if t.strip())
-    return one("batch"), Find(one("sample"), one("analyte"), one("method"), one("level"), terms), one("label")
+    return one("batch"), Find(one("sample"), one("analyte"), one("method"), one("level"), terms,
+                              one("across") == "1", one("whole") == "1"), one("label")
 
 
 # ---------- Placing boxes from the page's stored words ----------
@@ -73,14 +78,26 @@ def _percent(box: tuple[float, float, float, float], page: StoredPage) -> Box:
                round((x1 - x0 + 2 * BOX_PADDING) / width * 100, 2), round((y1 - y0 + 2 * BOX_PADDING) / height * 100, 2))
 
 
-def _lines(words: list[Word]) -> list[tuple[str, tuple[float, float, float, float]]]:
-    """The page's printed lines in reading order, each with its text and the box around its words."""
+Extent = tuple[float, float, float, float]
+
+
+def _around(words: list[Word]) -> Extent:
+    return (min(w[0] for w in words), min(w[1] for w in words), max(w[2] for w in words), max(w[3] for w in words))
+
+
+def _lines(words: list[Word], whole: bool = False) -> list[tuple[str, Extent]]:
+    """The page's printed lines in reading order, each with its text and the box around its words; with whole, its
+    paragraphs (the reader's blocks) instead."""
     grouped: dict[tuple[int, int], list[Word]] = {}
     for word in words:
-        grouped.setdefault((word[5], word[6]), []).append(word)
-    return [(" ".join(w[4] for w in line), (min(w[0] for w in line), min(w[1] for w in line),
-                                             max(w[2] for w in line), max(w[3] for w in line)))
-            for line in grouped.values()]
+        grouped.setdefault((word[5], 0 if whole else word[6]), []).append(word)
+    return [(" ".join(w[4] for w in line), _around(line)) for line in grouped.values()]
+
+
+def _along(words: list[Word], line: Extent) -> Extent:
+    """A line widened to its whole printed row: every word whose middle is level with it."""
+    row = [w for w in words if line[1] <= (w[1] + w[3]) / 2 <= line[3]]
+    return _around(row)
 
 
 def row_boxes(batch_code: str, page: StoredPage, sample: str, analyte: str) -> list[Box]:
@@ -118,11 +135,13 @@ def level_boxes(page: StoredPage, name: str) -> list[Box]:
                       max(b[3] for b in cells)), page)]
 
 
-def term_boxes(page: StoredPage, terms: tuple[str, ...]) -> list[Box]:
-    """Each line that prints one of the terms as whole words, such as a sample ID or "HACH Method 10267"."""
+def term_boxes(page: StoredPage, terms: tuple[str, ...], across: bool = False, whole: bool = False) -> list[Box]:
+    """Each line that prints one of the terms as whole words, such as a sample ID or "HACH Method 10267"; across
+    widens it to its table row, whole takes its paragraph."""
+    words = as_words(page.words)
     patterns = [re.compile(rf"(?<![\w.-]){re.escape(t)}(?![\w-])", re.IGNORECASE) for t in terms if t]
-    return [_percent(box, page) for text, box in _lines(as_words(page.words))
-            if any(p.search(text) for p in patterns)]
+    found = [box for text, box in _lines(words, whole) if any(p.search(text) for p in patterns)]
+    return [_percent(_along(words, box) if across else box, page) for box in found]
 
 
 def boxes_for(batch_code: str, page: StoredPage, find: Find) -> list[Box]:
@@ -134,7 +153,7 @@ def boxes_for(batch_code: str, page: StoredPage, find: Find) -> list[Box]:
         return limit_boxes(batch_code, page, find.method, find.analyte)
     if find.level:
         return level_boxes(page, find.level)
-    return term_boxes(page, find.terms)
+    return term_boxes(page, find.terms, find.across, find.whole)
 
 
 # ---------- The pop-up ----------

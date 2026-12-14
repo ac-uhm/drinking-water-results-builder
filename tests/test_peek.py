@@ -29,7 +29,7 @@ def page(conn: psycopg.Connection, doc: str, number: int) -> queries.StoredPage:
 # ---------- Without the database ----------
 
 def test_the_address_reads_back_what_it_writes() -> None:
-    find = Find(sample="220113-I1-IT02", analyte="Total Organic Carbon", terms=("a", "b"))
+    find = Find(sample="220113-I1-IT02", analyte="Total Organic Carbon", terms=("a", "b"), across=True)
     url = peek_url("DOC-0041", 39, "C22A016", find, "Total Organic Carbon, TOC by 415.3")
     assert url.startswith("/peek/DOC-0041/39?batch=C22A016&sample=220113-I1-IT02")
     query = dict[str, list[str]]()
@@ -67,6 +67,19 @@ def test_terms_box_the_lines_that_print_them_as_whole_words(loaded_db: psycopg.C
     narrative = page(loaded_db, "DOC-0041", 2)
     assert len(boxes_for("C22A016", narrative, Find(terms=("1.5 mg/L",)))) == 1  # never "15.0 mg/L"
     assert len(boxes_for("C22A016", narrative, Find(terms=("HACH Method 10267",)))) == 3
+
+
+def test_a_validators_row_runs_through_its_qualifier_and_a_trip_blank_boxes_its_sentence(
+        loaded_db: psycopg.Connection) -> None:
+    p2 = page(loaded_db, "DOC-0077", 2)
+    [cell] = boxes_for("C22A016", p2, Find(terms=("220113-I1-IT01",)))
+    [row] = boxes_for("C22A016", p2, Find(terms=("220113-I1-IT01",), across=True))
+    assert row.w > 2 * cell.w and row.x + row.w > 85  # from the lab group to the reason code L
+    assert abs(row.y - cell.y) < 0.5
+    p3 = page(loaded_db, "DOC-0077", 3)
+    [sentence] = boxes_for("C22A016", p3, Find(terms=("trip blank",), whole=True))
+    [last_line] = boxes_for("C22A016", p3, Find(terms=("trip blank",)))
+    assert sentence.h > 2 * last_line.h  # "Samples: 220113-I1-HT01, ... are identified as trip blank samples."
 
 
 # ---------- The route ----------

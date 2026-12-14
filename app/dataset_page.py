@@ -188,7 +188,7 @@ def _qualifier(row: DatasetRow, links: Links) -> Cell:
     by_validator = row.validator_qualifier is not None and row.final_qualifier == row.validator_qualifier
     if by_validator:
         return Cell((links.part(row, row.final_qualifier, row.sources.get("validator_qualifier"),
-                                "From the validation report", Find(terms=(row.sample_id,)),
+                                "From the validation report", Find(terms=(row.sample_id,), across=True),
                                 f"Validator's qualifier {row.final_qualifier} for {row.sample_id}"),), "qual")
     return Cell((links.part(row, row.final_qualifier, Source(row.source_doc_id, row.source_page), "From the lab report",
                             row_find(row), f"Lab qualifier {row.final_qualifier} for {printed_as(row)}"),), "qual")
@@ -199,12 +199,13 @@ def _location(row: DatasetRow, links: Links) -> Cell:
         return Cell((Part(NOT_MAPPED, tip=WHY_NOT_MAPPED.get(row.location_status, words(row.location_status))),),
                     "muted")
     return Cell((links.part(row, row.location, row.sources.get("location"), "",
-                            Find(terms=(row.sample_id, row.location_id or "")),
+                            Find(terms=(row.sample_id, row.location_id or "", row.location)),
                             f"{row.location} for {row.sample_id}"),))
 
 
 def _sample_type(row: DatasetRow, links: Links) -> Cell:
-    find = Find(terms=(row.sample_id,))
+    # A trip blank is stated in a sentence ("... are identified as trip blank samples"): box the sentence
+    find = Find(terms=("trip blank",), whole=True) if row.sample_type == "trip_blank" else Find(terms=(row.sample_id,))
     if not row.sample_type:
         return Cell((links.part(row, "Not stated", row.sources.get("sample_type"), "No report states it", find,
                                 f"Sample type for {row.sample_id}"),), "muted")
@@ -323,7 +324,8 @@ def _with_page(name: str, kind: str = "") -> CellMaker:
     def cell(row: DatasetRow, links: Links) -> Cell:
         value = getattr(row, name)
         # A qualifier such as J is too short to find on its own: the validator's page is boxed at the sample's line
-        find = Find(terms=(row.sample_id,) if name == "validator_qualifier" else (number(value),))
+        find = (Find(terms=(row.sample_id,), across=True) if name == "validator_qualifier"
+                else Find(terms=(number(value),)))
         return Cell((links.part(row, number(value), row.sources.get(name), "", find,
                                 f"{number(value)} for {row.sample_id}"),), kind)
     return cell
