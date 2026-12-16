@@ -2,6 +2,9 @@
 
 from typing import Any
 
+import pytest
+import yaml
+from pydantic import ValidationError
 from pydantic_evals import Case
 
 from app.agent import Fact
@@ -15,7 +18,7 @@ from evals.cases import (
     MustNot,
 )
 from evals.evaluators import FactsCheck
-from evals.scoring import matches, normalize, score_case
+from evals.scoring import matches, normalize, qualifier_matches, score_case
 
 E01 = CaseInput(doc_code="DOC-0077", batch_code="C22A016", pages=[1, 2, 3, 4], source_url="https://example.org/2992")
 TRIP_BLANK = ExpectedFact(id="E01-1", kind="sample_type", sample="220113-I1-HT01", keywords=["trip blank"], pages=[3],
@@ -94,6 +97,29 @@ def test_a_qualifier_that_names_no_sample_is_never_to_check_and_the_fact_stays_m
     other_sample = RIGHT[1].model_copy(update={"sample_id": "220113-I1-HT02"})
     other_qualifier = no_sample.model_copy(update={"qualifier_printed": "UJ"})
     assert score_case(E01, EXPECTED, [*RIGHT, other_sample, other_qualifier]).qualifiers_to_check == [3]
+
+
+def test_a_qualifier_matches_by_its_flags_whatever_the_brackets_commas_and_order() -> None:
+    """v5, APC's page check of E15: DOC-0129 p. 5 prints "90J (J B)", and the model wrote "J (J B)". It carries the
+    same flags as the accepted "J B"; a different set of flags, or one flag written as two, still doesn't match."""
+    accepted = "J|J B|B J|B,J|JB"
+    for printed in ("J (J B)", "J B", "B J", "B,J", "b, j", "JB", "J"):
+        assert qualifier_matches(fact(qualifier_printed=printed), accepted), printed
+    for printed in ("J+", "UJ", "J B U", "", "U"):
+        assert not qualifier_matches(fact(qualifier_printed=printed), accepted), printed
+    assert qualifier_matches(fact(qualifier_printed="J+"), "J+") and not qualifier_matches(fact(qualifier_printed="J"), "J+")
+    assert not qualifier_matches(fact(qualifier_printed="U J"), "UJ")
+
+
+def test_an_unknown_key_in_an_expected_fact_is_an_error_never_dropped() -> None:
+    """v2 to v4 wrote E15-o1's spellings unquoted inside { }, where a comma starts a new key: YAML read
+    "J|J B|B J|B" and a key "J|JB", and the model silently dropped it with "B,J" and "JB"."""
+    raw = yaml.safe_load("{id: E15-o1, pages: [5], what: x, qualifier: J|J B|B J|B,J|JB}")
+    assert raw["qualifier"] == "J|J B|B J|B" and "J|JB" in raw  # how YAML reads it
+    with pytest.raises(ValidationError):
+        ExpectedFact.model_validate(raw)
+    quoted = yaml.safe_load('{id: E15-o1, pages: [5], what: x, qualifier: "J|J B|B J|B,J|JB"}')
+    assert ExpectedFact.model_validate(quoted).qualifier == "J|J B|B J|B,J|JB"
 
 
 def test_the_expected_qualifier_under_another_kind_is_not_to_check_but_a_different_one_is() -> None:

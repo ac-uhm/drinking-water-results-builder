@@ -43,9 +43,15 @@ def fact_text(fact: Fact) -> str:
     return normalize(" ".join(part for part in parts if part))
 
 
+def qualifier_flags(text: str) -> frozenset[str]:
+    """The flags a printed qualifier carries, whatever the brackets, commas and order: "J (J B)", "J B", "B J" and
+    "B,J" are all {J, B} (dataset v5, APC's E15 page check); "JB", "J+" and "UJ" stay single flags."""
+    return frozenset(re.findall(r"[A-Z]+[+-]?", text.upper().translate(DASHES)))
+
+
 def qualifier_matches(fact: Fact, accepted: str) -> bool:
-    printed = (fact.qualifier_printed or "").strip()
-    return bool(printed) and printed.upper().translate(DASHES) in [a.upper() for a in alternatives(accepted)]
+    printed = qualifier_flags(fact.qualifier_printed or "")
+    return bool(printed) and printed in [qualifier_flags(a) for a in alternatives(accepted)]
 
 
 def matches(fact: Fact, pattern: FactPattern) -> bool:
