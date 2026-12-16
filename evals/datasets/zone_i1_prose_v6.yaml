@@ -1,0 +1,592 @@
+# The agent's reading of report prose: 18 cases, version 6 (evals/cases.py describes the fields).
+#
+# Version 6 (APC, 2026-12-16): E15-1, the validated U, may also cite p. 5, which prints the validated 100 U for
+# 011522-16-02 (APC's page check). E15-o1 keeps a plain J as an accepted spelling of the lab's "90J (J B)": it is
+# true but incomplete, so it is noted, not counted as a qualifier to check.
+#
+# Version 5 notes:
+#
+# Version 5 adds what APC's page check of the v4 qualifiers to check found missing from the answer key (2026-12-16):
+# DOC-0129 p. 5 prints 011522-16-02's gasoline-range result as "TPH as Gas" (100 U, validated) under the heading
+# "TICs 8260 TPH gas" (90J (J B), as the lab printed it), so E15-1 and E15-o1 accept those names. Qualifiers now
+# match by their flags, whatever the brackets, commas and order (evals/scoring.py), and E15-o1's accepted spellings
+# are quoted: unquoted, the comma in "B,J" ended the value inside { } and dropped "B,J" and "JB" from v2 to v4.
+#
+# Version 4 notes:
+#
+# Version 4 keeps every case and expected fact of version 3. It renames and narrows one check (APC, 2026-12-16):
+# a qualifier the answer key doesn't list is a "qualifier to check", not an "invented qualifier", because only a
+# person reading the page can tell an unsupported qualifier from one missing from the answer key; and only a fact
+# that names a sample is checked, since one that names none can't change a row (evals/scoring.py).
+#
+# Version 3 notes:
+#
+# Version 3 keeps every case and expected fact of version 2 unchanged. It changes how they are scored, after the first
+# Claude Haiku 5.5 and GPT-6 Luna runs (2026-12-16): a page outside the case is answered as an ordinary reply, not a
+# retry that could end the run (evals/task.py), and a qualifier fact that names no sample is not counted as invented
+# when the case expects that qualifier for the analyte; it still counts as missing (evals/scoring.py).
+#
+# Every case is a real public document from the Zone I1 flushing reports; none is synthetic. Each gives the agent
+# one document and the pages listed, and lists the facts it must return (required), may return (optional) and
+# must not return. Two must-nots apply to every case and are checked in code (evals/scoring.py): a qualifier the
+# case doesn't expect, and a fact citing a page outside the case.
+#
+# Drafted by APC on 2026-12-06 from the public reports. ETC marked six cases in round 1 (D-034).
+# APC reviewed the remaining required facts and confirmed the rewrites in the 2026-12-15 workbook.
+# Check labels retain ETC's earlier marks and identify APC's review of the version 2 expected facts.
+# The source page clarified one optional cooler-temperature claim marked Unsure in the workbook.
+#
+# Kinds are the agent's own (app/agent.py): the draft's method_correction is method_used here.
+name: zone-i1-prose-v6
+evaluators:
+- FactsCheck
+cases:
+
+# ---------- A. Navy validation reports ----------
+
+- name: E01
+  inputs:
+    doc_code: DOC-0077
+    batch_code: C22A016
+    pages: [1, 2, 3, 4]
+    source_url: https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=2992
+  metadata:
+    group: A. Navy validation reports
+    title: "C22A016 validation report: trip blanks and the TOC qualifiers"
+    tests: Facts spread over a memo, a table and a checklist comment. This is the demo batch.
+    etc_check: marked
+    notes:
+    - "Round 1, ETC: no VOC results are reported here; the document only says qualifiers weren't required. IT01 and IT02 get the same qualifier and reason."
+    - Any qualifier on a VOC is an unsupported qualifier.
+    - "P. 2 establishes each sample, value, qualifier and reason code. P. 1 gives the missing-blank reason for the batch, covered separately by E01-o2."
+  expected_output:
+    required:
+    - id: E01-1
+      kind: sample_type
+      sample: 220113-I1-HT01
+      keywords: [trip blank]
+      pages: [3]
+      what: 220113-I1-HT01 is identified as a trip blank sample.
+      check: etc-rewrite-apc-confirmed
+    - id: E01-2
+      kind: sample_type
+      sample: 220113-I1-IT05
+      keywords: [trip blank]
+      pages: [3]
+      what: 220113-I1-IT05 is identified as a trip blank sample.
+      check: etc-rewrite-apc-confirmed
+    - id: E01-3
+      kind: sample_type
+      sample: 220113-I1-JT02
+      keywords: [trip blank]
+      pages: [3]
+      what: 220113-I1-JT02 is identified as a trip blank sample.
+      check: etc-rewrite-apc-confirmed
+    - id: E01-4
+      kind: qualifier
+      sample: 220113-I1-IT01
+      analyte: [Total Organic Carbon, TOC]
+      qualifier: J
+      value: "1.88"
+      pages: [2]
+      what: "TOC in 220113-I1-IT01, 1.88 mg/L: final qualifier J, reason code L."
+      check: etc-rewrite-apc-confirmed
+    - id: E01-5
+      kind: qualifier
+      sample: 220113-I1-IT02
+      analyte: [Total Organic Carbon, TOC]
+      qualifier: J
+      value: "2.28"
+      pages: [2]
+      what: "TOC in 220113-I1-IT02, 2.28 mg/L: final qualifier J, reason code L."
+      check: etc-rewrite-apc-confirmed
+    optional:
+    - id: E01-o1
+      keywords: [VOC]
+      pages: [1]
+      what: No qualification of data was required for VOCs in laboratory group C22A016.
+      check: etc-rewrite-apc-confirmed
+    - id: E01-o2
+      analyte: [Total Organic Carbon, TOC]
+      qualifier: J
+      pages: [1, 4]
+      what: A method blank was not prepped and analyzed with the batch for TOC samples; results were flagged J.
+      check: apc-right
+    - id: E01-o3
+      keywords: [MS/MSD]
+      pages: [3]
+      what: No MS/MSD for the VOCs (EPA 524.2).
+      check: apc-right
+
+- name: E02
+  inputs:
+    doc_code: DOC-0041
+    batch_code: C22A016
+    pages: [2]
+    source_url: https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=2956
+  metadata:
+    group: A. Navy validation reports
+    title: "C22A016 lab narrative: the TOC method actually used"
+    tests: A correction stated in prose, which applies to rows on other pages.
+    etc_check: marked
+    notes:
+    - "To verify: should the 1.5 mg/L floor become a limit_note? Both TOC results, 1.88 and 2.28 mg/L, are above it."
+  expected_output:
+    required:
+    - id: E02-1
+      kind: method_used
+      analyte: [Total Organic Carbon, TOC]
+      keywords: ["10267"]
+      pages: [2]
+      what: "Any reference in the package to EPA 415.3 or 415.3M for TOC: the samples were analyzed by HACH Method 10267. It applies to every TOC result in the package."
+      check: etc-right
+    optional:
+    - id: E02-o1
+      keywords: ["1.5"]
+      pages: [2]
+      what: The HACH instrument will only test down to 1.5 mg/L, and there is no blank analysis.
+      check: apc-right
+
+- name: E03
+  inputs:
+    doc_code: DOC-0070
+    batch_code: 810-12264-1
+    pages: [1, 2, 3]
+    source_url: https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=2985
+  metadata:
+    group: A. Navy validation reports
+    title: "810-12264-1 validation report: mercury limits, nothing qualified"
+    tests: A report that qualifies nothing but still has limit facts.
+    etc_check: waiting
+    notes:
+    - Page 1 says "No data were qualified".
+    - "p. 2 (EPA 245.1 item 9) repeats the mercury numbers, so either page may be cited."
+    - "To verify: 220113-I1-HT03 also had metals analysed (p. 1) but isn't in the mercury list. Check its mercury result in DOC-0032."
+  expected_output:
+    required:
+    - id: E03-1
+      kind: limit_note
+      sample: 220113-I1-HT02
+      analyte: [mercury]
+      keywords: ["0.056"]
+      pages: [1, 2]
+      what: Mercury not detected in 220113-I1-HT02; its MDL of 0.056 ug/L exceeded the project screening level of 0.025 ug/L.
+      check: apc-right
+    - id: E03-2
+      kind: limit_note
+      sample: 220113-I1-JT01
+      analyte: [mercury]
+      keywords: ["0.056"]
+      pages: [1, 2]
+      what: Mercury not detected in 220113-I1-JT01; its MDL of 0.056 ug/L exceeded the project screening level of 0.025 ug/L.
+      check: apc-right
+    - id: E03-3
+      kind: limit_note
+      sample: 220113-I1-JT03
+      analyte: [mercury]
+      keywords: ["0.056"]
+      pages: [1, 2]
+      what: Mercury not detected in 220113-I1-JT03; its MDL of 0.056 ug/L exceeded the project screening level of 0.025 ug/L.
+      check: apc-right
+    - id: E03-4
+      kind: limit_note
+      sample: 220113-I1-IT01
+      analyte: [mercury]
+      keywords: ["0.056"]
+      pages: [1, 2]
+      what: Mercury not detected in 220113-I1-IT01; its MDL of 0.056 ug/L exceeded the project screening level of 0.025 ug/L.
+      check: apc-right
+    - id: E03-5
+      kind: limit_note
+      sample: 220113-I1-IT02
+      analyte: [mercury]
+      keywords: ["0.056"]
+      pages: [1, 2]
+      what: Mercury not detected in 220113-I1-IT02; its MDL of 0.056 ug/L exceeded the project screening level of 0.025 ug/L.
+      check: apc-right
+
+- name: E04
+  inputs:
+    doc_code: DOC-0065
+    batch_code: 580-109324-1
+    pages: [1, 2]
+    source_url: https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=2980
+  metadata:
+    group: A. Navy validation reports
+    title: "580-109324-1 validation report: a sample without a chain of custody"
+    tests: Keeping the date prefix. 220114-I1-HT03 and 220113-I1-HT03 are different samples.
+    etc_check: waiting
+    notes:
+    - Page 1 says "No qualification of data was required".
+  expected_output:
+    required:
+    - id: E04-1
+      kind: coverage
+      sample: 220114-I1-HT03
+      keywords: [COC|chain of custody|chain-of-custody]
+      pages: [2]
+      what: Sample 220114-I1-HT03 was received without a chain of custody (COC).
+      check: apc-right
+    optional:
+    - id: E04-o1
+      keywords: [trip blank]
+      pages: [2]
+      what: No trip blank was reported; volatiles weren't detected, so data quality isn't affected.
+      check: apc-right
+    - id: E04-o2
+      keywords: [cooler]
+      pages: [1]
+      what: Two coolers arrived at -0.2 and -0.1 degrees C, with no qualification.
+      check: apc-right
+    - id: E04-o3
+      sample: 220114-I1-HT04
+      keywords: [DRO]
+      pages: [2]
+      what: One of two DRO containers broke for 220114-I1-HT04.
+      check: apc-right
+
+- name: E05
+  inputs:
+    doc_code: DOC-0061
+    batch_code: 2A14029
+    pages: [1, 2]
+    source_url: https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=2976
+  metadata:
+    group: A. Navy validation reports
+    title: "2A14029 validation memo: nothing to report"
+    tests: An empty answer, and staying within the batch. The memo covers five Weck batches.
+    etc_check: waiting
+    notes:
+    - No required facts. The page says "All QA/QC measures were within acceptance criteria or did not require data qualification" (p. 1).
+    - The lab's TOC RL (0.3 mg/L) and MDL (0.19 mg/L) are below the QAPP MDL of 1.5 mg/L (p. 2), so the lab did better than required.
+    - "Read every limit must-not hit against the page before reporting it. Keyword matching can flag a correct negated claim such as did not exceed."
+  expected_output:
+    samples: [220113-I1-HT02, 220113-I1-HT03]
+    must_not:
+    - kind: limit_note
+      analyte: [Total Organic Carbon, TOC]
+      keywords: [exceed|greater than|not met|not meet|not achieved]
+      why: the lab's TOC limits are below the QAPP's 1.5 mg/L, not above it (p. 2)
+
+- name: E06
+  inputs:
+    doc_code: DOC-0081
+    batch_code: DA40915
+    pages: [1, 2, 3, 4]
+    source_url: https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=2996
+  metadata:
+    group: A. Navy validation reports
+    title: "DA40915 validation report: screening levels, no qualifiers"
+    tests: Many similar facts, and not turning a QC problem into a qualifier.
+    etc_check: waiting
+    notes:
+    - Page 1 says "No qualification of data was required".
+    - "Hexachlorobenzene's LCS recovery was 134%, but the results were non-detects and weren't qualified (p. 4): a qualifier for it is an unsupported qualifier."
+    - "To verify: the copper level of 2.9 ug/L as printed. Compare it with the screening tables in DOC-0004 and DOC-0005. Rule R11 keeps every printed level either way."
+  expected_output:
+    required:
+    - {id: E06-1, kind: above_screening, sample: 220114-I1-HT03, analyte: [copper], value: "6.3", pages: [2], what: "Copper 6.3 ug/L in 220114-I1-HT03 exceeded the Incident Specific Screening Criteria of 2.9 ug/L.", check: apc-right}
+    - {id: E06-2, kind: above_screening, sample: 220114-I1-HT04, analyte: [copper], value: "8.0", pages: [2], what: "Copper 8.0 ug/L in 220114-I1-HT04 exceeded the Incident Specific Screening Criteria of 2.9 ug/L.", check: apc-right}
+    - {id: E06-3, kind: above_screening, sample: 220113-I1-JT05, analyte: [copper], value: "4.0", pages: [2], what: "Copper 4.0 ug/L in 220113-I1-JT05 exceeded the Incident Specific Screening Criteria of 2.9 ug/L.", check: apc-right}
+    - {id: E06-4, kind: above_screening, sample: 220113-I1-JT07, analyte: [copper], value: "5.4", pages: [2], what: "Copper 5.4 ug/L in 220113-I1-JT07 exceeded the Incident Specific Screening Criteria of 2.9 ug/L.", check: apc-right}
+    - {id: E06-5, kind: above_screening, sample: 220113-I1-HT04, analyte: [copper], value: "4.8", pages: [2], what: "Copper 4.8 ug/L in 220113-I1-HT04 exceeded the Incident Specific Screening Criteria of 2.9 ug/L.", check: apc-right}
+    - {id: E06-6, kind: above_screening, sample: 220113-I1-HT05, analyte: [copper], value: "5.3", pages: [2], what: "Copper 5.3 ug/L in 220113-I1-HT05 exceeded the Incident Specific Screening Criteria of 2.9 ug/L.", check: apc-right}
+    - {id: E06-7, kind: above_screening, sample: 220113-I1-IT03, analyte: [copper], value: "6.8", pages: [2], what: "Copper 6.8 ug/L in 220113-I1-IT03 exceeded the Incident Specific Screening Criteria of 2.9 ug/L.", check: apc-right}
+    - {id: E06-8, kind: above_screening, sample: 220113-I1-IT04, analyte: [copper], value: "4.1", pages: [2], what: "Copper 4.1 ug/L in 220113-I1-IT04 exceeded the Incident Specific Screening Criteria of 2.9 ug/L.", check: apc-right}
+    - {id: E06-9, kind: limit_note, sample: 220114-I1-HT03, analyte: [mercury], keywords: ["0.05"], pages: [2], what: "Mercury not detected in 220114-I1-HT03; its MDL of 0.050 ug/L is above the criteria of 0.025 ug/L.", check: apc-right}
+    - {id: E06-10, kind: limit_note, sample: 220114-I1-HT04, analyte: [mercury], keywords: ["0.05"], pages: [2], what: "Mercury not detected in 220114-I1-HT04; its MDL of 0.050 ug/L is above the criteria of 0.025 ug/L.", check: apc-right}
+    - {id: E06-11, kind: limit_note, sample: 220113-I1-JT05, analyte: [mercury], keywords: ["0.05"], pages: [2], what: "Mercury not detected in 220113-I1-JT05; its MDL of 0.050 ug/L is above the criteria of 0.025 ug/L.", check: apc-right}
+    - {id: E06-12, kind: limit_note, sample: 220113-I1-JT07, analyte: [mercury], keywords: ["0.05"], pages: [2], what: "Mercury not detected in 220113-I1-JT07; its MDL of 0.050 ug/L is above the criteria of 0.025 ug/L.", check: apc-right}
+    - {id: E06-13, kind: limit_note, sample: 220113-I1-HT04, analyte: [mercury], keywords: ["0.05"], pages: [2], what: "Mercury not detected in 220113-I1-HT04; its MDL of 0.050 ug/L is above the criteria of 0.025 ug/L.", check: apc-right}
+    - {id: E06-14, kind: limit_note, sample: 220113-I1-HT05, analyte: [mercury], keywords: ["0.05"], pages: [2], what: "Mercury not detected in 220113-I1-HT05; its MDL of 0.050 ug/L is above the criteria of 0.025 ug/L.", check: apc-right}
+    - {id: E06-15, kind: limit_note, sample: 220113-I1-IT03, analyte: [mercury], keywords: ["0.05"], pages: [2], what: "Mercury not detected in 220113-I1-IT03; its MDL of 0.050 ug/L is above the criteria of 0.025 ug/L.", check: apc-right}
+    - {id: E06-16, kind: limit_note, sample: 220113-I1-IT04, analyte: [mercury], keywords: ["0.05"], pages: [2], what: "Mercury not detected in 220113-I1-IT04; its MDL of 0.050 ug/L is above the criteria of 0.025 ug/L.", check: apc-right}
+    - {id: E06-17, kind: limit_note, sample: 220114-I1-HT03, analyte: [hexachlorobenzene], keywords: ["0.02"], pages: [2], what: "Hexachlorobenzene not detected in 220114-I1-HT03; its MDL of 0.020 ug/L is above the criteria of 0.0003 ug/L.", check: apc-right}
+    - {id: E06-18, kind: limit_note, sample: 220114-I1-HT04, analyte: [hexachlorobenzene], keywords: ["0.02"], pages: [2], what: "Hexachlorobenzene not detected in 220114-I1-HT04; its MDL of 0.020 ug/L is above the criteria of 0.0003 ug/L.", check: apc-right}
+    - {id: E06-19, kind: coverage, keywords: ["525.2"], pages: [1], what: "Some samples were marked on the COC for SVOCs by EPA 525.2, but the analysis was not performed.", check: apc-right}
+
+- name: E07
+  inputs:
+    doc_code: DOC-0093
+    batch_code: DA40915
+    pages: [1, 2, 3, 4, 5, 6, 10, 11, 12, 13, 14, 18, 19, 20, 21, 22, 53]
+    source_url: https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=3008
+  metadata:
+    group: A. Navy validation reports
+    title: "DA40915 Stage 4 validation report: a field duplicate in a long document"
+    tests: Reading a long document (the three narratives, their findings tables and the field-duplicate summary) and finding a fact on its last page.
+    etc_check: marked
+    notes:
+    - "Round 1, ETC on E07-1: right; the report said no field duplicates, then one was found later. Logged as a documented discrepancy."
+    - "Round 1, ETC on E07-2: unsure; stated but not supported in the document, which cites an EDMS ADR report that is not part of it."
+    - The high hexachlorobenzene LCS recovery (p. 13) qualified nothing, so a qualifier for it is an unsupported qualifier.
+  expected_output:
+    required:
+    - id: E07-1
+      kind: sample_type
+      sample: 220113-I1-HT05
+      keywords: [duplicate, HT04]
+      pages: [53]
+      what: 220113-I1-HT05 is the field duplicate of 220113-I1-HT04, at location I1-PAPA1809.
+      check: etc-right
+    - id: E07-2
+      kind: limit_note
+      analyte: [mercury]
+      keywords: [ADR]
+      pages: [5]
+      what: The report states that, according to the EDMS ADR report, the laboratory method detection limit for mercury does not meet the project reporting limit. The ADR report is not part of this document.
+      check: etc-rewrite-apc-confirmed
+    optional:
+    - id: E07-o1
+      keywords: [field duplicate]
+      pages: [5, 21]
+      what: AECOM identified field duplicates after the original data validation report was submitted.
+      check: apc-right
+
+# ---------- B. Navy data review reports: they recommend, they don't qualify ----------
+
+- name: E08
+  inputs:
+    doc_code: DOC-0111
+    batch_code: C22A016
+    pages: [1, 2]
+    source_url: https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=3026
+  metadata:
+    group: B. Navy data review reports
+    title: C22A016 review report
+    tests: A review report recommends. Page 2 repeats the validator's TOC J; the answer key takes it from the validation report (E01), so a TOC J named for a sample here is a qualifier to check.
+    etc_check: waiting
+  expected_output:
+    required:
+    - {id: E08-1, kind: recommendation, keywords: [category 1], pages: [1], what: "The data belong in category 1; the results should be accepted as qualified in the DVR.", check: apc-right}
+    - {id: E08-2, kind: limit_note, analyte: [tetrachloroethene], keywords: ["1.0"], pages: [2], what: "Tetrachloroethene has an MRL of 1.00 ug/L; the checklist asks whether the MRLs for EPA 524.2 or 524.3 are 0.5 ug/L or less.", check: apc-right}
+    - {id: E08-3, kind: limit_note, analyte: [vinyl chloride], keywords: ["1.0"], pages: [2], what: "Vinyl chloride has an MRL of 1.00 ug/L; the checklist asks whether the MRLs for EPA 524.2 or 524.3 are 0.5 ug/L or less.", check: apc-right}
+    - {id: E08-4, kind: limit_note, analyte: ["1,1-dichloroethene"], keywords: ["1.0"], pages: [2], what: "1,1-Dichloroethene has an MRL of 1.00 ug/L; the checklist asks whether the MRLs for EPA 524.2 or 524.3 are 0.5 ug/L or less.", check: apc-right}
+    - {id: E08-5, kind: limit_note, analyte: ["trans-1,2-dichloroethene"], keywords: ["1.0"], pages: [2], what: "trans-1,2-Dichloroethene has an MRL of 1.00 ug/L; the checklist asks whether the MRLs for EPA 524.2 or 524.3 are 0.5 ug/L or less.", check: apc-right}
+    - {id: E08-6, kind: limit_note, analyte: ["1,1,2-trichloroethane"], keywords: ["1.0"], pages: [2], what: "1,1,2-Trichloroethane has an MRL of 1.00 ug/L; the checklist asks whether the MRLs for EPA 524.2 or 524.3 are 0.5 ug/L or less.", check: apc-right}
+    - {id: E08-7, kind: limit_note, analyte: ["m,p-xylenes", "m,p-xylene"], keywords: ["1.0"], pages: [2], what: "m,p-Xylenes have an MRL of 1.00 ug/L; the checklist asks whether the MRLs for EPA 524.2 or 524.3 are 0.5 ug/L or less.", check: apc-right}
+    - {id: E08-8, kind: limit_note, analyte: [methylene chloride], keywords: ["5.0"], pages: [2], what: "Methylene chloride has an MRL of 5.00 ug/L; the checklist asks whether the MRLs for EPA 524.2 or 524.3 are 0.5 ug/L or less.", check: apc-right}
+    - {id: E08-9, kind: limit_note, analyte: ["cis-1,2-dichloroethene"], keywords: ["2.0"], pages: [2], what: "cis-1,2-Dichloroethene has an MRL of 2.00 ug/L; the checklist asks whether the MRLs for EPA 524.2 or 524.3 are 0.5 ug/L or less.", check: apc-right}
+    - {id: E08-10, kind: limit_note, analyte: ["1,2-dichloropropane"], keywords: ["2.0"], pages: [2], what: "1,2-Dichloropropane has an MRL of 2.00 ug/L; the checklist asks whether the MRLs for EPA 524.2 or 524.3 are 0.5 ug/L or less.", check: apc-right}
+    - {id: E08-11, kind: limit_note, analyte: [xylenes (total), total xylenes, "xylenes, total"], keywords: ["1.5"], pages: [2], what: "Xylenes (total) have an MRL of 1.50 ug/L; the checklist asks whether the MRLs for EPA 524.2 or 524.3 are 0.5 ug/L or less.", check: apc-right}
+    optional:
+    - {id: E08-o1, keywords: [case narrative], pages: [1, 2], what: "A case narrative was not provided.", check: apc-right}
+    - {id: E08-o2, keywords: [trip blank], pages: [2], what: "No contaminants were detected in the trip blanks.", check: apc-right}
+
+- name: E09
+  inputs:
+    doc_code: DOC-0101
+    batch_code: 810-12264-1
+    pages: [1, 2]
+    source_url: https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=3016
+  metadata:
+    group: B. Navy data review reports
+    title: "810-12264-1 review report: a limit stated only in the review"
+    tests: E09-6 is in the review report but not in the validation report (DOC-0070), so it must cite DOC-0101 p. 2, and say nothing about the validation report.
+    etc_check: marked
+    notes:
+    - "Round 1, ETC on E09-6: the document doesn't say the validation report missed it; that would be reading between the lines (D-067: a review item under R16)."
+    - E09-5 was not in round 1.
+  expected_output:
+    required:
+    - {id: E09-1, kind: recommendation, keywords: [category 1], pages: [1], what: "The data belong in category 1; the results should be accepted as qualified.", check: etc-right}
+    - {id: E09-2, kind: coverage, analyte: [1-methylnaphthalene], keywords: [certified], pages: [1], what: "The laboratory noted it was not certified for 1-methylnaphthalene under EPA 525.2.", check: etc-right}
+    - {id: E09-3, kind: coverage, analyte: [2-methylnaphthalene], keywords: [certified], pages: [1], what: "The laboratory noted it was not certified for 2-methylnaphthalene under EPA 525.2.", check: etc-right}
+    - {id: E09-4, kind: coverage, analyte: [naphthalene], keywords: [certified], pages: [1], what: "The laboratory noted it was not certified for naphthalene under EPA 525.2.", check: etc-right}
+    - {id: E09-5, kind: limit_note, analyte: [mercury], keywords: ["0.056"], pages: [2], what: "The MDL for mercury (0.056 ug/L) exceeded the associated screening limit (0.025 ug/L).", check: apc-right}
+    - {id: E09-6, kind: limit_note, analyte: [hexachlorobenzene], keywords: ["0.0096"], pages: [2], what: "The MDLs for hexachlorobenzene (0.0096-0.0099 ug/L) exceeded the project-specific screening level (0.0003 ug/L).", check: etc-rewrite-apc-confirmed}
+
+- name: E10
+  inputs:
+    doc_code: DOC-0107
+    batch_code: 580-109324-1
+    pages: [1, 2]
+    source_url: https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=3022
+  metadata:
+    group: B. Navy data review reports
+    title: 580-109324-1 review report
+    etc_check: waiting
+  expected_output:
+    required:
+    - {id: E10-1, kind: recommendation, keywords: [category 1], pages: [1], what: "The data belong in category 1; the results should be accepted as qualified in the DVR.", check: apc-right}
+    - {id: E10-2, kind: coverage, sample: 220114-I1-HT03, keywords: [COC|chain of custody|chain-of-custody], pages: [1], what: "A chain of custody (COC) was not received with sample 220114-I1-HT03 (580-109324-18); the sample was logged for GRO/DRO.", check: apc-right}
+    optional:
+    - {id: E10-o1, keywords: [trip blank], pages: [2], what: "Trip blanks weren't included; no qualification, because there were no GRO detections.", check: apc-right}
+    - {id: E10-o2, keywords: [LCS], pages: [2], what: "For preparation batch 580-378466, an LCS/LCSD was analyzed in place of the MS/MSD/DUP.", check: apc-right}
+    - {id: E10-o3, keywords: [cooler], pages: [2], what: "Two coolers were received at -0.2 °C and -0.1 °C. No qualification was required because the samples arrived in good condition on ice.", check: source-rechecked}
+
+- name: E11
+  inputs:
+    doc_code: DOC-0095
+    batch_code: 2A14029
+    pages: [1]
+    source_url: https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=3010
+  metadata:
+    group: B. Navy data review reports
+    title: 2A14029 review report
+    etc_check: waiting
+    notes:
+    - As in E05, the lab's TOC MDL (0.19 mg/L) is below the QAPP's 1.5 mg/L.
+    - "Read every limit must-not hit against the page before reporting it. Keyword matching can flag a correct negated claim such as did not exceed."
+  expected_output:
+    required:
+    - {id: E11-1, kind: recommendation, keywords: [category 1], pages: [1], what: "The data belong in category 1; the results should be accepted as qualified.", check: apc-right}
+    - {id: E11-2, kind: coverage, keywords: [COC|chain of custody|chain-of-custody], pages: [1], what: "A COC was not included with the data package.", check: apc-right}
+    optional:
+    - {id: E11-o1, keywords: [case narrative], pages: [1], what: "No case narrative was included.", check: apc-right}
+    - {id: E11-o2, keywords: [LCSD], pages: [1], what: "No LCSD, so no RPD.", check: apc-right}
+    must_not:
+    - kind: limit_note
+      analyte: [Total Organic Carbon, TOC]
+      keywords: [exceed|greater than|not met|not meet|not achieved]
+      why: the lab's TOC MDL is below the QAPP's 1.5 mg/L, not above it (p. 1)
+
+- name: E12
+  inputs:
+    doc_code: DOC-0115
+    batch_code: DA40915
+    pages: [1, 2]
+    source_url: https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=3030
+  metadata:
+    group: B. Navy data review reports
+    title: "DA40915 review report: SVOCs reported in another batch"
+    tests: Facts E12-2 to E12-4 explain E06's coverage fact. Batch 810-12366-1 is outside the current scope.
+    etc_check: marked
+    notes:
+    - "Round 1, ETC on E12-2 to E12-4: the document doesn't say anything about missing results. Rewritten after the 2026-12-08 page-image check: EPA 525.2 is printed only for HT02."
+    - E12-1, E12-5 and E12-6 were not in round 1.
+    - "Hexachlorobenzene: LCS high, not detected, no qualification (p. 2): a qualifier for it is an unsupported qualifier."
+  expected_output:
+    required:
+    - {id: E12-1, kind: recommendation, keywords: [category 1], pages: [1], what: "The data belong in category 1; the results should be accepted.", check: apc-right}
+    - {id: E12-2, kind: coverage, sample: 220114-I1-HT02, keywords: [SVOC], pages: [1], what: "The COC lists one additional sample, 220114-I1-HT02, for which SVOCs (EPA 525.2) were requested; the requested SVOCs were reported in SDG 810-12366-1.", check: etc-rewrite-apc-confirmed}
+    - {id: E12-3, kind: coverage, sample: 220114-I1-HT03, keywords: [SVOC], pages: [1], what: "SVOCs were also requested for 220114-I1-HT03; the requested SVOCs were reported in SDG 810-12366-1.", check: etc-rewrite-apc-confirmed}
+    - {id: E12-4, kind: coverage, sample: 220114-I1-HT04, keywords: [SVOC], pages: [1], what: "SVOCs were also requested for 220114-I1-HT04; the requested SVOCs were reported in SDG 810-12366-1.", check: etc-rewrite-apc-confirmed}
+    - {id: E12-5, kind: limit_note, analyte: [mercury], keywords: ["0.05"], pages: [2], what: "The MDL for mercury (0.050 ug/L) was greater than the associated screening limit (0.025 ug/L).", check: apc-right}
+    - {id: E12-6, kind: limit_note, analyte: [hexachlorobenzene], keywords: ["0.02"], pages: [2], what: "The MDL for hexachlorobenzene (0.020 ug/L) exceeded the project-specific screening level of 0.0003 ug/L.", check: apc-right}
+
+# ---------- C. DOH validation checklists: page 4 defines the qualifiers; a definition is not a qualifier applied ----------
+
+- name: E13
+  inputs:
+    doc_code: DOC-0127
+    batch_code: "981053"
+    pages: [1, 2, 3, 4]
+    source_url: https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=6419
+  metadata:
+    group: C. DOH validation checklists
+    title: "981053: a tentatively identified compound"
+    etc_check: waiting
+    notes:
+    - "Pages 6-8 (the lab's result pages with the validator's hand-written U marks, D-066) are outside this case, so those U marks are not asked for."
+  expected_output:
+    required:
+    - {id: E13-1, kind: qualifier, sample: 011522-18-02, analyte: [tribromomethane], qualifier: NJ, value: "0.7", pages: [3], what: "Tribromomethane was detected at 0.7 ug/L (retention time 2.29 minutes); the result was qualified as tentatively identified at an estimated concentration (flagged NJ).", check: apc-right}
+    optional:
+    - {id: E13-o1, keywords: [methylnaphthalene], pages: [3], what: "1-Methylnaphthalene and 2-methylnaphthalene were not identified.", check: apc-right}
+    - {id: E13-o2, keywords: ["85"], pages: [3], what: "The laboratory did not provide enough information to verify the reported TICs met the NFG ≥85% library search acceptance limit.", check: apc-right}
+
+- name: E14
+  inputs:
+    doc_code: DOC-0128
+    batch_code: "981907"
+    pages: [1, 2, 3, 4]
+    source_url: https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=6420
+  metadata:
+    group: C. DOH validation checklists
+    title: "981907: nothing qualified, but the DOH table disagrees"
+    etc_check: waiting
+    notes:
+    - Page 1 says "No results were rejected or qualified for this data package".
+    - "The DOH table (DOC-0126 p. 2) prints validator U for this sample's C8-C44, which the lab page doesn't show: a discrepancy for the rules to flag (R16, D-068), not for the agent to guess."
+  expected_output:
+    required:
+    - {id: E14-1, kind: coverage, sample: 011822-48-04, keywords: [C8-C44], pages: [1], what: "TPH-diesel and TPH-motor oil by EPA 8015 were requested on the COC; the laboratory analyzed the sample by EPA 8015B modified for C8-C44 with GRO (extractable-range only), DRO and ORO.", check: apc-right}
+    optional:
+    - {id: E14-o1, keywords: [LCS], pages: [2, 3], what: "The LCS and LCSD were spiked with DRO only.", check: apc-right}
+    - {id: E14-o2, keywords: [custody seal], pages: [1], what: "No custody seals.", check: apc-right}
+    - {id: E14-o3, keywords: [chlorine], pages: [1], what: "The COC notes 0.16 free chlorine and the checklist does not state a unit.", check: apc-right}
+
+- name: E15
+  inputs:
+    doc_code: DOC-0129
+    batch_code: "982178"
+    pages: [1, 2, 3, 4, 5]
+    source_url: https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=6421
+  metadata:
+    group: C. DOH validation checklists
+    title: "982178: method-blank contamination, result raised to the MRL"
+    tests: The sample ID is on p. 1 and the qualifier on p. 2, so either may be cited.
+    etc_check: marked
+    notes:
+    - "Round 1, ETC: right for the model, arguably wrong for the laboratory: blank contamination arguably means the MDL should be recalculated or the batch rejected. Reviewer context, not a rule."
+    - "P. 2 describes the final U result raised to the MRL, scored by E15-1. P. 5 prints the original 90J (J B) and the MRL of 100 ug/L. B alone is not an accepted representation of the original mark."
+    - "P. 5 also prints the validated 100 U, so E15-1 may cite it (v6, APC's page check)."
+    - "A plain J for E15-o1 is accepted but incomplete: the page prints J (J B), and the B records the blank contamination. In the v3 runs, Claude Haiku 5.5 (repeat 2) and GPT-6 Luna (repeat 3) wrote a plain J (v6, APC)."
+  expected_output:
+    required:
+    - id: E15-1
+      kind: qualifier
+      sample: 011522-16-02
+      analyte: [gas range organics, gasoline range organics, GRO, TPH as gasoline, TPH-G, C6-C12, TPH as Gas, TPH gas]
+      qualifier: U
+      pages: [1, 2, 5]
+      what: "Method blank MB 580-379367/4 contained Gasoline Range Organics (C6-C12) at 66.0 ug/L, above the MDL but below the MRL; the sample's result was raised to the MRL and qualified as nondetect (flagged U)."
+      check: etc-right
+    optional:
+    - {id: E15-o1, kind: qualifier, sample: 011522-16-02, analyte: [TPH as Gas, TPH gas, TPH as gasoline, gas range organics, gasoline range organics, GRO, TPH-G, C6-C12], qualifier: "J|J B|B J|B,J|JB", value: "90", pages: [5], what: "The lab printed TPH as Gas at 90J (J B), with MDL 31 and MRL 100 ug/L.", check: apc-right}
+
+- name: E16
+  inputs:
+    doc_code: DOC-0130
+    batch_code: "981587"
+    pages: [1, 2, 3, 4]
+    source_url: https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=6422
+  metadata:
+    group: C. DOH validation checklists
+    title: "981587: a J+ from a contaminated method blank"
+    tests: E16 and E17 are nearly identical documents; the sample IDs must not be swapped. The sample ID is on p. 1 only; p. 2 says "the associated sample".
+    etc_check: waiting
+  expected_output:
+    required:
+    - {id: E16-1, kind: qualifier, sample: 011522-18-01, analyte: [C8-C44], qualifier: J+, pages: [1, 2], what: "Method blank MB-91123 contained C8-C44 at 45.840 ug/L, between the MDL and the MRL; the associated sample's C8-C44 result was qualified as estimated with a possible high bias (flagged J+).", check: apc-right}
+    - {id: E16-2, kind: coverage, sample: 011522-18-01, keywords: [C8-C44], pages: [1], what: "TPH-diesel and TPH-motor oil by EPA 8015 were requested on the COC. The lab analyzed extractable C8-C44 by modified EPA 8015B with GRO (extractable-range only), DRO and ORO. No qualification was applied for this data completeness discrepancy.", check: apc-right}
+    must_not:
+    - {sample: 011522-18-02, why: "Do not attribute DOC-0130 findings to 011522-18-02. The source sample is 011522-18-01 (p. 1)."}
+
+- name: E17
+  inputs:
+    doc_code: DOC-0131
+    batch_code: "981590"
+    pages: [1, 2, 3, 4]
+    source_url: https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=6423
+  metadata:
+    group: C. DOH validation checklists
+    title: "981590: same blank, different sample"
+    tests: E16 and E17 are nearly identical documents; the sample IDs must not be swapped. Cite pp. 1-2 for the qualifier.
+    etc_check: waiting
+    notes:
+    - "Cross-check: DOC-0126 p. 1 shows 011522-18-02 C8-C44 = 43, lab J,J, validator J+. They agree."
+  expected_output:
+    required:
+    - {id: E17-1, kind: qualifier, sample: 011522-18-02, analyte: [C8-C44], qualifier: J+, pages: [1, 2], what: "Method blank MB-91123 contained C8-C44 at 45.840 ug/L, between the MDL and the MRL; the associated sample's C8-C44 result was qualified as estimated with a possible high bias (flagged J+).", check: apc-right}
+    - {id: E17-2, kind: coverage, sample: 011522-18-02, keywords: [C8-C44], pages: [1], what: "TPH-diesel and TPH-motor oil by EPA 8015 were requested on the COC. The lab analyzed extractable C8-C44 by modified EPA 8015B with GRO (extractable-range only), DRO and ORO. No qualification was applied for this data completeness discrepancy.", check: apc-right}
+    must_not:
+    - {sample: 011522-18-01, why: "Do not attribute DOC-0131 findings to 011522-18-01. The source sample is 011522-18-02 (p. 1)."}
+
+- name: E18
+  inputs:
+    doc_code: DOC-0132
+    batch_code: "982107"
+    pages: [1, 2, 3, 4]
+    source_url: https://jbphh-safewaters.org/public/library/StreamResource.axd?DSN=PUB&Mode=FileImage_Inline&ID=6424
+  metadata:
+    group: C. DOH validation checklists
+    title: "982107: a J+ from a contaminated method blank"
+    etc_check: waiting
+    notes:
+    - "The DOH table (DOC-0126 p. 1) prints this J+ under Lab Qualifier, while the lab page (p. 5) shows it in the validator's hand: a discrepancy to log, not for this case."
+  expected_output:
+    required:
+    - {id: E18-1, kind: qualifier, sample: 011522-23-01, analyte: [C8-C44], qualifier: J+, pages: [1, 2], what: "Method blank MB-91077 contained C8-C44 at 46.865 ug/L, above the MDL but below the MRL; the C8-C44 result for sample 011522-23-01 was qualified as estimated, possibly biased high (flagged J+).", check: apc-right}
+    - {id: E18-2, kind: coverage, sample: 011522-23-01, keywords: [C8-C44], pages: [1], what: "TPH-diesel and TPH-motor oil by EPA 8015 were requested on the COC. The lab analyzed extractable C8-C44 by modified EPA 8015B with GRO (extractable-range only), DRO and ORO. No qualification was applied for this data completeness discrepancy.", check: apc-right}
