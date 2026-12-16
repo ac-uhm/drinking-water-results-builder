@@ -1,17 +1,20 @@
-# Planning diagrams
+# Diagrams
 
-Excalidraw diagrams of the app's plan, drawn as still PNGs for [`docs/proposal.md`](../proposal.md).
-Redrawn 2026-12-08 for the reviewed design; update them when a decision changes.
+Excalidraw diagrams of the app as built, drawn as still PNGs for [`docs/proposal.md`](../proposal.md).
+First drawn 2026-12-08 for the plan; redrawn 2026-12-16 to match the shipped app. Update them when the app changes.
 
 | Diagram | What it answers |
 | --- | --- |
-| `big-picture-dataset` | Dataset, the landing page: analyte search, filters, the approved table, one value with its sources, export (areas 1–4) |
-| `big-picture-review` | Review, for reviewers: the batch, how the agent read it, review items, approval (areas 5–8) |
-| `big-picture-explore` | Explore: report passage search, batch timelines and copies, sample locations (areas 9–11) |
-| `review-flow` | The steps and decisions from a batch to approved rows, including failure paths |
+| `big-picture-explore` | Explore, the landing page: the batch catalog, one batch's page, a document at a page (areas 1–3) |
+| `big-picture-search` | Report Search, from Explore: words and meaning, filters, passages linked to their pages (areas 4–5) |
+| `big-picture-review` | Review, after signing in: the batch, the recorded run replayed, items beside their pages, answers, approval (areas 6–9) |
+| `big-picture-dataset` | Dataset: search, filters, the reviewed table, a value's page in a pop-up, export (areas 10–13) |
+| `review-flow` | The steps and decisions from Prepare to reviewed rows, including the failure paths |
 | `components` | Which part owns the work, and what each arrow carries |
-| `batch-sequence` | What happens during a re-run of C22A016, including a model timeout |
-| `feature-tree` | What belongs in version one, and what is later work |
+| `batch-sequence` | Preparing C22A016 on the command line and reviewing it in the browser, including a model timeout |
+| `feature-tree` | What version one has, and what is later work |
+
+The README's architecture diagram is Mermaid, so GitHub draws it from the text.
 
 **Rebuild:** the helper scripts are in `docs/_internal/diagram-tools/`:
 - `proposal_gen_specs.py` writes one single-step spec per diagram to `proposal-specs/`
@@ -29,4 +32,4 @@ Set-Location 'F:\projects\red_hill_registry_projects\jbphh-dw-archive-pipeline'
 ```
 
 Colors carry the same meaning in every diagram, and each diagram has its own legend. Dashed grey boxes
-are open questions (?) or later work.
+are later work.

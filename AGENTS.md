@@ -6,11 +6,46 @@ The full proposal is in `docs/proposal.md`.
 
 ## Layout
 
-- `app/main.py`: FastAPI routes and the page. No business rules here.
-- `app/agent.py`: the Pydantic AI agent and its output model.
-- `app/rules.py`: business rules in plain Python. No FastAPI, no LLM client.
-- `docs/rulebook.md`: each rule's current wording, status and decision IDs.
-  `app/rules.py` implements them.
+The app has three numbered steps, Explore, Review and Dataset, plus Report
+Search (reached from Explore) and the rulebook page.
+
+**`app/`, the web app** (Jinja2 templates in `app/templates/`, CSS and
+JavaScript in `app/static/`):
+
+- Core: `main.py` (FastAPI routes and the page; no business rules here),
+  `rules.py` (business rules in plain Python; no FastAPI, no LLM client),
+  `database.py` (the connection pool).
+- Prepare and the agent: `prepare.py` (prepare a batch from the command line),
+  `agent.py` (the Pydantic AI agent and its output model), `gateway.py` (the
+  course model gateway), `batch_rows.py` and `report_tables.py` (the rule-read
+  rows), `review_items.py` (review items and practice copies), `run_usage.py`
+  and `costs.py` (a run's usage and estimated cost).
+- `app/readers/`: rule-based readers, one per printed layout (`philis.py`,
+  `navy_results_table.py`, `levels.py`).
+- Explore and Report Search: `explore.py`, `document_view.py`, `peek.py` (the
+  source pop-up), `report_search.py`, `report_passages.py`,
+  `report_embeddings.py`, `aliases.py`.
+- Review and sign-in: `review_page.py`, `review_view.py`, `rulebook.py`,
+  `accounts.py`, `sessions.py`, `passwords.py`.
+- Dataset and export: `dataset.py`, `dataset_page.py`, `export.py`.
+
+**Elsewhere:**
+
+- `db/`: SQL queries (`queries.py`, `dataset_queries.py`), migrations in
+  `db/migrations/`, and `seed.py`.
+- `loader/`: loads the archived reports into the database (`python -m loader`).
+  Run by the maintainer, never by the app.
+- `scripts/`: one-off maintainer scripts (report passages, aliases, locations,
+  the app role's password, the local review seed, screenshots).
+- `data/`: the locations snapshot and the Zone I1 outline.
+- `evals/`: the evaluation of the agent's reading of report prose, with cases
+  in `evals/datasets/` and saved runs in `evals/results/`. The app never
+  imports it.
+- `tests/`: pytest, including `test_acceptance.py` for the proposal's three
+  acceptance criteria.
+- `docs/`: `proposal.md`, `EVALUATIONS.md`, `deployment.md`, `diagrams/`, and
+  `rulebook.md` (each rule's current wording, status and decision IDs;
+  `app/rules.py` implements them, and the rulebook page reads the file).
 
 ## Commands
 
@@ -19,6 +54,19 @@ uv run fastapi dev app/main.py   # run the app
 uv run ruff check                # lint, including the complexity limit
 uv run mypy                      # check types
 uv run pytest                    # run the tests
+```
+
+Maintainer and evaluation commands. `app.prepare` and `evals.run --model` call
+the model and cost money: ask before running them.
+
+```bash
+uv run python -m app.prepare C22A016 --model claude-haiku-5.5   # prepare a batch
+uv run python -m evals.run --dry-run                 # the eval plumbing, no model call
+uv run python -m evals.run --model claude-haiku-5.5  # run the eval cases on one model
+uv run python -m evals.rescore evals/results/<run>   # score a saved run again, no model call
+uv run python -m evals.judge_sample draw <run> <run> # draw facts for a person to check the judge
+uv run python -m evals.judge_sample compare <marked workbook>  # compare the person with the judge
+uv run python -m evals.compare_judge <human-check.csv> <judge-verdicts.csv>
 ```
 
 ## Rules
