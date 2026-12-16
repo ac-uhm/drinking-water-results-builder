@@ -1,0 +1,11 @@
+APC's second look at the three disagreements, 2026-12-16 HST, after seeing the judge's reasons. The blind comparison (comparison.txt) stays the official result; this records the review of its disagreements. Row 16: still yes (the method identifies the analyte class). Row 23: changed to no (the claim adds 'the review did not identify any'). Row 41: still yes (the document is a data validation review report; the judge's objection doesn't hold).
+
+Facts compared: 44
+Agreement: 95%  Cohen's kappa: 0.48
+
+| | Person: supported | Person: not supported |
+| --- | --- | --- |
+| Judge: supported | 41 | 0 |
+| Judge: not supported | 2 | 1 |
+
+Disagreements: E07 [1/3] fact 11, E08 [1/3] fact 4
