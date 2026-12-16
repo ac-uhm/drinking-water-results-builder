@@ -1,6 +1,6 @@
 # Instructions for coding agents
 
-A results builder that helps Red Hill Water Registry research assistants turn Zone I1 flushing reports into a reviewed dataset that researchers can check against the original reports and export for analysis.
+A results builder that helps Red Hill Registry research assistants turn Zone I1 flushing reports into a reviewed dataset that researchers can check against the original reports and export for analysis.
 
 The full proposal is in `docs/proposal.md`.
 

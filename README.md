@@ -1,6 +1,6 @@
 # Red Hill Drinking Water Results Builder
 
-Turns Zone I1 flushing reports into a reviewed dataset for Red Hill Water Registry researchers. Every value links to the public report page it came from, so researchers can check it against the original and export the reviewed rows for analysis.
+Turns Zone I1 flushing reports into a reviewed dataset for Red Hill Registry researchers. Every value links to the public report page it came from, so researchers can check it against the original and export the reviewed rows for analysis.
 
 **Live app:** <https://drinking-water-results-builder.cloud.run/>
 
