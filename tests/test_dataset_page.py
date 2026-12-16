@@ -44,7 +44,8 @@ def test_d147_category_comes_from_the_printed_method_never_the_method_an_answer_
 
 
 def test_the_query_reads_back_what_it_writes_and_the_switch_flips_reviewed_only() -> None:
-    ask = Ask(q="benzene", categories=(TOC,), reviewed_only=False, columns=("category",), sort="result", desc=True)
+    ask = Ask(q="benzene", categories=(TOC,), reviewed_only=False, columns=("category",), sort="result", desc=True,
+              batches=("C22A016",))
     params: dict[str, list[str]] = {}
     for pair in query(ask)[1:].split("&"):
         name, _, value = pair.partition("=")
@@ -142,6 +143,24 @@ def test_the_filters_keep_their_rows_and_count_each_choice(app_db: psycopg.Conne
     assert "No rows match these filters." in nothing and "Clear all filters" in nothing
     for off in ("Stage", "Agency", "Date", "Lab"):
         assert f'aria-disabled="true" tabindex="0" data-tip="Not used in v1">{off}' in toc
+
+
+def test_the_batch_filter_keeps_one_batchs_rows_and_every_link_keeps_it(app_db: psycopg.Connection) -> None:
+    """APC's note: Explore's approved batch opens the Dataset on its own rows (/dataset?batch=C22A016). The Batch menu
+    works like Category and Location; sorting and Export keep the batch; its Clear drops it."""
+    approved_run(app_db)
+    client = TestClient(app)
+    page = client.get("/dataset", params={"batch": "C22A016"}).text
+    assert len(c22a016_rows(page)) == 332 and '<strong id="ds-n">332</strong>' in page
+    assert 'Batch<span class="chip-v">: C22A016</span>' in page and "Clear all" in page
+    assert re.search(r'name="batch" value="C22A016" checked><span>C22A016</span><span class="n">332<', page)
+    assert all('data-batch="C22A016"' in r for r in c22a016_rows(page))
+    assert 'href="/dataset?batch=C22A016&amp;sort=' in page  # a column's sort link
+    assert "/dataset?batch=C22A016&amp;export=1" in page  # Export keeps the batch
+    clear = re.search(r'<a class="clear" href="([^"]*)" data-clear="batch">', page)
+    assert clear is not None and "batch=" not in clear.group(1)
+    other = client.get("/dataset", params={"batch": "NOT-A-BATCH"}).text
+    assert "No rows match these filters." in other and 'name="batch" value="NOT-A-BATCH" checked' in other
 
 
 def test_the_columns_picker_adds_columns_with_data_and_keeps_others_off(app_db: psycopg.Connection) -> None:

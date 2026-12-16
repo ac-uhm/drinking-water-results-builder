@@ -7,7 +7,7 @@ app/dataset.py and app/rules.py; this module only shows them, each value linked 
 """
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta, timezone
 from decimal import Decimal
 from typing import Any
@@ -69,6 +69,7 @@ class Ask:
     sort: str = "analyte"
     desc: bool = False
     export: bool = False
+    batches: tuple[str, ...] = ()  # lab batches, such as C22A016; Explore's approved batch opens the Dataset on its own
 
 
 def ask_from(params: dict[str, list[str]]) -> Ask:
@@ -82,13 +83,14 @@ def ask_from(params: dict[str, list[str]]) -> Ask:
     picked = tuple(c for c in params.get("col", []) if c in BY_KEY) if one("cols") == "1" else None
     return Ask(one("q"), tuple(params.get("category", [])), tuple(params.get("location", [])), reviewed_only,
                picked, one("sort") if one("sort") in BY_KEY else "analyte", one("dir") == "desc",
-               one("export") == "1")
+               one("export") == "1", tuple(b.strip() for b in params.get("batch", []) if b.strip()))
 
 
 def query(a: Ask) -> str:
     """The query string that asks for this view of the page."""
     pairs: list[tuple[str, str]] = [("q", a.q)] if a.q else []
     pairs += [("category", c) for c in a.categories] + [("location", loc) for loc in a.locations]
+    pairs += [("batch", b) for b in a.batches]
     if not a.reviewed_only:
         pairs.append(("reviewed", "0"))
     if a.columns is not None:
@@ -498,11 +500,23 @@ def _found(row: DatasetRow, text: str) -> bool:
     return text.lower() in search_text(row)
 
 
+def batch_of(row: DatasetRow) -> str:
+    return row.batch_id
+
+
+# Each filter menu: what it reads from a row, and the choices the page was asked for.
+FILTERS: dict[str, tuple[Callable[[DatasetRow], str], Callable[[Ask], tuple[str, ...]]]] = {
+    "category": (category_of, lambda a: a.categories),
+    "location": (location_of, lambda a: a.locations),
+    "batch": (batch_of, lambda a: a.batches),
+}
+
+
 def filtered(rows: Sequence[DatasetRow], ask: Ask, leave_out: str = "") -> list[DatasetRow]:
     """The rows the search and filters keep; leave_out names one filter to ignore, for that filter's own counts."""
     return [r for r in rows if (not ask.q or _found(r, ask.q))
-            and (leave_out == "category" or not ask.categories or category_of(r) in ask.categories)
-            and (leave_out == "location" or not ask.locations or location_of(r) in ask.locations)]
+            and all(name == leave_out or not chosen(ask) or of(r) in chosen(ask)
+                    for name, (of, chosen) in FILTERS.items())]
 
 
 @dataclass(frozen=True)
@@ -521,8 +535,8 @@ def _street_order(name: str) -> tuple[bool, str, str]:
 
 def options(rows: Sequence[DatasetRow], ask: Ask, which: str) -> list[Option]:
     """A filter's choices, each with how many rows it keeps given the other filters."""
-    of = category_of if which == "category" else location_of
-    chosen = ask.categories if which == "category" else ask.locations
+    of, chosen_in = FILTERS[which]
+    chosen = chosen_in(ask)
     counts: dict[str, int] = {}
     for row in filtered(rows, ask, leave_out=which):
         counts[of(row)] = counts.get(of(row), 0) + 1
@@ -561,6 +575,7 @@ class RowView:
     text: str
     sample: str
     names: tuple[str, ...]
+    batch: str = ""
 
 
 @dataclass(frozen=True)
@@ -613,8 +628,7 @@ def _headers(columns: Sequence[Column], ask: Ask, path: str) -> list[Header]:
     heads = []
     for c in columns:
         current = ask.sort == c.key
-        flipped = Ask(ask.q, ask.categories, ask.locations, ask.reviewed_only, ask.columns, c.key,
-                      not ask.desc if current else c.key in HIGHEST_FIRST)
+        flipped = replace(ask, sort=c.key, desc=not ask.desc if current else c.key in HIGHEST_FIRST, export=False)
         heads.append(Header(c, path + query(flipped),
                             ("descending" if ask.desc else "ascending") if current else "none"))
     return heads
@@ -629,18 +643,19 @@ def table_context(conn: psycopg.Connection, pool: Sequence[DatasetRow], ask: Ask
     # as the user types without asking the server again.
     rows = [RowView([c.cell(r, links) for c in columns], r.review_status == "waiting", id(r) in kept,
                     category_of(r), location_of(r), search_text(r), r.sample_id,
-                    (r.analyte, *names_for(r.analyte, cas=r.cas_number or ""))) for r in sorted_rows(pool, ask)]
+                    (r.analyte, *names_for(r.analyte, cas=r.cas_number or "")), batch_of(r))
+            for r in sorted_rows(pool, ask)]
+    shown = replace(ask, export=False)
     return {
         "columns": columns, "headers": _headers(columns, ask, path), "rows": rows,
         "categories": options(pool, ask, "category"), "locations": options(pool, ask, "location"),
+        "batches": options(pool, ask, "batch"),
         "picker": picker(pool, [c.key for c in columns]), "count": len(kept), "pool": len(pool),
-        "filtering": bool(ask.q or ask.categories or ask.locations),
-        "clear_href": path + query(Ask(reviewed_only=ask.reviewed_only, columns=ask.columns, sort=ask.sort,
-                                       desc=ask.desc)),
-        "clear_category_href": path + query(Ask(ask.q, (), ask.locations, ask.reviewed_only, ask.columns, ask.sort,
-                                                ask.desc)),
-        "clear_location_href": path + query(Ask(ask.q, ask.categories, (), ask.reviewed_only, ask.columns, ask.sort,
-                                                ask.desc)),
+        "filtering": bool(ask.q or ask.categories or ask.locations or ask.batches),
+        "clear_href": path + query(replace(shown, q="", categories=(), locations=(), batches=())),
+        "clear_category_href": path + query(replace(shown, categories=())),
+        "clear_location_href": path + query(replace(shown, locations=())),
+        "clear_batch_href": path + query(replace(shown, batches=())),
     }
 
 
@@ -651,7 +666,8 @@ def page_context(conn: psycopg.Connection, ask: Ask) -> dict[str, object]:
     reviewed = [r for r in whole.rows if r.review_status in REVIEWED]
     pool = reviewed if ask.reviewed_only else whole.rows
     waiting_runs = [r for r in whole.runs if r.status != "approved"]
-    shown_runs = [r for r in whole.runs if r.status == "approved" or not ask.reviewed_only]
+    shown_runs = [r for r in whole.runs if (r.status == "approved" or not ask.reviewed_only)
+                  and (not ask.batches or r.batch_code in ask.batches)]
     context: dict[str, object] = {
         "ask": ask, "path": "/dataset", "practice": False, "query": query,
         "empty": ask.reviewed_only and not reviewed,
@@ -659,12 +675,9 @@ def page_context(conn: psycopg.Connection, ask: Ask) -> dict[str, object]:
         "waiting_rows": sum(1 for r in whole.rows if r.review_status == "waiting"),
         "runs": _run_lines(conn, shown_runs, whole.rows),
         "reviewed_count": len(reviewed),
-        "export_href": "/dataset" + query(Ask(ask.q, ask.categories, ask.locations, ask.reviewed_only, ask.columns,
-                                              ask.sort, ask.desc, True)),
-        "close_href": "/dataset" + query(Ask(ask.q, ask.categories, ask.locations, ask.reviewed_only, ask.columns,
-                                             ask.sort, ask.desc)),
-        "flip_href": "/dataset" + query(Ask(ask.q, ask.categories, ask.locations, not ask.reviewed_only, ask.columns,
-                                            ask.sort, ask.desc)),
+        "export_href": "/dataset" + query(replace(ask, export=True)),
+        "close_href": "/dataset" + query(replace(ask, export=False)),
+        "flip_href": "/dataset" + query(replace(ask, reviewed_only=not ask.reviewed_only, export=False)),
     }
     if not context["empty"]:
         context.update(table_context(conn, pool, ask, "/dataset"))
@@ -675,7 +688,7 @@ def practice_context(conn: psycopg.Connection, run_id: int, ask: Ask) -> dict[st
     """D-128: the practice reviewer's rows, worked out from their practice answers, as the Dataset would show them
     once approved. Nothing is approved; Export is off."""
     rows = run_dataset_rows(conn, run_id, "practice")
-    practice_ask = Ask(ask.q, ask.categories, ask.locations, True, ask.columns, ask.sort, ask.desc)
+    practice_ask = replace(ask, reviewed_only=True, export=False)
     return {"ask": practice_ask, "path": "/dataset/practice", "practice": True, "query": query, "empty": False,
             "waiting": [], "waiting_rows": 0, "runs": [], "reviewed_count": 0,
             "batch_code": rows[0].batch_id if rows else "", "lab": rows[0].lab if rows else "",
