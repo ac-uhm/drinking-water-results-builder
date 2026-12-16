@@ -285,14 +285,13 @@ async def answer_item(request: Request, conn: Connection, who: SignedIn, batch_c
     run, _ = batch_run(request, conn, user, session, batch_code)
     form = await request.form()
     rows = [str(form.get(f"row_{i}", "")) for i in range(20)]
-    problem, after = review_page.submit_answer(conn, run, user, n, str(form.get("answer", "")),
-                                               str(form.get("note", "")), rows)
-    if problem:
+    saved = review_page.submit_answer(conn, run, user, n, str(form.get("answer", "")), str(form.get("note", "")), rows)
+    if saved.problem:
         return RedirectResponse(review_url(batch_code, tab="items", item=n, answer=form.get("answer", ""),
-                                           error=problem), status_code=303)
+                                           error=saved.problem), status_code=303)
     # Once every item has an answer, the approve pop-up opens (the practice reviewer's says Practice finished).
-    every = all(i.state.latest is not None for i in queries.run_items(conn, run.run_id))
-    return RedirectResponse(review_url(batch_code, tab="items", item=after, confirm=every), status_code=303)
+    return RedirectResponse(review_url(batch_code, tab="items", item=saved.next_item, confirm=saved.every_answered),
+                            status_code=303)
 
 
 @app.post("/review/{batch_code}/items/{n}/context")

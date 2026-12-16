@@ -52,19 +52,25 @@ def batch_documents(conn: psycopg.Connection, batch_code: str) -> list[BatchDocu
 
 def document_page(conn: psycopg.Connection, doc_code: str, page_number: int) -> StoredPage | None:
     """One page's size, words and whether it has a full image, or None if the page isn't stored."""
-    row = conn.execute(
+    return document_pages(conn, [(doc_code, page_number)]).get((doc_code, page_number))
+
+
+def document_pages(conn: psycopg.Connection, wanted: list[tuple[str, int]]) -> dict[tuple[str, int], StoredPage]:
+    """Several pages in one query, by document and page number; a page that isn't stored is left out."""
+    if not wanted:
+        return {}
+    rows = conn.execute(
         """
-        SELECT p.page_number, p.width, p.height, p.has_text, coalesce(p.words, '[]'::jsonb),
+        SELECT d.doc_code, p.page_number, p.width, p.height, p.has_text, coalesce(p.words, '[]'::jsonb),
                EXISTS (SELECT 1 FROM page_images i WHERE i.page_id = p.id AND i.kind = 'page')
-        FROM pages p JOIN documents d ON d.id = p.document_id
-        WHERE d.doc_code = %s AND p.page_number = %s
+        FROM unnest(%s::text[], %s::int[]) AS w(doc_code, page_number)
+        JOIN documents d ON d.doc_code = w.doc_code
+        JOIN pages p ON p.document_id = d.id AND p.page_number = w.page_number
         """,
-        (doc_code, page_number),
-    ).fetchone()
-    if row is None:
-        return None
-    number, width, height, has_text, words, has_image = row
-    return StoredPage(int(number), width, height, has_text, list(words), bool(has_image))
+        ([doc for doc, _ in wanted], [number for _, number in wanted]),
+    ).fetchall()
+    return {(str(doc), int(number)): StoredPage(int(number), width, height, has_text, list(words), bool(has_image))
+            for doc, number, width, height, has_text, words, has_image in rows}
 
 
 def first_page_containing(conn: psycopg.Connection, doc_code: str, phrase: str) -> int | None:

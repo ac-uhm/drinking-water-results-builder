@@ -26,6 +26,7 @@ from app.review_view import (
     ROLE_NAMES,
     RULES_APPLIED_BY_CODE,
     ItemView,
+    Sources,
     build_items,
     fix_text,
     plain_flags,
@@ -114,37 +115,58 @@ class Request:
     replay: bool = False  # the run tab plays its recorded steps one by one (the first visit, or Replay)
 
 
-def _items(conn: psycopg.Connection, run: RunInfo) -> tuple[list[ItemView], list[queries.RunFact],
-                                                             list[queries.RunRow]]:
+class PageCache:
+    """The stored pages one request needs, each loaded once; `fetch` loads many in one query."""
+
+    def __init__(self, conn: psycopg.Connection) -> None:
+        self.conn = conn
+        self.pages: dict[tuple[str, int], queries.StoredPage | None] = {}
+
+    def fetch(self, wanted: list[tuple[str, int]]) -> None:
+        missing = [key for key in dict.fromkeys(wanted) if key not in self.pages]
+        if missing:
+            found = queries.document_pages(self.conn, missing)
+            self.pages.update({key: found.get(key) for key in missing})
+
+    def __call__(self, doc: str, number: int) -> queries.StoredPage | None:
+        self.fetch([(doc, number)])
+        return self.pages[(doc, number)]
+
+
+def _items(conn: psycopg.Connection, run: RunInfo, detailed: set[int] | None = None,
+           documents: list[queries.BatchDocument] | None = None, pages: PageCache | None = None,
+           ) -> tuple[list[ItemView], list[queries.RunFact], list[queries.RunRow]]:
+    """The run's items. Only the item numbers in `detailed` get their pages and boxes (all of them when None); a
+    number past the last item means the last item, as on the page."""
     items = queries.run_items(conn, run.run_id)
     facts = queries.run_facts(conn, run.run_id)
     rows = queries.run_rows(conn, run.run_id)
-    documents = queries.batch_documents(conn, run.batch_code)
+    if detailed is not None:
+        detailed = {min(max(n, 1), len(items)) for n in detailed}
+    documents = queries.batch_documents(conn, run.batch_code) if documents is None else documents
     roles = {d.doc_code: d.role for d in documents}
-    checked = sorted({doc for pages in CHECKED_FOR_TYPE.values() for doc, _ in pages} - set(roles))
-    urls = {**queries.document_urls(conn, checked), **{d.doc_code: d.url for d in documents}}
-
-    def load_page(doc: str, number: int) -> queries.StoredPage | None:
-        return queries.document_page(conn, doc, number)
+    urls = {d.doc_code: d.url for d in documents}
+    checked = sorted({doc for listed in CHECKED_FOR_TYPE.values() for doc, _ in listed} - set(roles))
+    if checked and any(item.kind == "unstated_value" for n, item in enumerate(items, start=1)
+                       if detailed is None or n in detailed):
+        urls = {**queries.document_urls(conn, checked), **urls}
+    pages = PageCache(conn) if pages is None else pages
 
     def find_page(doc: str, phrase: str) -> int | None:
         return queries.first_page_containing(conn, doc, phrase)
 
-    views = build_items(run.batch_code, items, facts, rows, queries.item_result_ids(conn, run.run_id),
-                        queries.context_notes(conn, run.run_id), current_rulebook(), roles, urls, load_page,
-                        find_page)
-    return views, facts, rows
+    notes = queries.context_notes(conn, run.run_id) if detailed is None or detailed else {}
+    src = Sources(run.batch_code, facts, rows, queries.item_result_ids(conn, run.run_id), notes, current_rulebook(),
+                  roles, urls, pages, find_page, pages.fetch)
+    return build_items(items, src, detailed), facts, rows
 
 
-def _fact_rows(conn: psycopg.Connection, run: RunInfo, facts: list[queries.RunFact]) -> list[dict[str, object]]:
+def _fact_rows(facts: list[queries.RunFact], documents: list[queries.BatchDocument],
+               pages: PageCache) -> list[dict[str, object]]:
     """The Facts tab: each fact with its kind, and any check's note in plain words (R-04)."""
-    roles = {d.doc_code: d.role for d in queries.batch_documents(conn, run.batch_code)}
-
-    def load_page(doc: str, number: int) -> queries.StoredPage | None:
-        return queries.document_page(conn, doc, number)
-
+    roles = {d.doc_code: d.role for d in documents}
     return [{"kind": FACT_KINDS.get(f.kind, f.kind), "fact": f,
-             "flag": next(iter(plain_flags([f], roles, load_page)), None)} for f in facts]
+             "flag": next(iter(plain_flags([f], roles, pages)), None)} for f in facts]
 
 
 def _groups(views: list[ItemView]) -> list[tuple[str, str, list[ItemView]]]:
@@ -168,17 +190,24 @@ def peek_link(batch_code: str) -> Callable[..., str]:
 
 
 def review_context(conn: psycopg.Connection, run: RunInfo, user: User, ask: Request) -> dict[str, object]:
-    views, facts, rows = _items(conn, run)
+    """One batch's Review. Only the tab on screen does its work: the items tab builds the pages of the one item
+    shown, and only the run tab reads the recorded steps."""
+    tab = ask.tab if ask.tab in dict(REVIEW_TABS) else "run"
+    documents = queries.batch_documents(conn, run.batch_code)
+    pages = PageCache(conn)
+    views, facts, rows = _items(conn, run, {ask.item} if tab == "items" else set(), documents, pages)
     answered = sum(1 for v in views if v.state.latest is not None)
     practice = run.practice_of_run_id is not None
     blockers = approval_blockers(run.status, practice, [v.state for v in views])
     finished = bool(views) and answered == len(views)
-    tab = ask.tab if ask.tab in dict(REVIEW_TABS) else "run"
     current = views[min(max(ask.item, 1), len(views)) - 1] if views else None
-    steps_recorded = [(s.tool_name, s.summary, s.doc_code, s.page_number) for s in queries.run_steps(conn, run.run_id)]
+    on_run = tab == "run"
+    steps_recorded = [(s.tool_name, s.summary, s.doc_code, s.page_number)
+                      for s in queries.run_steps(conn, run.run_id)] if on_run else []
     used = sorted({v.rule_id for v in views if v.rule_id} | set(RULES_APPLIED_BY_CODE), key=lambda r: int(r[1:]))
-    source = queries.run_info(conn, run.source_run_id)
-    requests = conn.execute("SELECT requests FROM runs WHERE id = %s", (run.source_run_id,)).fetchone()
+    source = queries.run_info(conn, run.source_run_id) if on_run else None
+    requests = conn.execute("SELECT requests FROM runs WHERE id = %s",
+                            (run.source_run_id,)).fetchone() if on_run else None
     can_answer = _can_answer(user, run)
     answer_key = ask.answer if ask.answer in NOTE_LABEL and can_answer else ""
     return {
@@ -188,7 +217,7 @@ def review_context(conn: psycopg.Connection, run: RunInfo, user: User, ask: Requ
         "replay": ask.replay, "requests": int(requests[0]) if requests else 0,
         "progress": round(answered / len(views) * 100) if views else 0,
         "can_answer": can_answer, "answers": ANSWERS, "answer_key": answer_key, "anchor": anchor,
-        "note_label": NOTE_LABEL.get(answer_key, ""),
+        "note_label": NOTE_LABEL.get(answer_key, ""), "note_labels": NOTE_LABEL,
         "can_add_context": bool(current) and user.role == "maintainer" and current is not None
         and context_problem(run.status, user.role, "x", current.state) is None,
         "can_approve": not blockers and user.role == "reviewer",
@@ -198,35 +227,46 @@ def review_context(conn: psycopg.Connection, run: RunInfo, user: User, ask: Requ
         "done": ask.done,
         "error": ask.error,
         "page_index": min(max(ask.page, 0), len(current.evidence) - 1) if current and current.evidence else 0,
-        "facts": _fact_rows(conn, run, facts) if tab == "facts" else facts,
+        "facts": _fact_rows(facts, documents, pages) if tab == "facts" else facts,
         "context_facts": [f for f in facts if f.kind == "recommendation"],
         "rows": [{"row": r, "read_as": read_as(r.value_printed or "", r.unit, r.lab_qualifier or "")} for r in rows],
-        "steps": step_views(rows, steps_recorded, len(facts), len(views), int(requests[0]) if requests else 0, used),
+        "steps": step_views(rows, steps_recorded, len(facts), len(views), int(requests[0]) if requests else 0,
+                            used) if on_run else [],
         "started_at": (source.started_at if source else run.started_at).astimezone(HAWAII),
         "cost": queries.run_cost_line(conn, run.run_id),
         "role_names": ROLE_NAMES, "peek": peek_link(run.batch_code),
-        "doc_roles": {d.doc_code: d.role for d in queries.batch_documents(conn, run.batch_code)},
-        "documents": [d for d in queries.batch_documents(conn, run.batch_code)
+        "doc_roles": {d.doc_code: d.role for d in documents},
+        "documents": [d for d in documents
                       if d.role != "lab_report" or READ_COPY.get(run.batch_code, d.doc_code) == d.doc_code],
     }
 
 
+@dataclass(frozen=True)
+class Saved:
+    """What saving an answer did: the problem that stopped it (or None), the item to show next, and whether every
+    item now has an answer, so the approve pop-up opens."""
+
+    problem: str | None
+    next_item: int
+    every_answered: bool = False
+
+
 def submit_answer(conn: psycopg.Connection, run: RunInfo, user: User, n: int, key: str, note: str,
-                  submitted_rows: list[str]) -> tuple[str | None, int]:
-    """Save one answer. Returns the problem that stopped it (or None) and the item to show next."""
-    views, _, _ = _items(conn, run)
+                  submitted_rows: list[str]) -> Saved:
+    """Save one answer. Only the answered item is built with its pages: the others need only their state."""
+    views, _, _ = _items(conn, run, {n})
     if not 1 <= n <= len(views):
-        return "There is no such item.", 1
+        return Saved("There is no such item.", 1)
     view = views[n - 1]
     choice = ANSWER_KEYS.get(key, key)
     corrected = fix_text(view.fix_rows, submitted_rows) if choice == "correct" else None
     problem = answer_problem(run.status, run.practice_of_run_id is not None, user.role, choice, corrected,
                              note, view.state)
     if problem:
-        return problem, n
+        return Saved(problem, n)
     queries.save_answer(conn, view.item_id, user.user_id, choice, corrected or None, note.strip() or None)
     later = [v.n for v in views if v.state.latest is None and v.n != n]
-    return None, (min([m for m in later if m > n], default=min(later, default=n)))
+    return Saved(None, min([m for m in later if m > n], default=min(later, default=n)), not later)
 
 
 def page_refs(typed: str) -> list[str]:
@@ -237,7 +277,7 @@ def page_refs(typed: str) -> list[str]:
 def submit_context(conn: psycopg.Connection, run: RunInfo, user: User, n: int, note: str, cited: list[str],
                    typed_pages: str) -> str | None:
     """Save the maintainer's context on a Can't tell item, with the pages it cites (D-055)."""
-    views, _, _ = _items(conn, run)
+    views, _, _ = _items(conn, run, set())
     if not 1 <= n <= len(views):
         return "There is no such item."
     view = views[n - 1]
@@ -258,7 +298,7 @@ def submit_context(conn: psycopg.Connection, run: RunInfo, user: User, n: int, n
 
 
 def submit_approval(conn: psycopg.Connection, run: RunInfo, user: User) -> str | None:
-    views, _, _ = _items(conn, run)
+    views, _, _ = _items(conn, run, set())
     if user.role != "reviewer":
         return "Only a reviewer approves a batch."
     blockers = approval_blockers(run.status, run.practice_of_run_id is not None, [v.state for v in views])
@@ -347,7 +387,7 @@ def rulebook_context(conn: psycopg.Connection, selected: str, batch_code: str, i
     run = queries.review_run(conn, "C22A016")
     used: dict[str, list[tuple[int, str]]] = {rule: [] for rule in RULES_APPLIED_BY_CODE}
     if run:
-        views, _, _ = _items(conn, run)
+        views, _, _ = _items(conn, run, set())
         for view in views:
             if view.rule_id:
                 used.setdefault(view.rule_id, []).append((view.n, view.label))

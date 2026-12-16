@@ -155,17 +155,17 @@
 <div class="choices" role="group" aria-labelledby="ans-h">
 {% for choice, key, label, definition in answers %}
 {% set chosen = answer_key == key or (not answer_key and current.state.latest and current.state.latest.choice == choice) %}
-<a href="{{ base }}?tab=items&amp;item={{ current.n }}&amp;answer={{ key }}#ans-h" class="choice{% if chosen %} chosen{% endif %}"{% if answer_key == key %} aria-current="true"{% endif %}>
+<a href="{{ base }}?tab=items&amp;item={{ current.n }}&amp;answer={{ key }}#ans-h" class="choice{% if chosen %} chosen{% endif %}" data-answer="{{ key }}" data-saved="{{ 'true' if current.state.latest and current.state.latest.choice == choice else 'false' }}"{% if answer_key == key %} aria-current="true"{% endif %}>
 {{ icon(key, 20) }}<span class="choice-l">{{ label }}</span><span class="choice-d">{{ definition }}</span>
 {% if key == 'match' %}<span class="choice-if">If it matches: {{ current.if_match }}</span>{% endif %}</a>
-{% if answer_key == key %}
-<form method="post" action="{{ base }}/items/{{ current.n }}/answer" class="answer-form">
-<input type="hidden" name="answer" value="{{ answer_key }}">
-{% if answer_key == 'fix' %}{% for label, value in current.fix_rows %}<label class="field-l small">{{ label }}<input class="field" name="row_{{ loop.index0 }}" value="{{ '' if value == 'Not stated' else value }}"></label>{% endfor %}{% endif %}
-<label class="field-l">{{ note_label }}<textarea class="field" name="note" rows="3"{% if answer_key != 'match' %} required{% endif %} autofocus></textarea></label>
-<div class="form-buttons"><button type="submit" class="btn-dark">Save answer</button><a href="{{ base }}?tab=items&amp;item={{ current.n }}">Cancel</a></div>
+{# Every answer's form is on the page, the chosen one shown, so choosing opens it at once; without scripts the link
+   above still opens it. #}
+<form method="post" action="{{ base }}/items/{{ current.n }}/answer" class="answer-form" data-answer="{{ key }}"{% if answer_key != key %} hidden{% endif %}>
+<input type="hidden" name="answer" value="{{ key }}">
+{% if key == 'fix' %}{% for label, value in current.fix_rows %}<label class="field-l small">{{ label }}<input class="field" name="row_{{ loop.index0 }}" value="{{ '' if value == 'Not stated' else value }}"></label>{% endfor %}{% endif %}
+<label class="field-l">{{ note_labels[key] }}<textarea class="field" name="note" rows="3"{% if key != 'match' %} required{% endif %}{% if answer_key == key %} autofocus{% endif %}></textarea></label>
+<div class="form-buttons"><button type="submit" class="btn-dark">Save answer</button><a href="{{ base }}?tab=items&amp;item={{ current.n }}" class="cancel">Cancel</a></div>
 </form>
-{% endif %}
 {% endfor %}
 </div>
 <a class="how" href="/rulebook?tab=answers">{{ icon('book', 15) }}How answers work</a>
@@ -323,5 +323,36 @@ document.addEventListener("keydown", (e) => {
   const to = e.key === "j" ? order[here + 1] : e.key === "k" ? order[here - 1] : null;
   if (to) window.location.href = to.href;
 });
+// Choosing an answer opens its form here, without loading the page again; the address keeps the answer, so the
+// page tabs and a reload open the same form. Cancel closes it the same way, and marks the saved answer again (not the
+// one the address opened with).
+const choices = [...document.querySelectorAll(".choice[data-answer]")];
+const forms = [...document.querySelectorAll(".answer-form[data-answer]")];
+const before = choices.map((c) => c.dataset.saved === "true");
+const withAnswer = (href, key) => {
+  const url = new URL(href, location.href);
+  if (key) url.searchParams.set("answer", key); else url.searchParams.delete("answer");
+  return url.pathname + url.search + url.hash;
+};
+const choose = (key) => {
+  choices.forEach((c, i) => {
+    const on = key ? c.dataset.answer === key : before[i];
+    c.classList.toggle("chosen", on);
+    if (key && on) c.setAttribute("aria-current", "true"); else c.removeAttribute("aria-current");
+  });
+  forms.forEach((f) => { f.hidden = f.dataset.answer !== key; });
+  history.replaceState(null, "", withAnswer(location.href, key).replace(/#.*$/, ""));
+  document.querySelectorAll(".page-tab").forEach((a) => { a.href = withAnswer(a.href, key); });
+  document.querySelectorAll(".q-row[data-go]").forEach((r) => { r.dataset.go = withAnswer(r.dataset.go, key); });
+  if (grid && key) grid.classList.remove("q-folded");
+  const note = key && forms.find((f) => f.dataset.answer === key)?.querySelector("textarea");
+  if (note) note.focus();
+};
+choices.forEach((c) => c.addEventListener("click", (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;  // a new tab still opens the link
+  e.preventDefault();
+  choose(c.dataset.answer);
+}));
+forms.forEach((f) => f.querySelector(".cancel")?.addEventListener("click", (e) => { e.preventDefault(); choose(""); }));
 </script>
 {% endblock %}
