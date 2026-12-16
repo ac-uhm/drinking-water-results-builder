@@ -69,14 +69,15 @@ def batch_summary(rows: list[queries.RunRow]) -> dict[str, object]:
 
 def queue_context(conn: psycopg.Connection, user: User, tab: str, practice_run_id: int | None = None
                   ) -> dict[str, object]:
-    """The practice reviewer sees their own practice copy, from their sign-in cookie, never another tester's."""
-    entries = (queries.practice_queue(conn, practice_run_id) if user.role == "practice"
-               else queries.review_queue(conn))
-    waiting = [e for e in entries if e.status in ("draft", "practice", "practice_finished")]
+    """Show the practice queue or the signed-in reviewer's requested tab."""
+    practice = user.role == "practice"
+    entries = queries.practice_queue(conn, practice_run_id) if practice else queries.review_queue(conn)
+    waiting = entries if practice else [e for e in entries if e.status == "draft"]
     approved = [e for e in entries if e.status == "approved"]
-    shown = approved if tab == "approved" else waiting
+    current_tab = "approved" if tab == "approved" and not practice else "waiting"
+    shown = approved if current_tab == "approved" else waiting
     return {
-        "tab": "approved" if tab == "approved" else "waiting",
+        "tab": current_tab,
         "waiting_count": len(waiting), "approved_count": len(approved),
         "entries": [{"entry": e, "summary": batch_summary(queries.run_rows(conn, e.run_id)),
                      "status": queue_status(e.status, e.items, e.answered, e.cant_tell)} for e in shown],
@@ -88,6 +89,8 @@ def queue_context(conn: psycopg.Connection, user: User, tab: str, practice_run_i
 def queue_status(status: str, items: int, answered: int, cant_tell: int) -> str:
     if status == "approved":
         return "Approved, answers locked"
+    if status == "practice_ready":
+        return "Ready to practice"
     if status == "practice_finished":
         return "Practice finished"
     if cant_tell:

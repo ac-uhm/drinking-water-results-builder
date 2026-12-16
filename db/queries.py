@@ -1,6 +1,6 @@
 """Queries the app runs against its database, one function each, with %s parameters only."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
@@ -154,10 +154,10 @@ def review_queue(conn: psycopg.Connection) -> list[QueueEntry]:
 
 
 def practice_queue(conn: psycopg.Connection, practice_run_id: int | None) -> list[QueueEntry]:
-    """The queue one practice reviewer sees: the same batches as review_queue, with the batch they practised on
-    shown by their own practice copy (from their sign-in cookie), never another tester's. A practice run can never
-    be approved, so when every item has an answer its status reads "practice_finished", and the tester can go back
-    to the queue and see the review was recorded (D-122)."""
+    """Show each eligible batch ready to practice until the reviewer opens their own copy.
+
+    Eligible source runs supply the item count. The practice reviewer's session supplies their answers (D-122).
+    """
     mine = None
     if practice_run_id is not None:
         mine = conn.execute(
@@ -175,7 +175,7 @@ def practice_queue(conn: psycopg.Connection, practice_run_id: int | None) -> lis
     entries = []
     for entry in review_queue(conn):
         if mine is None or practice_run_id is None or int(mine[0]) != entry.run_id:
-            entries.append(entry)
+            entries.append(replace(entry, status="practice_ready", answered=0, cant_tell=0))
             continue
         items, answered, cant_tell = int(mine[1]), int(mine[2]), int(mine[3])
         status = "practice_finished" if answered == items else "practice"
