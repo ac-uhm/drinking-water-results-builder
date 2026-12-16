@@ -155,7 +155,7 @@
 <div class="choices" role="group" aria-labelledby="ans-h">
 {% for choice, key, label, definition in answers %}
 {% set chosen = answer_key == key or (not answer_key and current.state.latest and current.state.latest.choice == choice) %}
-<a href="{{ base }}?tab=items&amp;item={{ current.n }}&amp;answer={{ key }}#ans-h" class="choice{% if chosen %} chosen{% endif %}" data-answer="{{ key }}"{% if answer_key == key %} aria-current="true"{% endif %}>
+<a href="{{ base }}?tab=items&amp;item={{ current.n }}&amp;answer={{ key }}#ans-h" class="choice{% if chosen %} chosen{% endif %}" data-answer="{{ key }}" data-saved="{{ 'true' if current.state.latest and current.state.latest.choice == choice else 'false' }}"{% if answer_key == key %} aria-current="true"{% endif %}>
 {{ icon(key, 20) }}<span class="choice-l">{{ label }}</span><span class="choice-d">{{ definition }}</span>
 {% if key == 'match' %}<span class="choice-if">If it matches: {{ current.if_match }}</span>{% endif %}</a>
 {# Every answer's form is on the page, the chosen one shown, so choosing opens it at once; without scripts the link
@@ -324,10 +324,11 @@ document.addEventListener("keydown", (e) => {
   if (to) window.location.href = to.href;
 });
 // Choosing an answer opens its form here, without loading the page again; the address keeps the answer, so the
-// page tabs and a reload open the same form. Cancel closes it the same way.
+// page tabs and a reload open the same form. Cancel closes it the same way, and marks the saved answer again (not the
+// one the address opened with).
 const choices = [...document.querySelectorAll(".choice[data-answer]")];
 const forms = [...document.querySelectorAll(".answer-form[data-answer]")];
-const before = choices.map((c) => c.classList.contains("chosen"));
+const before = choices.map((c) => c.dataset.saved === "true");
 const withAnswer = (href, key) => {
   const url = new URL(href, location.href);
   if (key) url.searchParams.set("answer", key); else url.searchParams.delete("answer");
@@ -353,10 +354,5 @@ choices.forEach((c) => c.addEventListener("click", (e) => {
   choose(c.dataset.answer);
 }));
 forms.forEach((f) => f.querySelector(".cancel")?.addEventListener("click", (e) => { e.preventDefault(); choose(""); }));
-</script>
-{# Hovering an item, Previous or Next, or a page tab fetches that page ahead, so the click shows it at once
-   (browsers without speculation rules ignore this). #}
-<script type="speculationrules">
-{"prefetch": [{"where": {"and": [{"href_matches": "{{ base }}\\?*"}, {"selector_matches": ".ii, .q-nav a, .page-tab"}]}, "eagerness": "moderate"}]}
 </script>
 {% endblock %}

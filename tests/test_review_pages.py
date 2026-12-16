@@ -448,7 +448,7 @@ def test_each_review_request_runs_a_fixed_number_of_statements(db: psycopg.Conne
 
 def test_choosing_an_answer_opens_its_form_without_loading_the_page(db: psycopg.Connection) -> None:
     """APC's note on lag: every answer's form is on the page, hidden until chosen; the link still opens it without
-    scripts. Hovering an item or Previous and Next fetches that page ahead."""
+    scripts. Cancel marks the saved answer again, which each choice carries, not the one the address opened."""
     prepared(db)
     client = signed_in(REVIEWER)
     item = client.get("/review/C22A016?tab=items&item=5").text
@@ -457,10 +457,15 @@ def test_choosing_an_answer_opens_its_form_without_loading_the_page(db: psycopg.
     assert forms == [("match", " hidden"), ("fix", " hidden"), ("cant", " hidden")]
     assert "autofocus" not in item and 'name="row_0"' in item and "What would you need to decide?" in item
     assert 'c.addEventListener("click"' in item and "history.replaceState" in item
-    assert '<script type="speculationrules">' in item and '"selector_matches": ".ii, .q-nav a, .page-tab"' in item
+    assert re.findall(r'data-answer="(\w+)" data-saved="(\w+)"', item) == [
+        ("match", "false"), ("fix", "false"), ("cant", "false")]
+    assert "error" not in answer(client, 5, "match")
     fixing = client.get("/review/C22A016?tab=items&item=5&answer=fix").text
     shown = re.findall(r'class="answer-form" data-answer="(\w+)">', fixing)
     assert shown == ["fix"] and fixing.count("autofocus") == 1
+    assert re.findall(r'data-answer="(\w+)" data-saved="(\w+)"', fixing) == [
+        ("match", "true"), ("fix", "false"), ("cant", "false")]
+    assert 'c.dataset.saved === "true"' in fixing
 
 
 def test_reviews_references_open_in_the_peek_pop_up(db: psycopg.Connection) -> None:
