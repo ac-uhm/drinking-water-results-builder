@@ -377,8 +377,12 @@ def test_spot_checks_show_the_page_as_printed_and_the_codes_reading_in_one_form(
         printed, read = check.rows[0][1], check.rows[1][1]
         assert re.fullmatch(r"\S+ (ug/L|mg/L), (Q: \S+|no qualifier)", printed), printed
         assert re.fullmatch(r"(Detected|Not detected) at \S+ (µg/L|mg/L) \((\S+|no qualifier)\)", read), read
-        assert all(rows == [1] for rows in check.evidence[0].box_rows)  # the value's row and its unit's heading
-        assert len(check.evidence[0].boxes) == 2
+        # The value's row, its unit's heading and the Q heading, all row 1 "Printed on the page" (ETC's note: the
+        # printed form names the qualifier, so its heading is boxed too, even when the Q cell is blank).
+        assert all(rows == [1] for rows in check.evidence[0].box_rows)
+        row, unit, q = check.evidence[0].boxes
+        assert abs(unit.y - q.y) < 1 and unit.x < q.x and q.w < 6 and q.y < row.y
+        assert check.evidence[0].badges_right[2]
 
 
 def test_fixing_a_spot_check_edits_the_codes_reading_and_keeps_a_non_detect_a_non_detect(
