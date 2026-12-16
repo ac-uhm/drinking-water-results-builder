@@ -590,60 +590,109 @@ def _qualifier_reason(facts: list[RunFact], find_page: PageFinder | None,
     return (fact.doc_code, page, found[0], found[1]) if page and found else None
 
 
-def build_items(batch_code: str, items: list[RunItem], facts: list[RunFact], rows: list[RunRow],
-                spot_results: dict[int, int], notes: dict[int, list[ContextNote]], book: Rulebook,
-                roles: dict[str, str], urls: dict[str, str], load_page: PageLoader,
-                find_page: PageFinder | None = None) -> list[ItemView]:
-    """Every item of a run, numbered from 1, ready for the template."""
-    by_fact = {f.fact_id: f for f in facts}
-    by_result = {r.result_id: r for r in rows}
-    views = []
+@dataclass(frozen=True)
+class Sources:
+    """What every item of a run is built from: its facts and rows, the batch's documents, and how to load a page.
+    `prefetch` loads many pages at once, so a request asks the database for its pages in one query."""
+
+    batch_code: str
+    facts: list[RunFact]
+    rows: list[RunRow]
+    spot_results: dict[int, int]
+    notes: dict[int, list[ContextNote]]
+    book: Rulebook
+    roles: dict[str, str]
+    urls: dict[str, str]
+    load_page: PageLoader
+    find_page: PageFinder | None = None
+    prefetch: Callable[[list[tuple[str, int]]], None] | None = None
+
+
+@dataclass(frozen=True)
+class _Planned:
+    n: int
+    item: RunItem
+    facts: list[RunFact]
+    spot: RunRow | None
+    check_number: int
+
+
+def build_items(items: list[RunItem], src: Sources, detailed: set[int] | None = None) -> list[ItemView]:
+    """Every item of a run, numbered from 1, ready for the template. Only the items in `detailed` (every item when
+    it is None) get their pages, boxes and the validator's sentence: the list beside the page needs only each item's
+    label, state and flags, so a request does the page work for the one item on screen."""
+    by_fact = {f.fact_id: f for f in src.facts}
+    by_result = {r.result_id: r for r in src.rows}
+    planned: list[_Planned] = []
     checks = 0
     for n, item in enumerate(items, start=1):
-        item_facts = [by_fact[i] for i in item.fact_ids if i in by_fact]
-        spot = by_result.get(spot_results.get(item.item_id, -1))
         checks += item.kind == "transcription_check"
-        role = ROLE_NAMES.get(roles.get(item_facts[0].doc_code if item_facts else item.doc_code, ""), "report")
-        text = item_text(item, item_facts, rows, spot, role, checks)
-        reason = _qualifier_reason(item_facts, find_page, load_page)
-        if reason:
-            text.rows.append((f"{REASON_LABEL} {item_facts[0].qualifier}", reason[3]))
-        rule_id, rule_title, rule_text = rule_for(item.kind, item_facts, book)
-        latest = item.state.latest
-        view = ItemView(
-            n=n, item_id=item.item_id, kind=item.kind, label=text.label, question=text.question, detail=text.detail,
-            rows=text.rows, rule_id=rule_id, rule_title=rule_title, rule_text=rule_text, if_match=text.if_match,
-            flags=plain_flags(item_facts, roles, load_page),
-            state=item.state, latest_label=ANSWER_LABEL.get(latest.choice) if latest else None,
-            latest_note=item.latest_note, latest_fix=item.latest_corrected_value, latest_by=item.decided_by,
-            blocks=needs_context(item.state) or bool(latest and latest.choice == "cant_tell"),
-            notes=notes.get(item.item_id, []), fact_ids=item.fact_ids)
-        pages = evidence_pages(item, item_facts, spot, rows)
-        if reason and (reason[0], reason[1].page_number) not in pages:
-            pages.append((reason[0], reason[1].page_number))
-        for doc, page_number in pages:
-            page = load_page(doc, page_number)
-            label = f"{roles.get(doc, '').replace('_', ' ').capitalize() or 'Document'}, {doc}, p. {page_number}"
-            evidence = EvidencePage(doc, page_number, label,
-                                    f"/documents/{doc}/pages/{page_number}.jpg" if page and page.has_image else None,
-                                    f"{urls.get(doc, '')}#page={page_number}")
-            if page:
-                facts_here = [f for f in item_facts if f.doc_code == doc]
-                evidence.boxes = _page_boxes(batch_code, doc, page, item, facts_here, spot, rows, text)
-                if reason and (doc, page_number) == (reason[0], reason[1].page_number):
-                    evidence.boxes.append(replace(reason[2], rows=(len(text.rows),)))
-            evidence.box_rows = box_rows(view.rows, evidence.boxes, spot is not None)
-            view.evidence.append(evidence)
-        for doc, number in CHECKED_FOR_TYPE.get(item.sample_code or "", ()) if item.kind == "unstated_value" else ():
-            name = f"{doc} p. {number}" if number else doc
-            in_app = doc in roles and number is not None
-            link = (f"/batches/{batch_code}/documents/{doc}?page={number}" if in_app
-                    else urls.get(doc, "") + (f"#page={number}" if number else ""))
-            peek_at = (peek_url(doc, number, batch_code, Find(terms=(item.sample_code or "",)),
-                                f"Checked for {item.sample_code}'s sample type") if in_app and number else "")
-            view.checked.append((name, link, peek_at))
-        views.append(view)
-    return views
+        planned.append(_Planned(n, item, [by_fact[i] for i in item.fact_ids if i in by_fact],
+                                by_result.get(src.spot_results.get(item.item_id, -1)), checks))
+    full = [p for p in planned if detailed is None or p.n in detailed]
+    if src.prefetch:
+        src.prefetch([(f.doc_code, f.page_number) for f in src.facts if f.check_note]
+                     + [page for p in full for page in evidence_pages(p.item, p.facts, p.spot, src.rows)])
+    shown = {p.n for p in full}
+    return [_item_view(p, src, p.n in shown) for p in planned]
+
+
+def _item_view(p: _Planned, src: Sources, with_pages: bool) -> ItemView:
+    item, item_facts = p.item, p.facts
+    role = ROLE_NAMES.get(src.roles.get(item_facts[0].doc_code if item_facts else item.doc_code, ""), "report")
+    text = item_text(item, item_facts, src.rows, p.spot, role, p.check_number)
+    reason = _qualifier_reason(item_facts, src.find_page, src.load_page) if with_pages else None
+    if reason:
+        text.rows.append((f"{REASON_LABEL} {item_facts[0].qualifier}", reason[3]))
+    rule_id, rule_title, rule_text = rule_for(item.kind, item_facts, src.book)
+    latest = item.state.latest
+    view = ItemView(
+        n=p.n, item_id=item.item_id, kind=item.kind, label=text.label, question=text.question, detail=text.detail,
+        rows=text.rows, rule_id=rule_id, rule_title=rule_title, rule_text=rule_text, if_match=text.if_match,
+        flags=plain_flags(item_facts, src.roles, src.load_page),
+        state=item.state, latest_label=ANSWER_LABEL.get(latest.choice) if latest else None,
+        latest_note=item.latest_note, latest_fix=item.latest_corrected_value, latest_by=item.decided_by,
+        blocks=needs_context(item.state) or bool(latest and latest.choice == "cant_tell"),
+        notes=src.notes.get(item.item_id, []), fact_ids=item.fact_ids)
+    if with_pages:
+        _add_evidence(view, p, src, text, reason)
+        view.checked = checked_pages(item, src)
+    return view
+
+
+def _add_evidence(view: ItemView, p: _Planned, src: Sources, text: ItemText,
+                  reason: tuple[str, StoredPage, Box, str] | None) -> None:
+    """The item's pages, each with its boxes and the table rows they show."""
+    pages = evidence_pages(p.item, p.facts, p.spot, src.rows)
+    if reason and (reason[0], reason[1].page_number) not in pages:
+        pages.append((reason[0], reason[1].page_number))
+    for doc, page_number in pages:
+        page = src.load_page(doc, page_number)
+        label = f"{src.roles.get(doc, '').replace('_', ' ').capitalize() or 'Document'}, {doc}, p. {page_number}"
+        evidence = EvidencePage(doc, page_number, label,
+                                f"/documents/{doc}/pages/{page_number}.jpg" if page and page.has_image else None,
+                                f"{src.urls.get(doc, '')}#page={page_number}")
+        if page:
+            facts_here = [f for f in p.facts if f.doc_code == doc]
+            evidence.boxes = _page_boxes(src.batch_code, doc, page, p.item, facts_here, p.spot, src.rows, text)
+            if reason and (doc, page_number) == (reason[0], reason[1].page_number):
+                evidence.boxes.append(replace(reason[2], rows=(len(text.rows),)))
+        evidence.box_rows = box_rows(view.rows, evidence.boxes, p.spot is not None)
+        view.evidence.append(evidence)
+
+
+def checked_pages(item: RunItem, src: Sources) -> list[tuple[str, str, str]]:
+    """For a sample with no stated type, the pages checked (D-108): name, link and peek address."""
+    checked = []
+    for doc, number in CHECKED_FOR_TYPE.get(item.sample_code or "", ()) if item.kind == "unstated_value" else ():
+        name = f"{doc} p. {number}" if number else doc
+        in_app = doc in src.roles and number is not None
+        link = (f"/batches/{src.batch_code}/documents/{doc}?page={number}" if in_app
+                else src.urls.get(doc, "") + (f"#page={number}" if number else ""))
+        peek_at = (peek_url(doc, number, src.batch_code, Find(terms=(item.sample_code or "",)),
+                            f"Checked for {item.sample_code}'s sample type") if in_app and number else "")
+        checked.append((name, link, peek_at))
+    return checked
 
 
 @dataclass(frozen=True)

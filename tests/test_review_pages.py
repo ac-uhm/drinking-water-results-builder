@@ -4,6 +4,7 @@ run inside a transaction the app shares, and everything is rolled back. No real 
 import os
 import re
 from collections.abc import Iterator
+from typing import Any
 
 import psycopg
 import pytest
@@ -418,6 +419,48 @@ def test_previous_and_next_buttons_and_the_folding_question_panel(db: psycopg.Co
     answering = client.get("/review/C22A016?tab=items&item=1&answer=match").text
     assert 'grid.classList.toggle("q-folded", false &&' in answering
     assert 'data-tip="The samples one lab reported together" data-tip-at="start">Lab batch <span' in first
+
+
+def test_each_review_request_runs_a_fixed_number_of_statements(db: psycopg.Connection,
+                                                               monkeypatch: pytest.MonkeyPatch) -> None:
+    """APC's note on lag: each statement is a round trip to the database, so a page builds the pages of the one item
+    shown, in one query, and the other items only from their state. Before, an item cost 33 statements."""
+    prepared(db)
+    client = signed_in(REVIEWER)
+    ran: list[str] = []
+    execute = psycopg.Cursor.execute
+
+    def counted(self: psycopg.Cursor[Any], query: Any, *args: Any, **kwargs: Any) -> psycopg.Cursor[Any]:
+        ran.append(str(query))
+        return execute(self, query, *args, **kwargs)
+
+    monkeypatch.setattr(psycopg.Cursor, "execute", counted)
+    for n in range(1, 10):
+        ran.clear()
+        assert client.get(f"/review/C22A016?tab=items&item={n}").status_code == 200
+        assert len(ran) <= 14, (n, len(ran))
+        assert sum("FROM unnest(" in q for q in ran) <= 2, n  # its pages, and the validator's sentence on item 3
+        assert not any("FROM run_steps" in q for q in ran)  # the recorded run is read on its own tab only
+    ran.clear()
+    assert "error" not in answer(client, 1, "match")
+    assert len(ran) <= 14
+
+
+def test_choosing_an_answer_opens_its_form_without_loading_the_page(db: psycopg.Connection) -> None:
+    """APC's note on lag: every answer's form is on the page, hidden until chosen; the link still opens it without
+    scripts. Hovering an item or Previous and Next fetches that page ahead."""
+    prepared(db)
+    client = signed_in(REVIEWER)
+    item = client.get("/review/C22A016?tab=items&item=5").text
+    forms = re.findall(r'<form method="post" action="/review/C22A016/items/5/answer" class="answer-form" '
+                       r'data-answer="(\w+)"( hidden)?>', item)
+    assert forms == [("match", " hidden"), ("fix", " hidden"), ("cant", " hidden")]
+    assert "autofocus" not in item and 'name="row_0"' in item and "What would you need to decide?" in item
+    assert 'c.addEventListener("click"' in item and "history.replaceState" in item
+    assert '<script type="speculationrules">' in item and '"selector_matches": ".ii, .q-nav a, .page-tab"' in item
+    fixing = client.get("/review/C22A016?tab=items&item=5&answer=fix").text
+    shown = re.findall(r'class="answer-form" data-answer="(\w+)">', fixing)
+    assert shown == ["fix"] and fixing.count("autofocus") == 1
 
 
 def test_reviews_references_open_in_the_peek_pop_up(db: psycopg.Connection) -> None:
