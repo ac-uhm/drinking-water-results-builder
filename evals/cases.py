@@ -8,12 +8,12 @@ names the version it was scored against.
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic_evals import Dataset
 
 from app.agent import Fact, FactKind
 
-DATASET_VERSION = "v4"
+DATASET_VERSION = "v5"
 DATASET_PATH = Path(__file__).parent / "datasets" / f"zone_i1_prose_{DATASET_VERSION}.yaml"
 
 # Who has checked an expected fact against its page:
@@ -39,6 +39,10 @@ class CaseInput(BaseModel):
 
 
 class FactPattern(BaseModel):
+    # An unknown key is an error, never dropped: in a YAML flow mapping an unquoted comma starts a new key, which
+    # silently cut E15-o1's accepted spellings from v2 to v4 ("J|J B|B J|B,J|JB" lost "B,J" and "JB").
+    model_config = ConfigDict(extra="forbid")
+
     """A description of facts, matched field by field. An empty field matches anything.
 
     Text is compared without case, with every dash read as a hyphen and runs of spaces read as one. Where a
@@ -65,6 +69,8 @@ class MustNot(FactPattern):
 
 
 class CaseExpected(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     required: list[ExpectedFact] = Field(default_factory=list)
     optional: list[ExpectedFact] = Field(default_factory=list)
     must_not: list[MustNot] = Field(default_factory=list)
