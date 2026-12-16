@@ -14,7 +14,9 @@ import hashlib
 import importlib.metadata
 import json
 import os
+import re
 import subprocess
+import warnings
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -112,6 +114,23 @@ def settings(args: argparse.Namespace, model_name: str, judge_name: str, cases: 
     }
 
 
+IGNORED = re.compile(r"Sampling parameters \[(.*?)\] are rejected")
+
+
+def record_ignored_settings(run_settings: dict[str, Any], messages: list[str]) -> None:
+    """Saved settings say what the API applied: a sampling setting the API refused (the Anthropic API ignores the
+    judge's temperature, warning once per request) is marked as ignored, so no report claims a setting that
+    wasn't used."""
+    ignored = sorted({name.strip(" '\"") for m in messages if (found := IGNORED.search(m))
+                      for name in found.group(1).split(",")})
+    if ignored:
+        run_settings["ignored_by_api"] = ignored
+        for name in ignored:
+            if name in run_settings["judge_settings"]:
+                run_settings["judge_settings"][name] = (f"{run_settings['judge_settings'][name]} requested, "
+                                                        "ignored by the API (its default was used)")
+
+
 async def evaluate(args: argparse.Namespace) -> Path:
     dataset = selected(load_dataset(), args.cases)
     expected = {case.inputs.doc_code: expected_of(case.expected_output) for case in dataset.cases}
@@ -127,8 +146,11 @@ async def evaluate(args: argparse.Namespace) -> Path:
             return await run_case(conn, inputs, model_name, model)
 
         # One case at a time: the cases share one connection, and the app's hooks write on it.
-        report = await dataset.evaluate(read_case, name=f"{model_name} on {dataset.name}", task_name="read_case",
-                                        max_concurrency=1, metadata=run_settings, repeat=args.repeat)
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            report = await dataset.evaluate(read_case, name=f"{model_name} on {dataset.name}", task_name="read_case",
+                                            max_concurrency=1, metadata=run_settings, repeat=args.repeat)
+    record_ignored_settings(run_settings, [str(w.message) for w in caught])
     stamp = datetime.now(UTC).strftime("%Y-%m-%d-%H%M")
     out = args.out / f"{stamp}-{model_name.replace('/', '-')}"
     save_report(out, report, run_settings)
