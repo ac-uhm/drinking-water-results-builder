@@ -46,9 +46,18 @@ def test_the_dataset_has_18_real_cases_with_pages_inside_each_case() -> None:
     assert sum(len(expected_of(case.expected_output).required) for case in dataset.cases) == 69
 
 
-def test_six_cases_were_marked_by_etc_and_twelve_wait() -> None:
-    marked = [case.name for case in load_dataset().cases if case.metadata and case.metadata.etc_check == "marked"]
+def test_the_frozen_dataset_carries_the_expected_fact_review_marks() -> None:
+    cases = load_dataset().cases
+    marked = [case.name for case in cases if case.metadata and case.metadata.etc_check == "marked"]
     assert marked == ["E01", "E02", "E07", "E09", "E12", "E15"]
+    expected = [expected_of(case.expected_output) for case in cases]
+    required = [fact.check for case in expected for fact in case.required]
+    assert required.count("etc-right") == 7
+    assert required.count("etc-rewrite-apc-confirmed") == 10
+    assert required.count("apc-right") == 52
+    for case in expected:
+        for fact in case.optional:
+            assert fact.check not in ("etc-rewrite", "waiting"), fact.id
 
 
 def test_every_case_page_is_stored_with_text(loaded_db: psycopg.Connection) -> None:

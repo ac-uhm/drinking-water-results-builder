@@ -1,6 +1,6 @@
 """The eval cases: what each case gives the agent, the facts it should return, and who has checked them.
 
-The cases live in `datasets/zone_i1_prose_v1.yaml`, a Pydantic Evals dataset. A change to an expected fact makes a
+The Pydantic Evals datasets live in `datasets/zone_i1_prose_<version>.yaml`. A change to an expected fact makes a
 new version: copy the file to the next version, change it there, and set DATASET_VERSION, so every saved report
 names the version it was scored against.
 """
@@ -13,15 +13,20 @@ from pydantic_evals import Dataset
 
 from app.agent import Fact, FactKind
 
-DATASET_VERSION = "v1"
+DATASET_VERSION = "v2"
 DATASET_PATH = Path(__file__).parent / "datasets" / f"zone_i1_prose_{DATASET_VERSION}.yaml"
 
 # Who has checked an expected fact against its page:
 # - etc-right: ETC marked it right in round 1.
 # - etc-rewrite: ETC marked the draft wrong or unsure in round 1; this is the rewrite from the page-image check
 #   of 2026-12-08, which APC still has to confirm.
-# - waiting: not checked by ETC yet.
-CheckStatus = Literal["etc-right", "etc-rewrite", "waiting"]
+# - waiting: not checked by ETC yet (version 1).
+# - apc-right: APC marked the fact Right in the December 15 review.
+# - etc-rewrite-apc-confirmed: APC marked the round 1 rewrite Right.
+# - source-rechecked: the source page clarified an optional fact marked Unsure in the workbook.
+CheckStatus = Literal[
+    "etc-right", "etc-rewrite", "waiting", "apc-right", "etc-rewrite-apc-confirmed", "source-rechecked"
+]
 
 
 class CaseInput(BaseModel):
