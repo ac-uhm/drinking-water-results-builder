@@ -500,18 +500,30 @@ def plain_flags(facts: list[RunFact], roles: dict[str, str], load_page: PageLoad
     return flags
 
 
-def box_for_row(batch_code: str, page: StoredPage, sample: str, analyte: str, unit: str = "") -> list[Box]:
+QUALIFIER_HEADING = "Q"  # the lab's qualifier column, as the PHILIS results tables print it (app/readers/philis.py)
+
+
+def _heading_above(page: StoredPage, row: ResultRow, printed: Callable[[str], bool]) -> list[Box]:
+    """The box around the nearest column heading above a row that prints what `printed` accepts, if there is one."""
+    heading = [w for w in page.words if printed(str(w[4])) and float(w[3]) <= row.box[1]]
+    return [_box(page, [max(heading, key=lambda w: float(w[3]))])] if heading else []
+
+
+def box_for_row(batch_code: str, page: StoredPage, sample: str, analyte: str, unit: str = "",
+                qualifier: bool = False) -> list[Box]:
     """The box around one result row, found the same way the document page finds it, with the sample and the printed
-    method as its terms. Given a unit, also the column heading that prints it, such as "(ug/L)"."""
+    method as its terms. Given a unit, also the column heading that prints it, such as "(ug/L)"; with `qualifier`,
+    also the Q column's heading, even when the row's Q cell is blank (ETC's note on spot checks)."""
     rows: list[ResultRow] = rows_on_page(batch_code, page)
     if not rows or not page.width or not page.height:
         return []
     for row, view in zip(rows, row_views(rows, page.width, page.height), strict=True):
         if row.sample_code == sample and row.analyte_printed == analyte:
             boxes = [Box(view.x, view.y, view.w, view.h, (sample, row.method_printed))]
-            heading = [w for w in page.words if unit and f"({unit})" in str(w[4]) and float(w[3]) <= row.box[1]]
-            if heading:
-                boxes.append(_box(page, [max(heading, key=lambda w: float(w[3]))]))
+            if unit:
+                boxes += _heading_above(page, row, lambda text: f"({unit})" in text)
+            if qualifier:
+                boxes += _heading_above(page, row, lambda text: text.strip() == QUALIFIER_HEADING)
             return boxes
     return []
 
@@ -560,7 +572,7 @@ def _page_boxes(batch_code: str, doc: str, page: StoredPage, item: RunItem, fact
     number = page.page_number
     here = [f for f in facts if f.page_number == number]
     if spot and (spot.doc_code, spot.page_number) == (doc, number):
-        return box_for_row(batch_code, page, spot.sample_code, spot.analyte, spot.unit)
+        return box_for_row(batch_code, page, spot.sample_code, spot.analyte, spot.unit, qualifier=True)
     if facts and facts[0].kind == "method_used":
         method_row = next((n for n, (label, _) in enumerate(text.rows, start=1) if label == "Method used"), 0)
         boxes = [b for r in covered_rows(facts, rows) if r.page_number == number
