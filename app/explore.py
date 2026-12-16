@@ -19,6 +19,7 @@ def batches(conn: psycopg.Connection) -> list[dict[str, Any]]:
                JOIN pages p ON p.document_id=d.id AND p.page_number=1
                WHERE bd.batch_id=b.id AND bd.role='lab_report' ORDER BY d.doc_code LIMIT 1) AS lab_text,
               r.status, u.name AS approved_by, r.approved_at,
+              (SELECT count(*) FROM review_items i WHERE i.run_id=r.id) AS review_items,
               (SELECT min(s.collected_on) FROM results x JOIN samples s ON s.id=x.sample_id
                WHERE x.run_id=r.id) AS first_date,
               (SELECT max(s.collected_on) FROM results x JOIN samples s ON s.id=x.sample_id

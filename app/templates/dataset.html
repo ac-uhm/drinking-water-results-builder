@@ -104,6 +104,7 @@
 {{ off_chip('Stage') }}
 {{ off_chip('Agency') }}
 {{ menu('location', 'Location', locations, clear_location_href, true) }}
+{{ menu('batch', 'Batch', batches, clear_batch_href) }}
 {{ off_chip('Date') }}
 {{ off_chip('Lab') }}
 {% if practice %}
@@ -143,7 +144,7 @@
 {% for h in headers %}<th scope="col" class="c-{{ h.column.key }}" aria-sort="{{ h.sort }}"><a href="{{ h.href }}" data-sort{% if h.column.tip %} data-tip="{{ h.column.tip }}" data-tip-at="below"{% endif %}>{{ h.column.label }}<span class="sort-i" aria-hidden="true">{% if h.sort == 'ascending' %}{{ icon('sort-up', 14) }}{% elif h.sort == 'descending' %}{{ icon('sort-down', 14) }}{% else %}{{ icon('sort', 14) }}{% endif %}</span>{% if h.sort != 'none' %}<span class="sr">, sorted {{ h.sort }}</span>{% endif %}</a></th>{% endfor %}
 </tr></thead>
 <tbody>
-{% for r in rows %}<tr{% if r.waiting %} class="waiting"{% endif %} data-cat="{{ r.category }}" data-loc="{{ r.location }}" data-text="{{ r.text }}" data-sample="{{ r.sample }}" data-names='{{ r.names | tojson }}'{% if not r.shown %} hidden{% endif %}>
+{% for r in rows %}<tr{% if r.waiting %} class="waiting"{% endif %} data-cat="{{ r.category }}" data-loc="{{ r.location }}" data-batch="{{ r.batch }}" data-text="{{ r.text }}" data-sample="{{ r.sample }}" data-names='{{ r.names | tojson }}'{% if not r.shown %} hidden{% endif %}>
 {%- for c in r.cells %}{% set col = columns[loop.index0] %}{% set at = 'right' if loop.index0 < (r.cells | length) // 2 else 'left' %}
 {%- if col.key == 'analyte' %}<th scope="row" class="c c-analyte">{{ cell(c, at) }}</th>
 {%- elif col.key == 'sample' and r.waiting %}<td class="c c-sample k-mono">{{ cell(c, at) }}<span class="wait-tag">{{ icon('waiting', 14) }}Waiting</span></td>
@@ -223,10 +224,12 @@
   const search = document.getElementById("rows-q");
   const boxes = (name) => [...form.querySelectorAll(`input[name="${name}"]`)];
   const chosen = (name) => new Set(boxes(name).filter((b) => b.checked).map((b) => b.value));
+  // The filter menus, and the row attribute each one reads
+  const keyOf = { category: "cat", location: "loc", batch: "batch" };
+  const filters = Object.keys(keyOf);
   const keeps = (row, s, skip) => (!s.q || row.dataset.text.includes(s.q))
-    && (skip === "category" || !s.category.size || s.category.has(row.dataset.cat))
-    && (skip === "location" || !s.location.size || s.location.has(row.dataset.loc));
-  const keyOf = { category: "cat", location: "loc" };
+    && filters.every((name) => skip === name || !s[name].size || s[name].has(row.dataset[keyOf[name]]));
+  const picks = () => Object.fromEntries(filters.map((name) => [name, chosen(name)]));
   const suggestions = document.getElementById("row-suggestions");
   const candidates = rows.map((row) => {
     const [name, ...aliases] = JSON.parse(row.dataset.names);
@@ -253,19 +256,17 @@
     suggestions.replaceChildren(...options);
   }
   function sync(url, s) {
-    ["q", "category", "location"].forEach((k) => url.searchParams.delete(k));
+    ["q", ...filters].forEach((k) => url.searchParams.delete(k));
     if (s.raw) url.searchParams.set("q", s.raw);
-    s.category.forEach((v) => url.searchParams.append("category", v));
-    s.location.forEach((v) => url.searchParams.append("location", v));
+    filters.forEach((name) => s[name].forEach((v) => url.searchParams.append(name, v)));
     return url;
   }
   function apply() {
-    const s = { raw: search.value.trim(), q: search.value.trim().toLowerCase(),
-                category: chosen("category"), location: chosen("location") };
+    const s = { raw: search.value.trim(), q: search.value.trim().toLowerCase(), ...picks() };
     suggest(s);
     let n = 0;
     rows.forEach((r) => { const on = keeps(r, s, ""); r.hidden = !on; if (on) n += 1; });
-    for (const name of ["category", "location"]) {
+    for (const name of filters) {
       const counts = {};
       rows.forEach((r) => { if (keeps(r, s, name)) { const v = r.dataset[keyOf[name]]; counts[v] = (counts[v] || 0) + 1; } });
       boxes(name).forEach((b) => { b.closest(".opt").querySelector(".n").textContent = counts[b.value] || 0; });
@@ -278,19 +279,18 @@
     document.getElementById("ds-n-w").textContent = n === 1 ? "row" : "rows";
     document.getElementById("ds-none").hidden = n > 0;
     table.hidden = n === 0;
-    document.querySelectorAll('[data-clear="all"]').forEach((a) => { if (a.classList.contains("clear-all")) a.hidden = !(s.q || s.category.size || s.location.size); });
+    document.querySelectorAll('[data-clear="all"]').forEach((a) => { if (a.classList.contains("clear-all")) a.hidden = !(s.q || filters.some((name) => s[name].size)); });
     history.replaceState(null, "", sync(new URL(window.location.href), s));
     document.querySelectorAll("a[data-sort], a.btn-dark.ds-export").forEach((a) => { a.href = sync(new URL(a.href), s).toString(); });
   }
   search.addEventListener("input", apply);
-  search.addEventListener("focus", () => suggest({ q: search.value.trim().toLowerCase(),
-                                                    category: chosen("category"), location: chosen("location") }));
-  form.addEventListener("change", (e) => { if (e.target.name === "category" || e.target.name === "location") apply(); });
+  search.addEventListener("focus", () => suggest({ q: search.value.trim().toLowerCase(), ...picks() }));
+  form.addEventListener("change", (e) => { if (filters.includes(e.target.name)) apply(); });
   document.querySelectorAll("[data-clear]").forEach((a) => a.addEventListener("click", (e) => {
     e.preventDefault();
     const which = a.dataset.clear;
     if (which === "all") search.value = "";
-    ["category", "location"].forEach((name) => { if (which === "all" || which === name) boxes(name).forEach((b) => { b.checked = false; }); });
+    filters.forEach((name) => { if (which === "all" || which === name) boxes(name).forEach((b) => { b.checked = false; }); });
     apply();
   }));
   form.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", (e) => { e.preventDefault(); closeMenus(); }));

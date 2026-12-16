@@ -1,7 +1,9 @@
 {% extends 'base.html' %}
 {% block title %}Lab batch {{ batch.batch_code }}{% endblock %}
 {% macro stack(d) %}<span class="xp-stack xp-stack-lg{% if d.role == 'other_copy' or 'Level 4' in d.title %} dim{% endif %}" aria-hidden="true"><span class="xp-sheet"></span><span class="xp-sheet"></span><span class="xp-sheet">{% if d.has_image %}<img src="/documents/{{ d.doc_code }}/pages/1.jpg" alt="">{% else %}<span class="xp-lines"></span>{% endif %}{% if d.page_count %}<span class="xp-count">{{ d.page_count }} {{ 'page' if d.page_count == 1 else 'pages' }}</span>{% endif %}</span></span>{% endmacro %}
-{% macro review_button() %}{% if batch.status %}<a class="xp-action" href="/review/{{ batch.batch_code | urlencode }}"><span>2</span> Review {{ batch.batch_code }} <b>›</b></a>{% endif %}{% endmacro %}
+{# The next step for the batch: an approved batch has nothing left to review, so it leads to its rows in the Dataset
+   (step 3), with its review decisions one quiet link away; a batch waiting for review leads to Review (step 2). #}
+{% macro review_button() %}{% if batch.status == 'approved' %}<span class="xp-next"><a class="xp-action" href="/dataset?batch={{ batch.batch_code | urlencode }}"><span>3</span> See {{ batch.batch_code }}'s rows in the Dataset <b>›</b></a><a class="xp-decisions" href="/review/{{ batch.batch_code | urlencode }}?tab=items">See the {{ batch.review_items }} review decision{{ '' if batch.review_items == 1 else 's' }}</a></span>{% elif batch.status %}<a class="xp-action" href="/review/{{ batch.batch_code | urlencode }}"><span>2</span> Review {{ batch.batch_code }} <b>›</b></a>{% endif %}{% endmacro %}
 {% block body %}
 <main class="page batch-page"><a class="xp-back" href="/">‹ &nbsp;Explore</a>
 <div class="xp-header"><div><h1 class="page-h1">Lab batch {{ batch.batch_code }} at a glance</h1> {% if batch.status %}<a class="xp-status" href="/review/{{ batch.batch_code | urlencode }}" data-tip="{% if batch.status == 'approved' %}Reviewed and approved{% else %}Prepared, waiting for review{% endif %}">{{ 'Approved' if batch.status == 'approved' else 'Waiting' }}</a>{% endif %}</div>{{ review_button() }}</div>
