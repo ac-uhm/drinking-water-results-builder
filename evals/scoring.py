@@ -81,8 +81,10 @@ def found(expected: ExpectedFact, facts: list[Fact], doc_code: str) -> bool:
 def gives_qualifier(fact: Fact, expected: ExpectedFact) -> bool:
     """Whether the fact applies the expected fact's qualifier to its sample and analyte. Only those three are
     compared: a faithful fact may leave out the value or the keywords, and a right qualifier on a wrong page is the
-    page check's problem. A fact that leaves its analyte field empty may name the analyte in its reason."""
-    if expected.sample and sample_key(fact.sample_id or "") != sample_key(expected.sample):
+    page check's problem. A fact that leaves its analyte field empty may name the analyte in its reason, and a fact
+    that names no sample is not given another sample's qualifier (dataset v3): it isn't invented, and it is still
+    missing, since finding the expected fact needs its sample."""
+    if expected.sample and fact.sample_id and sample_key(fact.sample_id) != sample_key(expected.sample):
         return False
     named = normalize(fact.analyte or fact.reason)
     if expected.analyte and not any(contains_word(named, normalize(a)) for a in expected.analyte):

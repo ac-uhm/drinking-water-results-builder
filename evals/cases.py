@@ -13,7 +13,7 @@ from pydantic_evals import Dataset
 
 from app.agent import Fact, FactKind
 
-DATASET_VERSION = "v2"
+DATASET_VERSION = "v3"
 DATASET_PATH = Path(__file__).parent / "datasets" / f"zone_i1_prose_{DATASET_VERSION}.yaml"
 
 # Who has checked an expected fact against its page:

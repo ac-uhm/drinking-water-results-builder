@@ -83,6 +83,18 @@ def test_a_faithful_qualifier_without_its_value_or_its_sample_is_not_invented() 
     assert score_case(E01, expected, [RIGHT[0], no_value, no_sample]).invented_qualifiers == []
 
 
+def test_the_expected_qualifier_with_no_sample_named_is_missing_but_not_invented() -> None:
+    """v3, from the first runs' E16 and E17: "C8-C44 qualified J+" with the sample left out gives the case's own
+    qualifier, so it isn't invented; the expected fact still needs its sample, so it stays missing. The same
+    qualifier on another sample, or another qualifier with no sample, is still invented."""
+    no_sample = RIGHT[1].model_copy(update={"sample_id": None})
+    score = score_case(E01, EXPECTED, [RIGHT[0], no_sample])
+    assert score.invented_qualifiers == [] and score.missing == [TOC_J.id] and not score.passed
+    other_sample = RIGHT[1].model_copy(update={"sample_id": "220113-I1-HT02"})
+    other_qualifier = no_sample.model_copy(update={"qualifier_printed": "UJ"})
+    assert score_case(E01, EXPECTED, [*RIGHT, other_sample, other_qualifier]).invented_qualifiers == [3, 4]
+
+
 def test_the_expected_qualifier_under_another_kind_is_not_invented_but_a_different_one_is() -> None:
     as_note = RIGHT[1].model_copy(update={"kind": "limit_note"})
     other = RIGHT[1].model_copy(update={"qualifier_printed": "UJ"})

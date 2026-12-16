@@ -106,6 +106,39 @@ def test_a_page_outside_the_case_is_refused_with_the_pages_it_may_read(loaded_db
     assert rows is not None and rows[0] == 0  # the run was rolled back
 
 
+def test_asking_again_for_pages_outside_the_case_never_ends_the_run(loaded_db: psycopg.Connection) -> None:
+    """v3: in v2 a second refusal used up read_page's one retry and stopped 17 of Claude Haiku 5.5's case runs. The
+    refusal is now an ordinary reply, so the model can go on to the case's pages."""
+    inputs = CaseInput(doc_code="DOC-0041", batch_code="C22A016", pages=[2], source_url="https://example.org")
+
+    def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        asked = sum(isinstance(m, ModelResponse) for m in messages)
+        if asked < 3:  # p. 3, then p. 4: both outside the case
+            return ModelResponse(parts=[call("read_page", doc_id="DOC-0041", page=3 + asked)])
+        if asked == 3:
+            return ModelResponse(parts=[call("read_page", doc_id="DOC-0041", page=2)])
+        return ModelResponse(parts=[final(info, [])])
+
+    output = asyncio.run(run_case(loaded_db, inputs, "test", FunctionModel(respond)))
+    assert output.status == "finished", output.message
+    assert list(output.pages_read) == ["DOC-0041:p2"]
+
+
+def test_a_setting_the_api_ignores_is_saved_as_ignored() -> None:
+    """The first runs saved the judge's temperature as 0, but the Anthropic API ignored it; v3's settings say so."""
+    from evals.run import record_ignored_settings
+
+    settings: dict[str, Any] = {"judge_settings": {"temperature": 0}}
+    warning = ("Sampling parameters ['temperature'] are rejected by Anthropic API version '2026-10-21'; send "
+               "`anthropic-version: 2023-06-01` via the client's `default_headers`. These settings will be ignored.")
+    record_ignored_settings(settings, [warning, warning, "Some other warning"])
+    assert settings["ignored_by_api"] == ["temperature"]
+    assert settings["judge_settings"]["temperature"] == "0 requested, ignored by the API (its default was used)"
+    unchanged: dict[str, Any] = {"judge_settings": {"temperature": 0}}
+    record_ignored_settings(unchanged, ["Some other warning"])
+    assert unchanged == {"judge_settings": {"temperature": 0}}
+
+
 def test_a_dry_run_scores_and_saves_one_case_run_twice(loaded_db: psycopg.Connection, tmp_path: Path) -> None:
     """The whole pipe on E01 with FunctionModels: the oracle returns the expected facts, so all are found."""
     full = load_dataset()
