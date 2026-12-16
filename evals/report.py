@@ -57,7 +57,7 @@ def case_summary(case: Case) -> dict[str, Any]:
         "required_found": sum(score.required.values()),
         "required": len(score.required),
         "missing": score.missing,
-        "invented_qualifiers": score.invented_qualifiers,
+        "qualifiers_to_check": score.qualifiers_to_check,
         "outside_pages": score.outside_pages,
         "must_not": score.must_not,
         "judge_supported_share": share.value if share else None,

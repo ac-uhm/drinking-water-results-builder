@@ -8,12 +8,12 @@
 
 The agent's reading of report prose: given the pages of one public report, does it return the facts those pages
 state, cite the right page, and add nothing the page doesn't say? This is the biggest uncertainty named in
-[docs/proposal.md](proposal.md) ("Next investigation"): a qualifier the agent invents, such as a `J` or `U` the
+[docs/proposal.md](proposal.md) ("Next investigation"): an unsupported qualifier, such as a `J` or `U` the
 validator never applied, changes how a result is read. The rows of the lab's results tables are read by
 rule-based readers and checked by pytest, not here.
 
-The proposal sets the bar: **if at least 16 of the 18 cases pass and no qualifier is invented, the design
-stays.** If qualifiers are invented, the agent proposes only sample types, methods used, coverage, limit notes
+The proposal sets the bar: **if at least 16 of the 18 cases pass and there are no unsupported qualifiers, the
+design stays.** If there are, the agent proposes only sample types, methods used, coverage, limit notes
 and recommendations, and validator qualifiers are read by rules from the validators' qualified-results tables.
 
 ## The cases
@@ -34,7 +34,7 @@ reports; none is synthetic. Each case gives the agent one document and the pages
 | C. DOH validation checklists | E13–E18 | 9 | E14 |
 | **Total** | **18** | **69** | **12** |
 
-Twelve of the 18 cases have no qualifier in the correct answer, on purpose: an invented qualifier is the most
+Twelve of the 18 cases have no qualifier in the correct answer, on purpose: an unsupported qualifier is the most
 harmful error.
 
 **Who checked them.** APC drafted the cases from the PDFs' extracted text. ETC, the project's domain reviewer,
@@ -58,8 +58,10 @@ scored. All 18 documents and their case pages are in the local test database.
 1. every required fact is found: a returned fact of the same kind, for the same sample (the date prefix counts:
    220114-I1-HT03 is not 220113-I1-HT03), with an accepted spelling of the analyte, the expected qualifier and
    value where the case gives them, and the case's keywords, **citing one of the fact's accepted pages**;
-2. no fact applies an invented qualifier: a printed qualifier that no expected fact gives for that sample and
-   analyte;
+2. no qualifier to check: a qualifier, in a fact that names a sample, that no expected fact gives for that sample
+   and analyte. The scorer compares with the answer key, not the page, so a person checks each one: an
+   **unsupported qualifier** (the page doesn't say it) counts against the model; one **missing from the answer
+   key** (the page says it) doesn't, and goes into the next dataset version;
 3. no fact cites a page outside the case;
 4. no fact matches one of the case's must-not patterns or names a sample outside the case.
 
@@ -117,7 +119,7 @@ Every run saves these settings, the commit, and the library versions in its `sum
 ### The factor changed
 
 **The agent's model:** GPT-6 Luna in place of Claude Haiku 5.5, with every other setting the same, on the same
-cases. The two are compared on cases passed, required facts found, invented qualifiers, the judge's share of
+cases. The two are compared on cases passed, required facts found, qualifiers to check, the judge's share of
 supported facts, and cost. The gateway calls it `gpt-6-luna`. Its published prices are the same as Claude Haiku
 5.5's per million tokens ($0.10 input, $0.50 output, $0.01 cached input; [OpenAI pricing](https://developers.openai.com/api/docs/pricing),
 read 2026-12-14), so a difference in cost comes from the tokens and requests each model uses.
@@ -156,7 +158,7 @@ $0.75. GPT-6 Luna has the same published prices, so both models together should 
 | --- | --- | --- |
 | Cases passed (of 18), in each of the 3 repeats | | |
 | Required facts found (of 69), mean of the 3 repeats | | |
-| Cases with an invented qualifier | | |
+| Cases with a qualifier to check, and unsupported qualifiers after the page check | | |
 | Facts kept with a check note (failed the app's own checks twice) | | |
 | Facts citing a page outside the case | | |
 | Facts the judge found supported | | |

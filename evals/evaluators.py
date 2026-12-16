@@ -24,7 +24,7 @@ def numbers(found: list[int]) -> str:
 
 @dataclass
 class FactsCheck(Evaluator[CaseInput, CaseResult, CaseMeta]):
-    """Required facts found on an accepted page, no invented qualifier, no page outside the case, no must-not
+    """Required facts found on an accepted page, no qualifier to check, no page outside the case, no must-not
     fact (evals/scoring.py)."""
 
     def evaluate(self, ctx: EvaluatorContext[CaseInput, CaseResult, CaseMeta]) -> EvaluatorOutput:
@@ -33,8 +33,8 @@ class FactsCheck(Evaluator[CaseInput, CaseResult, CaseMeta]):
             "required facts found": EvaluationReason(
                 not score.missing, f"missing: {', '.join(score.missing)}" if score.missing else "all found"),
             "required recall": score.recall,
-            "no invented qualifier": EvaluationReason(
-                not score.invented_qualifiers, numbers(score.invented_qualifiers) or "none"),
+            "no qualifier to check": EvaluationReason(
+                not score.qualifiers_to_check, numbers(score.qualifiers_to_check) or "none"),
             "pages inside the case": EvaluationReason(
                 not score.outside_pages, numbers(score.outside_pages) or "all inside"),
             "no must-not fact": EvaluationReason(not score.must_not, "; ".join(score.must_not) or "none"),

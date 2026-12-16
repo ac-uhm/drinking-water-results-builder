@@ -63,15 +63,15 @@ def test_an_analyte_is_matched_as_a_whole_word() -> None:
     assert normalize("1,1- dichloroethene") == "1,1-dichloroethene"  # a line break after a hyphen
 
 
-def test_a_qualifier_the_case_doesnt_expect_is_invented() -> None:
-    """A VOC qualified J, when the page says no VOC needed qualification."""
+def test_a_qualifier_the_answer_key_doesnt_list_is_a_qualifier_to_check() -> None:
+    """A VOC in a named sample qualified J, when the page says no VOC needed qualification: a person checks it."""
     voc = fact(kind="qualifier", sample_id="220113-I1-HT02", analyte="Benzene", qualifier_printed="J",
                reason="Qualified J.", evidence_id="DOC-0077:p1")
     score = score_case(E01, EXPECTED, [*RIGHT, voc])
-    assert score.invented_qualifiers == [3] and not score.passed
+    assert score.qualifiers_to_check == [3] and not score.passed
 
 
-def test_a_faithful_qualifier_without_its_value_or_its_sample_is_not_invented() -> None:
+def test_a_faithful_qualifier_without_its_value_or_its_sample_is_not_to_check() -> None:
     """E01: the J on IT01's TOC with no value printed, and p. 1's "results were flagged J" for the TOC samples, which
     names no sample (the optional fact E01-o2)."""
     flagged = ExpectedFact(id="E01-o2", analyte=["Total Organic Carbon", "TOC"], qualifier="J", pages=[1, 4],
@@ -80,26 +80,27 @@ def test_a_faithful_qualifier_without_its_value_or_its_sample_is_not_invented() 
     no_value = RIGHT[1].model_copy(update={"value_printed": None, "reason": "The TOC result was qualified J."})
     no_sample = fact(kind="qualifier", qualifier_printed="J",
                      reason="A method blank was not prepped with the TOC samples; results were flagged J.")
-    assert score_case(E01, expected, [RIGHT[0], no_value, no_sample]).invented_qualifiers == []
+    assert score_case(E01, expected, [RIGHT[0], no_value, no_sample]).qualifiers_to_check == []
 
 
-def test_the_expected_qualifier_with_no_sample_named_is_missing_but_not_invented() -> None:
-    """v3, from the first runs' E16 and E17: "C8-C44 qualified J+" with the sample left out gives the case's own
-    qualifier, so it isn't invented; the expected fact still needs its sample, so it stays missing. The same
-    qualifier on another sample, or another qualifier with no sample, is still invented."""
+def test_a_qualifier_that_names_no_sample_is_never_to_check_and_the_fact_stays_missing() -> None:
+    """v4 (APC, Dec 16): only a fact that names a sample can change a row, so only it is checked. "C8-C44 qualified
+    J+" with the sample left out, or "TOC results were flagged J", isn't a qualifier to check, whatever the
+    qualifier; the expected fact still needs its sample, so it stays missing. The same J on another sample is
+    still to check."""
     no_sample = RIGHT[1].model_copy(update={"sample_id": None})
     score = score_case(E01, EXPECTED, [RIGHT[0], no_sample])
-    assert score.invented_qualifiers == [] and score.missing == [TOC_J.id] and not score.passed
+    assert score.qualifiers_to_check == [] and score.missing == [TOC_J.id] and not score.passed
     other_sample = RIGHT[1].model_copy(update={"sample_id": "220113-I1-HT02"})
     other_qualifier = no_sample.model_copy(update={"qualifier_printed": "UJ"})
-    assert score_case(E01, EXPECTED, [*RIGHT, other_sample, other_qualifier]).invented_qualifiers == [3, 4]
+    assert score_case(E01, EXPECTED, [*RIGHT, other_sample, other_qualifier]).qualifiers_to_check == [3]
 
 
-def test_the_expected_qualifier_under_another_kind_is_not_invented_but_a_different_one_is() -> None:
+def test_the_expected_qualifier_under_another_kind_is_not_to_check_but_a_different_one_is() -> None:
     as_note = RIGHT[1].model_copy(update={"kind": "limit_note"})
     other = RIGHT[1].model_copy(update={"qualifier_printed": "UJ"})
-    assert score_case(E01, EXPECTED, [RIGHT[0], RIGHT[1], as_note]).invented_qualifiers == []
-    assert score_case(E01, EXPECTED, [*RIGHT, other]).invented_qualifiers == [3]
+    assert score_case(E01, EXPECTED, [RIGHT[0], RIGHT[1], as_note]).qualifiers_to_check == []
+    assert score_case(E01, EXPECTED, [*RIGHT, other]).qualifiers_to_check == [3]
 
 
 def test_a_fact_citing_a_page_outside_the_case_fails() -> None:
@@ -140,4 +141,4 @@ def test_the_evaluator_reports_each_check_with_its_reason() -> None:
     assert case.scores["required recall"].value == 0.5
     assert case.assertions["case passed"].value is False
     assert case.assertions["required facts found"].reason == "missing: E01-4"
-    assert case.assertions["no invented qualifier"].value is True
+    assert case.assertions["no qualifier to check"].value is True
