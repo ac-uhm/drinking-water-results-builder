@@ -24,6 +24,15 @@ os.environ["SESSION_SECRET"] = "test-session-secret"
 os.environ["LOGFIRE_IGNORE_NO_CONFIG"] = "1"
 
 
+@pytest.fixture(autouse=True, scope="session")
+def close_the_apps_connections() -> Iterator[None]:
+    """The app's pool (app/database.py) keeps connections open; close them when the tests end."""
+    yield
+    from app import database
+
+    database.close_pool()
+
+
 @pytest.fixture(autouse=True)
 def no_real_model_requests() -> Iterator[None]:
     """Tests never call a real model (AGENTS.md): only FunctionModel or TestModel may answer."""

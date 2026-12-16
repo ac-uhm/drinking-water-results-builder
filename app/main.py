@@ -1,7 +1,8 @@
 """FastAPI routes and the page. No business rules here."""
 
 import os
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
@@ -16,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
-from app import dataset_page, explore, export, peek, review_page, sessions
+from app import database, dataset_page, explore, export, peek, review_page, sessions
 from app.document_view import document_context, rows_on_page, start_heading
 from app.passwords import verify_password
 from app.review_items import copy_for_practice
@@ -40,9 +41,19 @@ logfire.instrument_psycopg()  # every database query
 # local .env: the live app is public and must not publish its API.
 SHOW_API_DOCS = os.getenv("SHOW_API_DOCS", "").lower() == "true"
 
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """Open the database connections when the app starts, so the first page doesn't wait for them, and close them
+    when it stops."""
+    database.pool()
+    yield
+    database.close_pool()
+
+
 app = FastAPI(
     title="Red Hill Drinking Water Results Builder",
     openapi_url="/openapi.json" if SHOW_API_DOCS else None,
+    lifespan=lifespan,
 )
 logfire.instrument_fastapi(app)  # every request to the app
 
@@ -52,15 +63,16 @@ templates = Jinja2Templates(directory=HERE / "templates")
 
 
 def connection() -> Iterator[psycopg.Connection]:
-    """One database connection per request, as the role in DATABASE_URL (results_app on Cloud Run).
+    """One database connection for the request, lent by the pool (app/database.py), as the role in DATABASE_URL
+    (results_app on Cloud Run).
 
-    It commits each statement as it runs (writes of several rows use their own transaction). FastAPI closes a
-    dependency only after the response is sent, so a commit left to the close would land after the redirect, and
+    It commits each statement as it runs (writes of several rows use their own transaction). FastAPI releases a
+    dependency only after the response is sent, so a commit left to the release would land after the redirect, and
     the next page could miss the answer just saved."""
-    url = os.getenv("DATABASE_URL")
-    if not url:
+    lender = database.pool()
+    if lender is None:
         raise HTTPException(status_code=503, detail="The database is not configured.")
-    with psycopg.connect(url, autocommit=True) as conn:
+    with lender.connection() as conn:
         yield conn
 
 
@@ -117,8 +129,8 @@ def index(request: Request) -> Response:
     """The batch catalog."""
     batches = []
     other = []
-    if url := os.getenv("DATABASE_URL"):
-        with psycopg.connect(url, autocommit=True) as conn:
+    if lender := database.pool():
+        with lender.connection() as conn:
             batches = explore.batches(conn)
             other = explore.documents(conn)
     return templates.TemplateResponse(request, "explore.html", {
