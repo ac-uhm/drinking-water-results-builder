@@ -64,7 +64,7 @@ def read_page(ctx: RunContext[RunDeps], doc_id: str, page: int) -> str:
     """Read the text of one page of one of this batch's documents. Pages are numbered from 1."""
     # A page outside the case is answered with the pages the model may read, as an ordinary reply, not a retry: the
     # app has no such limit, so refusing it must not use up the tool's one retry and end the run (dataset v3; in v2
-    # it ended 17 of Claude Haiku 5.5's 54 case runs).
+    # it stopped 16 of Claude Haiku 5.5's 54 case runs, and 2 more ran out of requests).
     case_pages = ctx.deps.case_pages if isinstance(ctx.deps, CaseDeps) else ()
     if doc_id in ctx.deps.documents and page not in case_pages:
         return f"This case gives you {doc_id} {page_list(case_pages)} only. Read one of those pages."

@@ -107,8 +107,8 @@ def test_a_page_outside_the_case_is_refused_with_the_pages_it_may_read(loaded_db
 
 
 def test_asking_again_for_pages_outside_the_case_never_ends_the_run(loaded_db: psycopg.Connection) -> None:
-    """v3: in v2 a second refusal used up read_page's one retry and stopped 17 of Claude Haiku 5.5's case runs. The
-    refusal is now an ordinary reply, so the model can go on to the case's pages."""
+    """v3: in v2 a second refusal used up read_page's one retry and stopped 16 of Claude Haiku 5.5's case runs
+    (2 more ran out of requests). The refusal is now an ordinary reply, so the model can go on to the case's pages."""
     inputs = CaseInput(doc_code="DOC-0041", batch_code="C22A016", pages=[2], source_url="https://example.org")
 
     def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
