@@ -226,7 +226,7 @@ def test_the_practice_queue_shows_the_testers_own_copy_and_marks_it_finished_onc
         found = next(e for e in practice_queue(loaded_db, mine) if e.batch_code == "C22A016")
         return found.run_id, found.status, found.items, found.answered
 
-    assert entry(None) == (source.run_id, "draft", 9, 0)  # before practising, the batch to start from
+    assert entry(None) == (source.run_id, "practice_ready", 9, 0)
     practice = copy_for_practice(loaded_db, source.run_id)
     tester = user(loaded_db, "Test practice", "practice")
     items = run_items(loaded_db, practice)
@@ -238,7 +238,7 @@ def test_the_practice_queue_shows_the_testers_own_copy_and_marks_it_finished_onc
                       (items[8].item_id, tester))
     assert entry(practice) == (practice, "practice_finished", 9, 9)
     # A second tester, with no copy yet or a copy of their own, never sees the first tester's answers.
-    assert entry(None) == (source.run_id, "draft", 9, 0)
+    assert entry(None) == (source.run_id, "practice_ready", 9, 0)
     second = copy_for_practice(loaded_db, source.run_id)
     assert entry(second) == (second, "practice", 9, 0)
     real = next(e for e in review_queue(loaded_db) if e.batch_code == "C22A016")

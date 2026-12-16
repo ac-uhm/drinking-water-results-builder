@@ -14,6 +14,7 @@ from app.passwords import hash_password
 from app.review_page import _items
 from app.review_view import ItemView
 from db import queries
+from tests.test_dataset import files
 from tests.test_review_items import prepared
 
 REVIEWER, MAINTAINER, PASSWORD = "tsr", "tsm", "a test password 1"
@@ -155,6 +156,39 @@ def test_the_practice_reviewer_works_on_a_copy_and_finishes_without_approving(db
     real = db.execute("SELECT status, (SELECT count(*) FROM decisions d JOIN review_items i ON i.id = d.review_item_id "
                       "WHERE i.run_id = r.id) FROM runs r WHERE id = %s", (outcome.run_id,)).fetchone()
     assert real == ("draft", 0)  # the team's run is untouched
+
+
+def test_practice_starts_from_the_queue_for_an_approved_batch(db: psycopg.Connection) -> None:
+    prepared(db)
+    reviewer = signed_in(REVIEWER)
+    for n in range(1, 10):
+        answer(reviewer, n, "match")
+    approved_batch = reviewer.post("/review/C22A016/approve", follow_redirects=False)
+    assert "done=1" in approved_batch.headers["location"]
+    approved = reviewer.get("/review?tab=approved")
+    assert "Approved, answers locked" in approved.text and "9 answered" in approved.text
+    export = files(reviewer.get("/dataset/export").content)
+    assert sum(row["batch_id"] == "C22A016" for row in export["results.csv"]) == 332
+
+    link = "/review/C22A016"
+    practice, another_practice = TestClient(app), TestClient(app)
+    for client in (practice, another_practice):
+        queue = client.post("/sign-in/practice")
+        assert queue.url.path == "/review"
+        assert "<h1>Practice review</h1>" in queue.text
+        assert "Ready to practice" in queue.text and "0 answered" in queue.text
+        assert "Approved, answers locked" not in queue.text and "9 answered" not in queue.text
+        assert f'href="{link}" class="queue-item"' in queue.text
+
+    assert practice.get(link).status_code == 200
+    answer(practice, 1, "match")
+    assert "1 answered" in practice.get("/review").text
+    resumed = practice.get(link, follow_redirects=False)
+    assert resumed.status_code == 200 and "1 of 9 answered" in resumed.text
+    assert "0 answered" in another_practice.get("/review").text
+
+    assert "Approved, answers locked" in reviewer.get("/review?tab=approved").text
+    assert files(reviewer.get("/dataset/export").content)["results.csv"] == export["results.csv"]
 
 
 def test_the_rulebook_reads_docs_rulebook_md_and_links_back_to_the_item(db: psycopg.Connection) -> None:
