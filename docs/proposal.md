@@ -4,7 +4,7 @@ Alemarie Ceria <br>
 Final Project Proposal <br>
 ICS 603 <br>
 
-**Project goal:** A results builder that helps Red Hill Registry researchers turn scoped Zone I1 flushing reports into a reviewed dataset that they can check against the original reports and export for analysis.
+**Project goal:** A results builder that turns Zone I1 flushing reports from the emergency response phase, flushing stages 2 and 4, into a reviewed dataset for Red Hill Registry researchers. Researchers explore every batch and search the reports' text, a domain reviewer checks what the app reads against each source page, and the approved results can be exported for analysis with every value linked to its source page.
 
 **Intended user and problem:** The Registry team needs to know what was measured, detected and quantified during flushing, and what was above the screening level in force at the time. Today a researcher does this by hand: finds the results pages in each lab report, copies values and limits, and reads the validation and review reports to see whether they change how a result should be read.
 

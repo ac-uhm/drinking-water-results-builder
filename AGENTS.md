@@ -1,6 +1,6 @@
 # Instructions for coding agents
 
-A results builder that helps Red Hill Registry research assistants turn Zone I1 flushing reports into a reviewed dataset that researchers can check against the original reports and export for analysis.
+A results builder that turns Zone I1 flushing reports from the emergency response phase, flushing stages 2 and 4, into a reviewed dataset for Red Hill Registry researchers. Researchers explore every batch and search the reports' text, a domain reviewer checks what the app reads against each source page, and the approved results can be exported for analysis with every value linked to its source page.
 
 The full proposal is in `docs/proposal.md`.
 

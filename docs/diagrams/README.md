@@ -14,7 +14,7 @@ First drawn 2026-12-08 for the plan; redrawn 2026-12-16 to match the shipped app
 | `batch-sequence` | Preparing C22A016 on the command line and reviewing it in the browser, including a model timeout |
 | `feature-tree` | What version one has, and what is later work |
 
-The README's architecture diagram is Mermaid, so GitHub draws it from the text.
+The README shows `components` as its architecture diagram.
 
 **Rebuild:** the helper scripts are in `docs/_internal/diagram-tools/`:
 - `proposal_gen_specs.py` writes one single-step spec per diagram to `proposal-specs/`
