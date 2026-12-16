@@ -19,28 +19,11 @@ Version one covers one batch end to end: C22A016, a Navy batch from EPA's PHILIS
 
 ## How it fits together
 
-```mermaid
-flowchart LR
-    People["Researcher, reviewer or<br/>practice reviewer"] --> Browser["Browser:<br/>Explore, Report Search,<br/>Review, Dataset"]
-    Browser -->|"pages, searches,<br/>answers, export"| App["FastAPI on Cloud Run"]
-    Browser -->|"open a cited page"| PDFs["Navy and DOH<br/>public report PDFs"]
-    App -->|"rows, runs, answers,<br/>page pictures, passage search"| DB[("Neon Postgres<br/>with pgvector")]
-    App -->|"search query embedding"| Gateway["Course model gateway"]
-    App -->|"request, query and<br/>agent traces"| Logfire["Logfire"]
-    Secrets["Secret Manager"] -->|"DATABASE_URL, LLM_API_KEY,<br/>LOGFIRE_TOKEN, SESSION_SECRET"| App
-    Maintainer["Maintainer: Prepare<br/>on the command line"] --> Reader["Rule-based reader"]
-    Maintainer --> Agent["Pydantic AI agent"]
-    Reader -->|"draft rows with page links"| DB
-    Agent -->|"list_batch_documents,<br/>read_page"| DB
-    Agent -->|"Claude Haiku 5.5"| Gateway
-    Agent -->|"facts and review items"| DB
-    Agent --> Logfire
-    PDFs -->|"one-time load: page text,<br/>words, pictures, passages"| DB
-    GitHub["GitHub"] -->|"pull requests: ruff, mypy, pytest"| Actions["GitHub Actions"]
-    GitHub -->|"push to main"| Build["Cloud Build"] -->|"new revision"| App
-```
+![Components of the app: people and the browser, FastAPI on Cloud Run, the course model gateway, Logfire, Secret Manager, the maintainer's Prepare command, Neon Postgres with pgvector, the one-time load scripts and the public report PDFs, GitHub Actions and Cloud Build.](docs/diagrams/pngs/components.png)
 
-The model never touches the database: the agent's tools return stored page text, and nothing it proposes reaches the Dataset until a reviewer approves the batch. The [diagrams](docs/diagrams/README.md) show each screen, the review flow and the components in more detail.
+*Which part owns the work. Each arrow is labelled with what it carries.*
+
+The model never touches the database: the agent's tools return stored page text, and nothing it proposes reaches the Dataset until a reviewer approves the batch. The [diagrams](docs/diagrams/README.md) also show each screen, the review flow, and preparing and reviewing C22A016 step by step.
 
 ## Documents
 
