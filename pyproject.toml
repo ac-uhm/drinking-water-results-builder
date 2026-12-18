@@ -25,6 +25,7 @@ dev = [
     "tiktoken>=0.14.0",
     "ruff>=0.17.6",
     "types-openpyxl>=3.1.5.20261204",
+    "imageio-ffmpeg>=0.8.2",
 ]
 
 [tool.pytest.ini_options]
