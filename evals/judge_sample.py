@@ -1,7 +1,7 @@
 """The sample of facts a person marks to check the judge, and the comparison once it is marked.
 
     uv run python -m evals.judge_sample draw evals/results/<baseline run> evals/results/<GPT-6 Luna run>
-    uv run python -m evals.judge_sample compare evals/results/judge-check/judge-check.xlsx
+    uv run python -m evals.judge_sample compare evals/results/2026-12-16-judge-check/judge-check.xlsx
 
 `draw` takes 20 facts at random from the first repeat of each run (a fixed seed, so the same draw can be made
 again) and writes a plain workbook to mark, with no judge verdict and no model name in it, so the person marks

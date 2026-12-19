@@ -28,7 +28,7 @@ $project = 'F:\ac-uhm\red-hill-drinking-water-results-builder'
 $helpers = Join-Path $project 'docs\_internal\diagram-tools'
 python -I "$helpers\proposal_gen_specs.py" "$helpers\proposal-specs"
 Set-Location 'F:\projects\red_hill_registry_projects\jbphh-dw-archive-pipeline'
-& .\.venv\Scripts\python.exe -B "$helpers\build_pngs.py" "$project\docs\diagrams\pngs" (Get-ChildItem "$helpers\proposal-specs\*.toml")
+& .\.venv\Scripts\python.exe -B "$helpers\build_pngs.py" "$project\docs\diagrams\img" (Get-ChildItem "$helpers\proposal-specs\*.toml")
 ```
 
 Colors carry the same meaning in every diagram, and each diagram has its own legend. Dashed grey boxes

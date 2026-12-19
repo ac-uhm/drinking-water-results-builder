@@ -17,9 +17,9 @@ Three things make this hard to do from any single document:
 The app has three numbered steps, Explore, Review and Dataset, and four kinds of users:
 
 - **Researchers** use Explore and Dataset without signing in:
-  - **Explore**, the landing page, is for understanding where the results came from. It opens on every Zone I1 batch, Navy and DOH, grouped by agency, with each batch's lab, documents and review status, and filters by status, agency and lab. A batch's page shows its samples and homes, the samples that aren't homes (such as trip blanks), the documents read for it and the other copies on file, and leads an approved batch to its rows in the Dataset. Any document opens at a page, with the rows read from that page.
+  - **Explore**, the landing page, is for understanding where the results came from. It lists every Zone I1 batch, Navy and DOH, grouped by agency, with each batch's lab, documents and review status, and filters by status, agency and lab; it opens filtered to Approved batches, and **All** shows every batch. A batch's page shows its samples and homes, the samples that aren't homes (such as trip blanks), the documents read for it and the other copies on file, and leads an approved batch to its rows in the Dataset. Any document opens at a page, with the rows read from that page.
   - **Report Search**, reached from Explore, searches the report prose by matching words and by similar meaning (for example, what the validators said about holding times), filtered by document type, stage, agency and batch. Each passage links to its page.
-  - **Dataset** is for getting the results. Researchers search analytes or samples by name or reviewed alias, filter by category, stage, agency, location, batch, date and lab, choose columns, open any value's source page with the value boxed, and export every reviewed row for analysis.
+  - **Dataset** is for getting the results. Researchers search analytes or samples by name or reviewed alias, filter by category, location and batch, choose columns, open any value's source page with the value boxed, and export every reviewed row for analysis.
 - **Reviewers** sign in to use **Review**: they answer each item the app raises about a batch, beside its source page, and approve the batch.
 - **Practice reviewers** try Review with one click and no password, on their own practice copy of a batch's review items. Their answers are saved, and they can preview the Dataset with them, but a practice copy is never approved, never reaches the Dataset or the export, and never calls the model.
 - **The maintainer** prepares batches, keeps the rulebook, and adds context to items a reviewer marks "Can't tell".
@@ -59,33 +59,33 @@ Researchers export every reviewed row from all approved batches; the Dataset's f
 
 **Big-picture sketch:** Four screens, in the order a researcher meets them. Numbered areas are the main blocks; dashed boxes are later work.
 
-![Explore: the Zone I1 batch catalog with review status, agency and lab filters; C22A016's page with its samples, homes, the samples that aren't homes, its documents and the link to its Dataset rows; a document opened at a page with the rows read from it.](diagrams/pngs/big-picture-explore.png)
+![Explore: the Zone I1 batch catalog with review status, agency and lab filters; C22A016's page with its samples, homes, the samples that aren't homes, its documents and the link to its Dataset rows; a document opened at a page with the rows read from it.](diagrams/img/big-picture-explore.png)
 
 *Explore, the landing page. Every batch, where it came from, and the pages its rows were read from.*
 
-![Report Search: a search for "holding time", how each passage matched (matching words or similar meaning), filters for document type, stage, agency and batch, and passages linked to their pages.](diagrams/pngs/big-picture-search.png)
+![Report Search: a search for "holding time", how each passage matched (matching words or similar meaning), filters for document type, stage, agency and batch, and passages linked to their pages.](diagrams/img/big-picture-search.png)
 
 *Report Search, reached from Explore. It returns report passages with their pages, never a generated answer.*
 
-![Review for a signed-in reviewer: the batch header with its three reports and estimated AI cost, the recorded run replayed, the item list beside the source page with its boxes, the three answers, and approval.](diagrams/pngs/big-picture-review.png)
+![Review for a signed-in reviewer: the batch header with its three reports and estimated AI cost, the recorded run replayed, the item list beside the source page with its boxes, the three answers, and approval.](diagrams/img/big-picture-review.png)
 
 *Review. Each item sits beside its source page; approval puts the batch's rows in the Dataset and the export.*
 
-![Dataset: analyte and sample search, filters including Batch, the reviewed table with source chips, a source opened in a pop-up with the value boxed, and the export of four CSVs.](diagrams/pngs/big-picture-dataset.png)
+![Dataset: analyte and sample search, filters including Batch, the reviewed table with source chips, a source opened in a pop-up with the value boxed, and the export of four CSVs.](diagrams/img/big-picture-dataset.png)
 
 *Dataset. A researcher searches, filters, checks a value on its page, and exports the reviewed rows.*
 
 **Workflow or component sketch:**
 
-![Flowchart from preparing a batch on the command line, through the rule-based reader, the agent's reading with its timeout and evidence checks, review items, the reviewer's answers, the maintainer's context for Can't tell, and approval.](diagrams/pngs/review-flow.png)
+![Flowchart from preparing a batch on the command line, through the rule-based reader, the agent's reading with its timeout and evidence checks, review items, the reviewer's answers, the maintainer's context for Can't tell, and approval.](diagrams/img/review-flow.png)
 
 *One batch from Prepare to reviewed rows. Each diamond is a decision; the right column holds the other branch.*
 
-![Component diagram: users and the browser, FastAPI on Cloud Run, the maintainer's command line, Neon Postgres with pgvector, the course model gateway, Logfire, Secret Manager, the load scripts and the public PDFs, GitHub Actions and Cloud Build.](diagrams/pngs/components.png)
+![Component diagram: users and the browser, FastAPI on Cloud Run, the maintainer's command line, Neon Postgres with pgvector, the course model gateway, Logfire, Secret Manager, the load scripts and the public PDFs, GitHub Actions and Cloud Build.](diagrams/img/components.png)
 
 *Which part owns the work. Each arrow is labelled with what it carries.*
 
-![Sequence diagram of preparing C22A016 on the command line and reviewing it in the browser, with a frame for a model timeout.](diagrams/pngs/batch-sequence.png)
+![Sequence diagram of preparing C22A016 on the command line and reviewing it in the browser, with a frame for a model timeout.](diagrams/img/batch-sequence.png)
 
 *Preparing and reviewing C22A016, top to bottom. Solid arrows are requests; dashed arrows are replies. The timeout frame is the failure case.*
 
@@ -96,10 +96,10 @@ The deployed app doesn't download PDFs at run time. One-time load scripts store 
 **Up to three core features:**
 
 1. **Review a batch.** A rule-based reader turns the results tables into draft rows linked to their pages. The agent reads the validation report, review report and lab narrative into facts with evidence. The app applies the rules and raises review items; a reviewer answers each one beside its source page and approves the batch.
-2. **Find and export reviewed results (Dataset).** Search analytes by standard name or reviewed alias, or samples by ID; filter by category, stage, agency, location, batch, date and lab; open any value's page with the value boxed, and its screening-level comparisons; export the reviewed rows with the level comparisons, data dictionary and manifest.
+2. **Find and export reviewed results (Dataset).** Search analytes by standard name or reviewed alias, or samples by ID; filter by category, location and batch; open any value's page with the value boxed, and its screening-level comparisons; export the reviewed rows with the level comparisons, data dictionary and manifest.
 3. **Explore the sources.** See every Zone I1 batch with its documents and review status; open any document at a page; search the report prose by words or by meaning.
 
-![Feature tree of version one: Explore, Review, Dataset, keeping records and checks, each with its jobs, and later work.](diagrams/pngs/feature-tree.png)
+![Feature tree of version one: Explore, Review, Dataset, keeping records and checks, each with its jobs, and later work.](diagrams/img/feature-tree.png)
 
 *Version one grouped into steps and jobs. Dashed boxes are checks or later work.*
 
@@ -173,4 +173,4 @@ Scope, zone and phase are data, not code, so adding batches is a data change.
 
 **Next investigation:** The biggest uncertainty was whether the agent reads validation prose without unsupported qualifiers or stating more than the page says; a wrong `J` or `U` changes how a result is read. The 18 evaluation cases were run three times each on Claude Haiku 5.5 and on GPT-6 Luna, recording required facts found, unsupported qualifiers, and facts that cite the wrong page. A qualifier the answer key doesn't list for a named sample is a qualifier to check: a person reads the page and marks it an unsupported qualifier (the page doesn't say it) or missing from the answer key (it does). The bar was at least 16 of 18 cases passing with no unsupported qualifiers; if unsupported qualifiers appeared, validator qualifiers would move to rules. **Outcome:** neither model gave an unsupported qualifier, so the design stays, but the 16-of-18 bar was not met (the best single repeat passed 9). Most missed facts were found but recorded in another shape, such as one fact for several samples. The next change is clearer agent instructions (one fact per sample, where each kind of fact ends, the qualifier exactly as printed), measured by running the same cases again. The cases, both models' results, the LLM judge and its check against a person are in [`docs/EVALUATIONS.md`](EVALUATIONS.md).
 
-**What was built:** Version one is live and does what this proposal set out for one batch: C22A016 was prepared by the agent, reviewed item by item beside its pages, and approved by the domain reviewer, and its 332 rows are in the Dataset and the export with a link to every source page. All three acceptance criteria pass as tests, and the evaluation answered the main risk. Where the build differs from the first plan, this document now describes the app as built: Explore became the landing page, with Report Search as its own page; Review needs a sign-in, and a practice reviewer can try it in one click; Prepare runs from the command line and Review replays the recorded run; values open in a pop-up of their page rather than a page of their own; and the map, the timelines, copy comparison, the dated screening-level table and the second batch moved to later work, to finish one batch well.
+**What was built:** Version one is live and does what this proposal set out for one batch: C22A016 was prepared by the agent, reviewed item by item beside its pages, and approved by the domain reviewer, and its 332 rows are in the Dataset and the export with a link to every source page. All three acceptance criteria pass as tests when run locally against the project database (CI skips them, because it has no database holding the report pages), and the evaluation answered the main risk. Where the build differs from the first plan, this document now describes the app as built: Explore became the landing page, with Report Search as its own page; Review needs a sign-in, and a practice reviewer can try it in one click; Prepare runs from the command line and Review replays the recorded run; values open in a pop-up of their page rather than a page of their own; and the map, the timelines, copy comparison, the dated screening-level table and the second batch moved to later work, to finish one batch well.
