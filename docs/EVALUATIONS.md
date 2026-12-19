@@ -4,7 +4,7 @@ Two models were compared on reading the prose of real Zone I1 reports: Claude Ha
 Luna. 18 versioned cases, three repeats each. A deterministic check scored every case, an LLM judge checked every
 fact against its page, and a person checked the judge on a blind sample. Results are for dataset v6.
 
-![Cases passed, of 54, for both models at three stages of the evaluation, against the proposal's bar of 48](images/evaluations/eval-comparison.png)
+![Cases passed, of 54, for both models at three stages of the evaluation, against the proposal's bar of 48](presentation/img/evaluations/eval-comparison.png)
 
 *Cases passed, of 54 (18 cases × 3 repeats). The first runs were partly failed by the test harness; from v3 on the
 model answers are the same and only the scoring was corrected.*

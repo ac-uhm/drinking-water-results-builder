@@ -59,33 +59,33 @@ Researchers export every reviewed row from all approved batches; the Dataset's f
 
 **Big-picture sketch:** Four screens, in the order a researcher meets them. Numbered areas are the main blocks; dashed boxes are later work.
 
-![Explore: the Zone I1 batch catalog with review status, agency and lab filters; C22A016's page with its samples, homes, the samples that aren't homes, its documents and the link to its Dataset rows; a document opened at a page with the rows read from it.](diagrams/pngs/big-picture-explore.png)
+![Explore: the Zone I1 batch catalog with review status, agency and lab filters; C22A016's page with its samples, homes, the samples that aren't homes, its documents and the link to its Dataset rows; a document opened at a page with the rows read from it.](diagrams/img/big-picture-explore.png)
 
 *Explore, the landing page. Every batch, where it came from, and the pages its rows were read from.*
 
-![Report Search: a search for "holding time", how each passage matched (matching words or similar meaning), filters for document type, stage, agency and batch, and passages linked to their pages.](diagrams/pngs/big-picture-search.png)
+![Report Search: a search for "holding time", how each passage matched (matching words or similar meaning), filters for document type, stage, agency and batch, and passages linked to their pages.](diagrams/img/big-picture-search.png)
 
 *Report Search, reached from Explore. It returns report passages with their pages, never a generated answer.*
 
-![Review for a signed-in reviewer: the batch header with its three reports and estimated AI cost, the recorded run replayed, the item list beside the source page with its boxes, the three answers, and approval.](diagrams/pngs/big-picture-review.png)
+![Review for a signed-in reviewer: the batch header with its three reports and estimated AI cost, the recorded run replayed, the item list beside the source page with its boxes, the three answers, and approval.](diagrams/img/big-picture-review.png)
 
 *Review. Each item sits beside its source page; approval puts the batch's rows in the Dataset and the export.*
 
-![Dataset: analyte and sample search, filters including Batch, the reviewed table with source chips, a source opened in a pop-up with the value boxed, and the export of four CSVs.](diagrams/pngs/big-picture-dataset.png)
+![Dataset: analyte and sample search, filters including Batch, the reviewed table with source chips, a source opened in a pop-up with the value boxed, and the export of four CSVs.](diagrams/img/big-picture-dataset.png)
 
 *Dataset. A researcher searches, filters, checks a value on its page, and exports the reviewed rows.*
 
 **Workflow or component sketch:**
 
-![Flowchart from preparing a batch on the command line, through the rule-based reader, the agent's reading with its timeout and evidence checks, review items, the reviewer's answers, the maintainer's context for Can't tell, and approval.](diagrams/pngs/review-flow.png)
+![Flowchart from preparing a batch on the command line, through the rule-based reader, the agent's reading with its timeout and evidence checks, review items, the reviewer's answers, the maintainer's context for Can't tell, and approval.](diagrams/img/review-flow.png)
 
 *One batch from Prepare to reviewed rows. Each diamond is a decision; the right column holds the other branch.*
 
-![Component diagram: users and the browser, FastAPI on Cloud Run, the maintainer's command line, Neon Postgres with pgvector, the course model gateway, Logfire, Secret Manager, the load scripts and the public PDFs, GitHub Actions and Cloud Build.](diagrams/pngs/components.png)
+![Component diagram: users and the browser, FastAPI on Cloud Run, the maintainer's command line, Neon Postgres with pgvector, the course model gateway, Logfire, Secret Manager, the load scripts and the public PDFs, GitHub Actions and Cloud Build.](diagrams/img/components.png)
 
 *Which part owns the work. Each arrow is labelled with what it carries.*
 
-![Sequence diagram of preparing C22A016 on the command line and reviewing it in the browser, with a frame for a model timeout.](diagrams/pngs/batch-sequence.png)
+![Sequence diagram of preparing C22A016 on the command line and reviewing it in the browser, with a frame for a model timeout.](diagrams/img/batch-sequence.png)
 
 *Preparing and reviewing C22A016, top to bottom. Solid arrows are requests; dashed arrows are replies. The timeout frame is the failure case.*
 
@@ -99,7 +99,7 @@ The deployed app doesn't download PDFs at run time. One-time load scripts store 
 2. **Find and export reviewed results (Dataset).** Search analytes by standard name or reviewed alias, or samples by ID; filter by category, location and batch; open any value's page with the value boxed, and its screening-level comparisons; export the reviewed rows with the level comparisons, data dictionary and manifest.
 3. **Explore the sources.** See every Zone I1 batch with its documents and review status; open any document at a page; search the report prose by words or by meaning.
 
-![Feature tree of version one: Explore, Review, Dataset, keeping records and checks, each with its jobs, and later work.](diagrams/pngs/feature-tree.png)
+![Feature tree of version one: Explore, Review, Dataset, keeping records and checks, each with its jobs, and later work.](diagrams/img/feature-tree.png)
 
 *Version one grouped into steps and jobs. Dashed boxes are checks or later work.*
 

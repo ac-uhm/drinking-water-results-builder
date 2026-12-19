@@ -19,7 +19,7 @@ Version one covers one batch end to end: C22A016, a Navy batch from EPA's PHILIS
 
 ## How it fits together
 
-![Components of the app: people and the browser, FastAPI on Cloud Run, the course model gateway, Logfire, Secret Manager, the maintainer's Prepare command, Neon Postgres with pgvector, the one-time load scripts and the public report PDFs, GitHub Actions and Cloud Build.](docs/diagrams/pngs/components.png)
+![Components of the app: people and the browser, FastAPI on Cloud Run, the course model gateway, Logfire, Secret Manager, the maintainer's Prepare command, Neon Postgres with pgvector, the one-time load scripts and the public report PDFs, GitHub Actions and Cloud Build.](docs/diagrams/img/components.png)
 
 *Which part owns the work. Each arrow is labelled with what it carries.*
 
