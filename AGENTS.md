@@ -36,7 +36,8 @@ JavaScript in `app/static/`):
 - `loader/`: loads the archived reports into the database (`python -m loader`).
   Run by the maintainer, never by the app.
 - `scripts/`: one-off maintainer scripts (report passages, aliases, locations,
-  the app role's password, the local review seed, screenshots).
+  the Zone I1 outline, the app role's password, the local review seed,
+  screenshots).
 - `data/`: the locations snapshot and the Zone I1 outline.
 - `evals/`: the evaluation of the agent's reading of report prose, with cases
   in `evals/datasets/` and saved runs in `evals/results/`. The app never
@@ -45,7 +46,9 @@ JavaScript in `app/static/`):
   acceptance criteria.
 - `docs/`: `proposal.md`, `EVALUATIONS.md`, `deployment.md`, `diagrams/`, and
   `rulebook.md` (each rule's current wording, status and decision IDs;
-  `app/rules.py` implements them, and the rulebook page reads the file).
+  `app/rules.py` implements them, and the rulebook page reads the file), plus
+  the submission files: `presentation/presentation.pdf`, `reflection.pdf`,
+  `demo.mp4` and `postgres-role.png`.
 
 ## Commands
 

@@ -34,6 +34,8 @@ The model never touches the database: the agent's tools return stored page text,
 - [Rulebook](docs/rulebook.md): the rules the app applies, with their status and decisions
 - [Diagrams](docs/diagrams/README.md): the screens, the review flow, the components, and a prepare-and-review sequence
 - [Deployment](docs/deployment.md): Cloud Run settings, secrets by name, and read-only checks
+- [Presentation](docs/presentation/presentation.pdf): the slides
+- [Reflection](docs/reflection.pdf): one moment from the build and what it taught
 
 ## Run it locally
 
