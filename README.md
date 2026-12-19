@@ -4,7 +4,9 @@ Turns Zone I1 flushing reports from the emergency response phase, flushing stage
 
 **Live app:** <https://drinking-water-results-builder.cloud.run/>
 
-**Recorded demo** · [Download the walkthrough (MP4)](docs/demo.mp4)
+**Recorded demo:** [Download the walkthrough (MP4)](docs/demo.mp4)
+
+https://github.com/user-attachments/assets/b51f0cf1-b58c-4d55-a694-afdd848b9172
 
 ## What the app does
 
