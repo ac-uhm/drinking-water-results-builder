@@ -9,8 +9,9 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY . .
 RUN uv sync --locked --no-dev
 
-# No secrets here: LLM_API_KEY, LLM_BASE_URL and DATABASE_URL come from the
-# environment when the container starts (Secret Manager on Cloud Run).
+# No secrets here: LLM_API_KEY, LLM_BASE_URL, DATABASE_URL, LOGFIRE_TOKEN and
+# SESSION_SECRET come from the environment when the container starts (Secret
+# Manager on Cloud Run).
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PORT=8080
